@@ -284,12 +284,12 @@ function Table({ table, inspect, printOnly }: { table: ResearchTable; inspect: (
   return (
     <div className="rr-data-table" data-table={table.id}>
       <DataTableFrame label={table.title} title={table.title} meta={marked ? '* not comparable with the bar' : undefined}>
-          <thead><tr>{table.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
-          <tbody>{table.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className={cell.text === null ? 'rr-unknown' : undefined} title={cell.note}>
-            {cell.text === null ? 'unknown' : cell.href ? <a href={cell.href}>{cell.text}</a> : cell.text}
-            {cell.comparable === false && <span className="rr-comparable" data-comparable="false">*</span>}
-            {cell.note && <small>{cell.note}</small>}
-          </td>)}</tr>)}</tbody>
+        <thead><tr>{table.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{table.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className={cell.text === null ? 'rr-unknown' : undefined} title={cell.note}>
+          {cell.text === null ? 'unknown' : cell.href ? <a href={cell.href}>{cell.text}</a> : cell.text}
+          {cell.comparable === false && <span className="rr-comparable" data-comparable="false">*</span>}
+          {cell.note && <small>{cell.note}</small>}
+        </td>)}</tr>)}</tbody>
       </DataTableFrame>
       {table.source && <Sources sources={[table.source]} inspect={inspect} printOnly={printOnly} inline />}
     </div>

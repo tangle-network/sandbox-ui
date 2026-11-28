@@ -7,6 +7,7 @@ import rehypeKatex from 'rehype-katex'
 import type { ResearchDocument } from '@drewstone/agent-record/report'
 import { useDownload } from './useDownload.js'
 import { DataTableFrame } from '@tangle-network/ui/primitives'
+import { rehypeCellLabels } from './cell-labels.js'
 
 export interface DocumentSelection { path: string; line?: number; anchor?: string }
 
@@ -155,7 +156,7 @@ const ResearchMarkdown = memo(function ResearchMarkdown({ document, documents, o
   return <div className="rr-markdown"><Markdown
     skipHtml
     remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
-    rehypePlugins={[[rehypeKatex, { output: 'mathml', trust: false, strict: 'warn', maxExpand: 1000, maxSize: 20 }]]}
+    rehypePlugins={[[rehypeKatex, { output: 'mathml', trust: false, strict: 'warn', maxExpand: 1000, maxSize: 20 }], rehypeCellLabels]}
     urlTransform={(url) => url}
     components={{
       a: ({ href = '', children }) => {
@@ -165,7 +166,7 @@ const ResearchMarkdown = memo(function ResearchMarkdown({ document, documents, o
         return <span title={href ? `Source not included: ${href}` : undefined}>{children}</span>
       },
       img: ({ alt, src }) => <span className="rr-media-reference">{alt || 'Image'}{src ? ` (${src})` : ''}</span>,
-      table: ({ children }) => <DataTableFrame label="Table" density="compact">{children}</DataTableFrame>,
+      table: ({ children }) => <DataTableFrame label="Table" density="compact" layout="stack">{children}</DataTableFrame>,
     }}
   >{document.content}</Markdown></div>
 })

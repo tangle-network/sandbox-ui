@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { countPhrase, span, utc, type EpisodeItem, type RecordEpisode, type RecordStep, type RecordStory, type StepOutcome } from '@drewstone/agent-record/story'
 import { PointNumber, SEP } from './RecordSpine.js'
 import { DataTableFrame } from '@tangle-network/ui/primitives'
+import { rehypeCellLabels } from './cell-labels.js'
 
 /** Which episodes, steps and folded runs of quiet episodes the reader has opened. */
 export interface Opened { episodes: Set<string>; steps: Set<string>; folds: Set<string> }
@@ -17,10 +18,10 @@ const keepMath = (text: string) => text.replace(/\$[^$\n]+\$/g, (math) => math.r
 
 /** Agent words and inputs as Markdown in the prose font; tables scroll in their own region. */
 export function Prose({ text }: { text: string }) {
-  return <div className="rv-prose"><Markdown skipHtml remarkPlugins={[remarkGfm]} components={{
+  return <div className="rv-prose"><Markdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeCellLabels]} components={{
     a: ({ href, children }) => /^https?:\/\//i.test(href ?? '') ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>,
     img: ({ alt }) => <span>{alt || 'Image not published'}</span>,
-    table: ({ children }) => <DataTableFrame label="Table" density="compact" className="rv-table">{children}</DataTableFrame>,
+    table: ({ children }) => <DataTableFrame label="Table" density="compact" layout="stack" className="rv-table">{children}</DataTableFrame>,
   }}>{keepMath(readable(text))}</Markdown></div>
 }
 /** One line of someone's words: code spans and emphasis, nothing else. */

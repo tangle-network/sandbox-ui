@@ -283,9 +283,9 @@ function Table({ table, inspect, printOnly }: { table: ResearchTable; inspect: (
   const marked = table.rows.some(row => row.some(cell => cell.comparable === false))
   return (
     <div className="rr-data-table" data-table={table.id}>
-      <DataTableFrame label={table.title} title={table.title} meta={marked ? '* not comparable with the bar' : undefined}>
+      <DataTableFrame label={table.title} title={table.title} meta={marked ? '* not comparable with the bar' : undefined} layout="stack">
         <thead><tr>{table.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
-        <tbody>{table.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className={cell.text === null ? 'rr-unknown' : undefined} title={cell.note}>
+        <tbody>{table.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} data-label={table.columns[j]} data-primary={j === 0 || undefined} className={cell.text === null ? 'rr-unknown' : undefined} title={cell.note}>
           {cell.text === null ? 'unknown' : cell.href ? <a href={cell.href}>{cell.text}</a> : cell.text}
           {cell.comparable === false && <span className="rr-comparable" data-comparable="false">*</span>}
           {cell.note && <small>{cell.note}</small>}

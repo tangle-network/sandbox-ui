@@ -47,7 +47,7 @@ jobs:
         run: npm install --global npm@12.1.0
 
       - name: Admit the release version
-        uses: tangle-network/agent-runtime/.github/actions/admit-release@7a8a935077e77af78ebd549e8670acf274e963ba
+        uses: tangle-network/agent-runtime/.github/actions/admit-release@863f878de6a9cb72ccce990008ebb333fbcadb5e
         with:
           tarballs: ${{ runner.temp }}/release/package.tgz
 

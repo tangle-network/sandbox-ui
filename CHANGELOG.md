@@ -1,4 +1,4 @@
-## 11.0.6
+## 11.0.7
 
 - Every Sandbox table sits on `@tangle-network/ui`'s data table: the sandbox list, snapshots, secrets, connector schema fields, research report tables, and Markdown tables in records and documents share one card, header, row rules, hover and end-aligned numbers in light and dark. On a phone, research report and Markdown tables stack each row into labelled pairs under its first cell instead of squeezing every column to its longest word. The package stylesheet now includes ui's `styles/presentation.css` in the components layer, so a utility on a cell still wins.
 - `@tangle-network/sandbox-ui/primitives` forwards ui's `DataTable`, `DataTableFrame`, `DataTableStatus`, `DataTableBar`, `DataTableMoney`, `DataTableEmpty` and `UploadProgressDialog` with their prop types, so a host builds its own tables on the same primitive.

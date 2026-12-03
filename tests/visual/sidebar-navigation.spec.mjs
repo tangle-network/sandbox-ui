@@ -41,7 +41,7 @@ for (const theme of ['light', 'dark']) {
     await opener.click()
     expect(await page.locator('body').evaluate(node => getComputedStyle(node).overflow)).toBe('hidden')
     const close = drawer.getByRole('button', { name: 'Close navigation', exact: true })
-    const account = drawer.getByRole('button', { name: 'User menu', exact: true })
+    const account = drawer.getByRole('button', { name: 'Demo User User menu', exact: true })
     await expect(close).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect(account).toBeFocused()
@@ -84,7 +84,9 @@ test('desktop keeps its rail and account menu', async ({ page, baseURL }) => {
   await openStory(page, 'dashboard-sidebarlayout--desktop', 'light', { width: 1440, height: 900 }, baseURL)
   await expect(page.getByRole('button', { name: 'Open navigation', exact: true })).toBeHidden()
   await expect(page.getByRole('link', { name: 'Vault', exact: true })).toBeVisible()
-  const account = page.getByRole('button', { name: 'User menu', exact: true }).filter({ visible: true })
+  // Each footer row is named by the text it shows, so speech input reaches it by that text (WCAG 2.5.3).
+  const account = page.getByRole('button', { name: 'Demo User User menu', exact: true }).filter({ visible: true })
+  await expect(page.getByRole('button', { name: 'Northwind Research Collective $11.36', exact: true }).filter({ visible: true })).toBeVisible()
   await account.click()
   const appearance = page.getByRole('menuitem', { name: /Appearance/ })
   await appearance.focus()
@@ -104,7 +106,7 @@ for (const theme of ['light', 'dark']) {
       const center = (node) => box(node).left + box(node).width / 2
       const nav = rail.querySelector('nav a')
       const label = [...nav.querySelectorAll('span')].find((node) => !node.querySelector('svg') && node.textContent.trim())
-      const profile = rail.querySelector('button[aria-label="User menu"]')
+      const profile = [...rail.querySelectorAll('button')].find((node) => node.textContent.endsWith('User menu'))
       return {
         navIcon: center(nav.querySelector('svg')),
         navLabel: label && box(label).left,
@@ -122,6 +124,8 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click()
     const shut = await columns()
     expect(Math.abs(shut.avatar - shut.navIcon), 'collapsed avatar centred on the icon column').toBeLessThanOrEqual(0.5)
+    // Collapsed, the icon-only rows keep their names without showing them.
+    await expect(page.getByRole('button', { name: 'User menu', exact: true }).filter({ visible: true })).toBeVisible()
     const picker = page.getByRole('button', { name: 'Northwind Research Collective', exact: true }).filter({ visible: true })
     const tooltip = page.locator('[role=tooltip]')
     await picker.hover()
@@ -140,8 +144,8 @@ for (const theme of ['light', 'dark']) {
     await openStory(page, 'dashboard-sidebarlayout--desktop', theme, { width: 390, height: 844 }, baseURL)
     await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
     const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
-    expect((await drawer.getByRole('button', { name: 'User menu', exact: true }).boundingBox()).height).toBeGreaterThanOrEqual(44)
-    await drawer.getByRole('button', { name: 'Northwind Research Collective', exact: true }).click()
+    expect((await drawer.getByRole('button', { name: 'Demo User User menu', exact: true }).boundingBox()).height).toBeGreaterThanOrEqual(44)
+    await drawer.getByRole('button', { name: 'Northwind Research Collective $11.36', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Billing', exact: true }).click()
     await expect(drawer).toHaveCount(0)
   })

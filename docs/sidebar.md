@@ -169,12 +169,12 @@ Layout slots for the 64px icon strip. `SidebarRailNav` takes `flex-1` to fill re
 
 ### `RailButton`
 
-Icon button for the rail. Shows a badge count and uses `title` for tooltip.
+Rail row: an icon, and in the labeled rail its label and any `trailing` value. The row is named by the text it shows, so a speech-input user can say what they see: the label (read but not shown in the icon-only rail, where the tooltip shows it), then the trailing text. The icon and badge are hidden from screen readers; the badge count is the row's description. An `asChild` child may pass its own `aria-label`, which must contain the row's visible text.
 
 | Prop | Type | Description |
 |---|---|---|
 | `icon` | `ComponentType<{ className?: string }>` | Icon component |
-| `label` | `string` | Tooltip text |
+| `label` | `string` | Row name and tooltip text |
 | `isActive` | `boolean` | Active highlight |
 | `badge` | `number` | Badge count (hidden if 0/undefined) |
 | `onClick` | `() => void` | Click handler |
@@ -202,7 +202,7 @@ Main content wrapper. Sets `margin-left` based on sidebar state. Use this instea
 
 ### `ProfileAvatar`
 
-Avatar button in the rail that opens a dropdown with user info, settings, and logout. Accepts `children` for extra dropdown items.
+Avatar button in the rail that opens a dropdown with user info, settings, and logout. Accepts `children` for extra dropdown items. With `showDetails` it is named by the name it shows, then "User menu" (for example "Ada Lovelace User menu"); the avatar alone is named "User menu".
 
 | Prop | Type | Description |
 |---|---|---|

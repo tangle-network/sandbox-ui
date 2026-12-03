@@ -202,7 +202,7 @@ export interface RailButtonProps {
   children?: React.ReactNode
   variant?: "normal" | "primary"
   style?: React.CSSProperties
-  /** Labeled rail only: content at the row's end, such as a value and a disclosure chevron; the label truncates before it. */
+  /** Labeled rail only: content at the row's end, such as a value and a disclosure chevron; the label truncates before it. Its text follows the label in the row's name. */
   trailing?: React.ReactNode
 }
 
@@ -225,36 +225,38 @@ export function RailButton({ icon: Icon, label, isActive, badge, badgeLabel = de
   const badgeDescription = hasBadge ? badgeLabel(badge) : undefined
   const tooltipLabel = hasBadge ? `${label} · ${badgeDescription}` : label
   const accessibleDescription = [badgeDescription, description].filter(Boolean).join(". ") || undefined
+  // Decoration: the label names the row and the badge count is its description.
   const iconWithBadge = (
-    <span className="relative flex shrink-0 items-center justify-center">
+    <span aria-hidden="true" className="relative flex shrink-0 items-center justify-center">
       <Icon className="size-4 shrink-0" />
       {badgeDot ? (
         <span aria-hidden="true" data-badge="dot" className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[var(--accent-text)] ring-2 ring-surface-container-low" />
       ) : hasBadge && (
-        <span aria-hidden="true" data-badge="count" className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary text-xs leading-none font-bold text-[var(--md3-on-primary)] px-1">
-          {badge > 99 ? "99+" : badge}
-        </span>
+        // Drawn, not text: the count describes the row, so it never joins the visible label a caller's `aria-label` must contain.
+        <span aria-hidden="true" data-badge="count" data-count={badge > 99 ? "99+" : badge} className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary text-xs leading-none font-bold text-[var(--md3-on-primary)] px-1 before:content-[attr(data-count)]" />
       )}
     </span>
   )
 
+  // The row is named by what it shows (WCAG 2.5.3, label in name): the label, read
+  // but not shown in the icon-only rail, then any trailing value after a space.
   const content = (
     <>
       {iconWithBadge}
-      {showLabel && <span className="min-w-0 truncate text-sm font-medium">{label}</span>}
-      {showLabel && trailing != null && <span className="ml-auto flex shrink-0 items-center gap-1.5 text-sm">{trailing}</span>}
+      <span className={showLabel ? "min-w-0 truncate text-sm font-medium" : "sr-only"}>{label}</span>
+      {showLabel && trailing != null && <>{" "}<span className="ml-auto flex shrink-0 items-center gap-1.5 text-sm">{trailing}</span></>}
     </>
   )
 
-  let trigger = <button type="button" onClick={onClick} aria-label={label} aria-description={accessibleDescription} data-state={isActive ? "active" : undefined} className={classes} style={style}>{content}</button>
+  let trigger = <button type="button" onClick={onClick} aria-description={accessibleDescription} data-state={isActive ? "active" : undefined} className={classes} style={style}>{content}</button>
   if (asChild && React.isValidElement(children)) {
     // biome-ignore lint/suspicious/noExplicitAny: merge onto an unknown child element (Link/anchor)
     const child = children as React.ReactElement<any>
+    // A child's own `aria-label` still names the row, and must contain the row's visible text.
     trigger = React.cloneElement(
       child,
       {
         className: cn(classes, child.props.className),
-        "aria-label": child.props["aria-label"] ?? label,
         "aria-description": child.props["aria-description"] ?? accessibleDescription,
         "aria-current": child.props["aria-current"] ?? (isActive ? "page" : undefined),
         style: { ...child.props.style, ...style },
@@ -848,12 +850,13 @@ export function ProfileAvatar({ user, isLoading = false, onLogout, onSettingsCli
             showDetails ? "w-full gap-1.5 py-1.5 pl-1.5 pr-2.5 text-left" : "justify-center w-12 h-12",
             className,
           )}
-          aria-label="User menu"
         >
+          {/* Named by its content (WCAG 2.5.3, label in name): the name shown, then
+              "User menu". The avatar repeats the name, so it is decoration. */}
           {isLoading ? (
             <Skeleton className="size-6 shrink-0 rounded-full" />
           ) : (
-            <Avatar className="size-6 shrink-0">
+            <Avatar aria-hidden="true" className="size-6 shrink-0">
               {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
               <AvatarFallback className="text-xs font-medium bg-[var(--accent-surface-strong)] text-[var(--accent-text)]">
                 {getInitials(user?.name, user?.email)}
@@ -871,6 +874,7 @@ export function ProfileAvatar({ user, isLoading = false, onLogout, onSettingsCli
               )}
             </div>
           )}
+          <span className="sr-only">User menu</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent loop side="top" align="start" sideOffset={8} className="w-72">

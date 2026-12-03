@@ -487,7 +487,8 @@ function SidebarLayoutInner({
                   type="button"
                   aria-label="Open navigation"
                   aria-expanded={mobileNavOpen}
-                  aria-controls="sidebar-mobile-nav"
+                  // The closed drawer is not in the document, so the reference exists only while it is open.
+                  aria-controls={mobileNavOpen ? "sidebar-mobile-nav" : undefined}
                   aria-haspopup="dialog"
                   className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--accent-surface-soft)] hover:text-foreground", MOTION_CONTROL)}
                 >

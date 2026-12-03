@@ -2,6 +2,7 @@
 
 - Sidebar rows are named by the text they show, so a speech-input user can say what they see and a screen reader reads the same words (WCAG 2.5.3, label in name). A `RailButton` is named by its label, then its `trailing` text after a space ("Personal $5.00"); in the icon-only rail the label is read but not shown. Its icon and badge are hidden from screen readers, and the badge count stays its description; the count is drawn by CSS, so it is never part of the visible label. A row no longer carries `aria-label` unless an `asChild` child passes one, which must contain the row's visible text.
 - The labeled `ProfileAvatar` is named by the name it shows, then "User menu" ("Ada Lovelace User menu"); the avatar alone is still "User menu". The avatar is hidden from screen readers. A test that finds the account row by exactly "User menu" matches the end of the name instead.
+- `SidebarLayout`'s phone "Open navigation" button refers to the drawer (`aria-controls`) only while the drawer is open. The closed drawer is not in the document, so the reference pointed at nothing, and axe reported it for review on every page.
 
 ## 11.0.7
 

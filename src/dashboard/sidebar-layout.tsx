@@ -134,6 +134,14 @@ export interface SidebarLayoutProps {
   railCollapseToggle?: "header" | "footer"
   /** Extra content in the rail footer, above the profile avatar. */
   railFooter?: React.ReactNode
+  /**
+   * Buttons in the phone top bar (below `hideBelow`), just before the account
+   * avatar, e.g. an assistant panel toggle. They sit in the bar, so they scroll
+   * with it instead of floating over the page. Size each 32–40px. Mounted only
+   * while the bar shows, so the desktop rail never renders them and a stateful
+   * control is never mounted twice. Requires `hideBelow`.
+   */
+  mobileBarActions?: React.ReactNode
   // biome-ignore lint/suspicious/noExplicitAny: support various router Link components
   LinkComponent?: React.ComponentType<any>
   /**
@@ -250,6 +258,7 @@ function SidebarLayoutInner({
   profileMenuItems,
   appearance,
   railFooter,
+  mobileBarActions,
   LinkComponent,
   hideBelow,
   railLabels = false,
@@ -504,6 +513,10 @@ function SidebarLayoutInner({
                   ) : null
                 )}
               </div>
+              {/* shrink-0: the switcher in the flexible middle truncates; the actions never squeeze. */}
+              {!railVisible && mobileBarActions != null && mobileBarActions !== false && (
+                <div className="flex shrink-0 items-center gap-1">{mobileBarActions}</div>
+              )}
               {hasProfile && (
                 <ProfileAvatar
                   user={user ?? undefined}

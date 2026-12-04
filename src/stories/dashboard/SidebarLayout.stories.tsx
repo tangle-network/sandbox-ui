@@ -7,7 +7,9 @@ import {
   FolderOpen,
   History,
   LayoutGrid,
+  MoreHorizontal,
   Plug,
+  Sparkles,
   Terminal,
   Wallet,
 } from "lucide-react"
@@ -161,6 +163,43 @@ export const MobileWithPanel: Story = {
     ...base,
     panel: (
       <div className="p-2 text-sm text-muted-foreground">Thread list panel content</div>
+    ),
+  },
+  globals: { viewport: { value: "mobile2", isRotated: false } },
+}
+
+const WORKFLOWS = Array.from({ length: 24 }, (_, i) => `Weekly digest ${i + 1}`)
+
+/**
+ * Phone with an assistant button in `mobileBarActions`: it sits in the bar
+ * before the account avatar and scrolls away with the bar, so it never floats
+ * over a row's controls the way a fixed button does.
+ */
+export const MobileWithBarActions: Story = {
+  args: {
+    ...base,
+    contentClassName: "h-screen overflow-y-auto",
+    mobileBarActions: (
+      <button
+        type="button"
+        aria-label="Open assistant"
+        className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-[var(--accent-surface-soft)] hover:text-foreground"
+      >
+        <Sparkles className="size-5" />
+      </button>
+    ),
+    children: (
+      <ul className="divide-y divide-[var(--md3-outline-variant)] px-4">
+        {WORKFLOWS.map((name) => (
+          <li key={name} className="flex h-14 items-center gap-3 text-sm text-foreground">
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            <span className="text-xs text-muted-foreground">On</span>
+            <button type="button" aria-label={`More for ${name}`} className="flex size-9 items-center justify-center rounded-lg text-muted-foreground">
+              <MoreHorizontal className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
     ),
   },
   globals: { viewport: { value: "mobile2", isRotated: false } },

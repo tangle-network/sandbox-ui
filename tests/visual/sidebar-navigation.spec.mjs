@@ -97,7 +97,51 @@ test('desktop keeps its rail and account menu', async ({ page, baseURL }) => {
   await expect(page.getByRole('dialog', { name: 'Navigation', exact: true })).toHaveCount(0)
 })
 
+// A host's assistant button used to float over the page with position: fixed,
+// nudged into the bar, and stayed behind over a row's controls when the page scrolled.
 for (const theme of ['light', 'dark']) {
+  test(`phone bar actions sit before the account and scroll with the bar ${theme}`, async ({ page, baseURL }, info) => {
+    const phone = { width: 390, height: 844 }
+    await openStory(page, 'dashboard-sidebarlayout--mobile-with-bar-actions', theme, phone, baseURL)
+    const main = page.getByRole('main')
+    const bar = main.locator('header').first()
+    const action = page.getByRole('button', { name: 'Open assistant', exact: true })
+    await expect(action).toHaveCount(1)
+    await expect(bar.getByRole('button', { name: 'Open assistant', exact: true })).toBeVisible()
+    const [barBox, actionBox, accountBox] = await Promise.all([
+      bar.boundingBox(),
+      action.boundingBox(),
+      bar.getByRole('button', { name: 'User menu', exact: true }).boundingBox(),
+    ])
+    expect(actionBox.x).toBeGreaterThanOrEqual(0)
+    expect(actionBox.x + actionBox.width, 'left of the avatar').toBeLessThanOrEqual(accountBox.x)
+    expect(actionBox.y).toBeGreaterThanOrEqual(barBox.y)
+    expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(barBox.y + barBox.height)
+    expect(actionBox.width).toBeGreaterThanOrEqual(32)
+    expect(actionBox.width).toBeLessThanOrEqual(40)
+    expect(await action.evaluate(node => {
+      const positions = []
+      for (let el = node; el && el.tagName !== 'MAIN'; el = el.parentElement) positions.push(getComputedStyle(el).position)
+      return positions.filter(position => position === 'fixed' || position === 'sticky')
+    })).toEqual([])
+    await page.screenshot({ path: info.outputPath(`bar-actions-${theme}.png`), animations: 'disabled' })
+
+    await main.evaluate(node => node.scrollTo(0, 300))
+    await expect.poll(() => main.evaluate(node => node.scrollTop)).toBe(300)
+    const scrolled = await action.boundingBox()
+    expect(scrolled.y, 'moves with the bar').toBeCloseTo(actionBox.y - 300, 0)
+    expect(scrolled.y + scrolled.height, 'gone with the bar').toBeLessThanOrEqual(0)
+    await page.screenshot({ path: info.outputPath(`bar-actions-scrolled-${theme}.png`), animations: 'disabled' })
+
+    // Desktop: the rail shows, the bar does not, and the actions are not mounted anywhere.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.getByRole('link', { name: 'Vault', exact: true })).toBeVisible()
+    await expect(page.locator('[data-sidebar=true]').getByRole('button', { name: 'Open assistant', exact: true, includeHidden: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Open assistant', exact: true, includeHidden: true })).toHaveCount(0)
+    await page.setViewportSize(phone)
+    await expect(action).toBeVisible()
+  })
+
   test(`footer rows share the nav columns and a menu silences its tooltip ${theme}`, async ({ page, baseURL }, info) => {
     await openStory(page, 'dashboard-sidebarlayout--desktop', theme, { width: 1440, height: 900 }, baseURL)
     const columns = () => page.evaluate(() => {

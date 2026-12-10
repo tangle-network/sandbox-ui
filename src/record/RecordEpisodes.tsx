@@ -3,6 +3,8 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { countPhrase, span, utc, type EpisodeItem, type RecordEpisode, type RecordStep, type RecordStory, type StepOutcome } from '@drewstone/agent-record/story'
 import { PointNumber, SEP } from './RecordSpine.js'
+import { RunRowShell } from '@tangle-network/ui/run'
+import { Braces, FileSearch, PencilLine, Search, Terminal, Wrench } from 'lucide-react'
 import { DataTableFrame } from '@tangle-network/ui/primitives'
 import { rehypeCellLabels } from './cell-labels.js'
 
@@ -133,7 +135,7 @@ function Item({ item, title, label, opened, toggle }: { item: EpisodeItem; title
       // The episode's title is the first sentence of these words; the body goes on from there.
       const text = title && item.text.startsWith(title) ? item.text.slice(title.length).trim() : item.text
       if (!text && !item.note) return null
-      return <div className="rv-beat" data-item={item.id}>{text && <Prose text={text} />}{item.note && <p className="rv-footnote">{item.note}</p>}</div>
+      return <div className="rv-beat" data-item={item.id}><p className="rv-byline"><b>{label ?? 'Agent'}</b><time>{utc(item.at, 'second')} UTC</time></p>{text && <Prose text={text} />}{item.note && <p className="rv-footnote">{item.note}</p>}</div>
     }
     case 'input': {
       const check = item.check
@@ -160,21 +162,25 @@ function Item({ item, title, label, opened, toggle }: { item: EpisodeItem; title
   }
 }
 
-/** The first line of a result, or of an error, shown whole. */
+/** The full published value stays in the disclosure; its summary fits beside the tool glyph. */
 const firstLine = (text: string) => text.split('\n').map((line) => line.trim()).find(Boolean) ?? ''
-
+const toolKind = (name: string) => /^(bash|shell|exec|exec_command|terminal)$/i.test(name) ? 'command' : name.toLowerCase()
 function StepRow({ step, open, toggle, agent }: { step: RecordStep; open: boolean; toggle: (id: string) => void; agent?: string }) {
-  const object = step.object && (step.command ? <code className="rv-cmd">{firstLine(step.command)}</code> : step.objectMono ? <code>{step.object}</code> : <span>{step.object}</span>)
-  const line = step.output ? <span className="rv-step-line mono">{firstLine(step.output)}</span>
-    : <span className="rv-step-line"><span className="rv-tool">{step.tool}{step.server ? `${SEP}${step.server}` : ''}</span></span>
-  const body = <>
-    <Mark outcome={step.outcome} />
-    <span className="rv-step-text"><span className="rv-step-title">{step.action}{object && <> {object}</>}</span>{line}</span>
-    <span className="rv-step-right">{step.durationMs !== undefined && span(step.durationMs)}{step.published && <Chevron />}</span>
-  </>
+  const kind = toolKind(step.tool)
+  const command = step.command ?? (kind === 'command' && step.inputFormat !== 'json' ? step.input : undefined)
+  const path = !command && step.objectMono && step.object?.includes('/') ? step.object : undefined
+  const subject = path ? path.split('/').filter(Boolean).pop() : firstLine(command ?? step.object ?? '')
+  const title = kind === 'command' ? 'Shell' : kind === 'read' ? 'Read file' : kind === 'write' ? 'Write file'
+    : step.action.startsWith('Used ') ? step.tool : step.action
+  const Glyph = kind === 'command' ? Terminal : kind === 'read' || step.kind === 'read' ? FileSearch : kind === 'write' || step.kind === 'write' ? PencilLine
+    : step.kind === 'check' ? Search : step.kind === 'compute' ? Braces : Wrench
   return <div className={`rv-step${step.outcome === 'error' ? ' fail' : ''}${open ? ' open' : ''}`} data-step={step.id}>
-    {step.published ? <button type="button" className="rv-step-head" aria-expanded={open} onClick={() => toggle(step.id)}>{body}</button> : <div className="rv-step-head">{body}</div>}
-    {open && step.published && <StepDetail step={step} agent={agent} />}
+    <RunRowShell icon={<Glyph size={16} aria-hidden="true" />} title={title} description={subject} descriptionMono={!!command || !!step.objectMono}
+      status={step.outcome === 'error' ? 'error' : step.outcome === 'ok' ? 'success' : 'idle'} durationMs={step.durationMs}
+      collapsedError={step.outcome === 'error' ? firstLine(step.output ?? 'Tool reported an error') : undefined}
+      open={open} onOpenChange={() => toggle(step.id)} className="rv-tool-row">
+      {step.published ? <StepDetail step={step} agent={agent} command={command} /> : null}
+    </RunRowShell>
   </div>
 }
 
@@ -182,19 +188,16 @@ function Block({ label, tag, note, children }: { label: string; tag?: string; no
   return <section className="rv-io"><p className="rv-io-head"><b>{label}</b>{tag && <span className="rv-io-tag">{tag}</span>}</p>{note && <p className="rv-io-note">{note}</p>}<Clip>{children}</Clip></section>
 }
 
-function StepDetail({ step, agent }: { step: RecordStep; agent?: string }) {
-  const meta = [
-    step.server ? `${step.tool} on ${step.server}` : step.tool,
-    ...(agent ? [agent] : []),
-    `called ${utc(step.at, 'second')} UTC`,
-    ...(step.durationMs !== undefined ? [`took ${span(step.durationMs)}`] : []),
-  ]
+function StepDetail({ step, agent, command }: { step: RecordStep; agent?: string; command?: string }) {
+  const status = step.outcome === 'error' ? 'Tool reported an error' : step.outcome === 'ok' ? 'Tool completed' : 'No result recorded'
   return <div className="rv-detail">
-    {step.command && <Block label="Command"><pre>{step.command}</pre></Block>}
-    {step.input !== undefined && <Block label={step.command ? 'All arguments' : 'Input'} tag={step.inputFormat === 'json' ? 'JSON' : undefined} note={step.inputNote}><pre>{step.input}</pre></Block>}
-    {step.output !== undefined ? <Block label="Output" tag={step.outputFormat === 'json' ? 'JSON' : undefined} note={step.outputNote}><pre>{step.output}</pre></Block>
+    <p className="rv-io-meta"><b className={step.outcome === 'error' ? 'rv-bad' : undefined}>{status}</b>
+      <span>{[step.server ? `${step.tool} on ${step.server}` : step.tool, agent, `called ${utc(step.at, 'second')} UTC`, step.durationMs !== undefined ? span(step.durationMs) : undefined].filter(Boolean).join(SEP)}</span></p>
+    {step.output !== undefined ? <Block label="Output" tag={step.outputFormat === 'json' ? 'JSON' : undefined} note={step.outputNote}><pre dir="auto">{step.output}</pre></Block>
       : <section className="rv-io"><p className="rv-io-note">The output is not published in this record.</p></section>}
-    <p className="rv-io-meta">{meta.join(SEP)}{SEP}{step.outcome === 'ok' ? 'returned without error' : step.outcome === 'error' ? <span className="rv-bad">returned an error</span> : 'no result recorded'}</p>
+    {command && <Block label="Command" note={command === step.input ? step.inputNote : undefined}><pre dir="ltr">{command}</pre></Block>}
+    {!command && step.object && <Block label={step.objectMono ? 'Target' : 'Subject'} note={step.input === undefined ? step.inputNote : undefined}><pre dir="auto">{step.object}</pre></Block>}
+    {step.input !== undefined && step.input !== command && <Block label={command || step.object ? 'Arguments' : 'Input'} tag={step.inputFormat === 'json' ? 'JSON' : undefined} note={step.inputNote}><pre dir="ltr">{step.input}</pre></Block>}
+
   </div>
 }
-

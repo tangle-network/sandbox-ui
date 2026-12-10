@@ -89,10 +89,10 @@ createRoot(document.getElementById('host')).render(React.createElement(Host))`)
       const heads = page.locator('.rv-ep-head')
       assert.ok(await heads.count() >= 6)
       assert.equal(await page.locator('.rv-ep-head[aria-expanded="false"]').count(), 0)
-      await page.locator('button.rv-step-head').first().click()
+      await page.locator('.rv-step [data-run-row] > button:not(:disabled)').first().click()
       const opened = page.locator('.rv-step.open')
       await opened.waitFor()
-      assert.match(await opened.locator('.rv-detail').innerText(), /^(Command|Input|Output)[\s\S]*called \d\d:\d\d:\d\d UTC/)
+      assert.match(await opened.locator('.rv-detail').innerText(), /(Tool completed|Tool reported an error|No result recorded)[\s\S]*called \d\d:\d\d:\d\d UTC[\s\S]*(Command|Input|Output|Target|Subject)/)
       assert.ok((await page.evaluate(() => window.selected?.eventId)), 'opening a step selects its event')
       // Opened episodes add the agents' own words, which may use any punctuation; the viewer's words around them stay clean.
       const own = await view.evaluate((root, quoted) => {
@@ -101,7 +101,7 @@ createRoot(document.getElementById('host')).render(React.createElement(Host))`)
         const text = root.innerText
         hidden.forEach((element, i) => { element.style.display = was[i] })
         return text
-      }, '.rv-prose, .rv-footnote, .rv-ep-title, .rv-ep-sub, .rv-step-line.mono, .rv-step-title > span, .rv-step-title > code, pre')
+      }, '.rv-prose, .rv-footnote, .rv-ep-title, .rv-ep-sub, .rv-step-line.mono, .rv-step-title > span, .rv-step-title > code, [data-run-row] > button, pre')
       for (const banned of BANNED) assert.equal(own.includes(banned), false, `${theme} ${width}: the opened view prints "${banned}"`)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${theme} ${width}: opened episodes keep the page width`)
       if (evidence) await page.screenshot({ path: `${evidence}/record-open-${theme}-${width}.png`, fullPage: true })
@@ -123,7 +123,7 @@ createRoot(document.getElementById('host')).render(React.createElement(Host))`)
         await page.waitForFunction(() => document.getElementById('host').scrollTop > 0)
         const pane = await view.evaluate(root => {
           const host = root.parentElement
-          const header = root.querySelector('.rv-step.open .rv-step-head')
+          const header = root.querySelector('.rv-step.open [data-run-row] > button')
           const probe = document.createElement('span')
           probe.style.color = 'hsl(var(--hsl-foreground))'
           host.append(probe)

@@ -231,14 +231,15 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
   const label = `Timeline of ${summary.agents.length === 1 ? 'one agent' : `${summary.agents.length} agents`} from ${utc(t0, 'minute')} to ${utc(t1, 'minute')} UTC, with ${points.length} numbered turning points. Drag across the lanes to zoom.`
 
   return <section className="rv-spine-card" aria-label="Timeline">
-    <div className="rv-spine-top">
+    <div className="rv-spine-top"><h4>{summary.agents.length > 1 ? 'Team timeline' : 'Timeline'}</h4>
       {window ? <><span><b>{utc(t0, 'minute')}–{utc(t1, 'minute')} UTC</b>{SEP}{span(t1 - t0)}</span><button type="button" className="rv-text-button" onClick={() => onWindow(undefined)}>Whole run</button></>
         : <span>{utc(t0, 'minute')}–{utc(t1, 'minute')} UTC{SEP}drag across the lanes to zoom</span>}
     </div>
-    <div className="rv-spine" ref={ref} style={{ height: geo.H }}>
+    <div className="rv-plot"><div className="rv-spine" ref={ref} style={{ height: geo.H }}>
       <svg viewBox={`0 0 ${W} ${geo.H}`} width="100%" role="img" aria-label={label} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = undefined; setDrag(undefined) }}>
         <defs><pattern id="rv-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" className="rv-hatch-line" /></pattern></defs>
         <rect className="rv-hit" x={x0} y={geo.top - 4} width={Math.max(0, x1 - x0)} height={geo.axisY - geo.top + 4} />
+        {geo.ticks.map((tick) => <line key={tick.t} className="rv-grid-line" x1={tick.x} x2={tick.x} y1={geo.top - 4} y2={geo.axisY} />)}
         {lanes}
         {spawns}
         {axis.segments.filter((s) => s.gap).map((s) => <g key={s.t0} className="rv-break">
@@ -262,11 +263,12 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
       {geo.multi && summary.agents.map((item) => {
         const y = laneY.get(item.id)!
         return <button key={item.id} type="button" className={`rv-lane-label${geo.stacked ? ' stacked' : ''}`} aria-pressed={agent === item.id} title={item.label}
-          style={geo.stacked ? { top: y - geo.labelH, left: x0, right: 0, height: geo.labelH, color: colorOf(item.id) }
-            : { top: y, left: item.depth * 10, width: geo.labelW - 8 - item.depth * 10, height: laneH, color: colorOf(item.id) }}
+          style={{ ['--rv-agent' as string]: colorOf(item.id), ...(geo.stacked
+            ? { top: y - geo.labelH, left: x0, right: 0, height: geo.labelH }
+            : { top: y, left: item.depth * 10, width: geo.labelW - 8 - item.depth * 10, height: laneH }) }}
           onClick={() => onAgent(agent === item.id ? undefined : item.id)}>{item.label}</button>
       })}
-    </div>
+    </div></div>
     <ul className="rv-legend" aria-label="Marks on the timeline">
       {kinds.map((kind) => <li key={kind}><LegendMark kind={kind} />{KIND_NAME[kind]}</li>)}
       {summary.errors > 0 && <li><i className="rv-legend-fail" />Failed step</li>}

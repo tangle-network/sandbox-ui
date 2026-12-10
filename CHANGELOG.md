@@ -1,3 +1,8 @@
+## 11.0.12
+
+- Retained episodes use the same controlled tool rows as live chat. One disclosure opens the full published target, arguments and output inline. Agent findings and recorded run outcomes have separate citations and labels.
+- The team timeline sits in an inset plot. Agent names in the retained timeline use a more legible text shade of their chart series in both themes. Timeline marks keep the original series color.
+
 ## 11.0.11
 
 - The retained `AgentRecord` uses the workspace’s Brand surfaces, chart colors and sans typography. Its time spine fills the available pane while conversation text keeps a reading measure. Compact layouts now follow the pane’s width inside a desktop shell.

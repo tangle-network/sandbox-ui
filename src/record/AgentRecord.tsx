@@ -3,6 +3,7 @@ import type { RecordSelection, RunRecord } from '@drewstone/agent-record/record'
 import { recordStory, span, utc, type RecordAgent, type RecordStory, type RecordSummary, type RecordTurningPoint } from '@drewstone/agent-record/story'
 import { PointNumber, RecordSpine, SEP, type TimeWindow } from './RecordSpine.js'
 import { EpisodeList, Inline, readable, type Opened } from './RecordEpisodes.js'
+import { revealInScroller } from '../lib/reveal-in-scroller.js'
 import { useDownload } from './useDownload.js'
 
 export interface BehaviorVerdict {
@@ -81,12 +82,13 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
   useEffect(() => {
     if (!focus) return
     const element = (focus.target && root.current?.querySelector(focus.target)) || root.current?.querySelector(`[data-episode="${CSS.escape(focus.episode)}"]`)
-    element?.scrollIntoView({ block: focus.target ? 'center' : 'start', behavior: 'smooth' })
+    if (element) revealInScroller(element, 'start', true)
   }, [focus])
 
   // A link to an event (?event=) opens its episode and step once; the view's own selections do not scroll again.
   useEffect(() => {
-    if (!eventId || eventId === emitted.current) return
+    if (!eventId) { emitted.current = undefined; return }
+    if (eventId === emitted.current) return
     emitted.current = eventId
     const step = story.steps.find((item) => item.callEventId === eventId || item.resultEventId === eventId)
     const episode = story.episodes.find((item) => step ? item.steps.includes(step) : item.items.some((entry) => 'id' in entry && entry.id === eventId))

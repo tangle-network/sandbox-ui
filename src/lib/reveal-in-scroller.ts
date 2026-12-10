@@ -1,16 +1,17 @@
-/**
- * Scrolls an element into view inside its nearest scrolling ancestor only. Element.scrollIntoView moves every scrolling
- * ancestor, the window included, so a pane that reveals its selection on load would jump the whole page.
- */
-export function revealInScroller(element: Element, block: "nearest" | "center" = "nearest") {
+/** Reveal within the nearest scroll pane. A document reader can opt into scrolling the page when it owns the scroll. */
+export function revealInScroller(element: Element, block: "nearest" | "center" | "start" = "nearest", pageFallback = false) {
   let scroller = parentOf(element)
   while (scroller && !scrolls(scroller)) scroller = parentOf(scroller)
-  if (!scroller || scroller === document.scrollingElement || scroller === document.body) return
+  if (!scroller || scroller === document.scrollingElement || scroller === document.body) {
+    if (pageFallback) element.scrollIntoView({ block, behavior: "instant" })
+    return
+  }
   const box = scroller.getBoundingClientRect()
   const target = element.getBoundingClientRect()
   const above = target.top - box.top
   const below = target.bottom - box.top - scroller.clientHeight
-  if (block === "center") scroller.scrollTop += above - (scroller.clientHeight - target.height) / 2
+  if (block === "start") scroller.scrollTop += above
+  else if (block === "center") scroller.scrollTop += above - (scroller.clientHeight - target.height) / 2
   else if (above < 0) scroller.scrollTop += above
   else if (below > 0) scroller.scrollTop += Math.min(below, above)
 }

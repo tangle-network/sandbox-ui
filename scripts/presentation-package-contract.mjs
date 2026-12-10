@@ -106,6 +106,10 @@ export async function validatePresentationConsumer({ root, consumerDir, manifest
 }
 `);
   const cssPath = join(consumerDir, "node_modules/@tangle-network/sandbox-ui/dist/globals.css");
+  for (const entry of ["globals.css", "tailwind.css"]) {
+    const published = readFileSync(join(consumerDir, `node_modules/@tangle-network/sandbox-ui/dist/${entry}`), "utf8");
+    assert.match(published, /\.rv-spine-card\s*\{/, `${entry} carries the retained reader's chart surface`);
+  }
   const cssSha256 = createHash("sha256").update(readFileSync(cssPath)).digest("hex");
   const browser = await chromium.launch({ headless: true });
   const states = [];

@@ -252,7 +252,7 @@ export function AuthPage({
           onMouseEnter={(e) => (e.currentTarget.style.background = buttonHoverBg)}
           onMouseLeave={(e) => (e.currentTarget.style.background = buttonBg)}
         >
-          <TangleKnot size={16} />
+          <TangleKnot size={16} label="" />
           {tangleLabel}
         </a>
 

@@ -1,3 +1,7 @@
+## 11.0.10
+
+- `TangleLoginButton` renders the canonical Brand knot instead of a placeholder letter mark. `AuthPage`'s decorative knot no longer repeats "Tangle" in its sign-in link's accessible name.
+
 ## 11.0.9
 
 - `SidebarLayout` takes `mobileBarActions`: buttons shown in the phone top bar (below `hideBelow`), just before the account avatar. They sit in the bar and scroll away with it, so a host no longer floats its own button over the page with `position: fixed`, where it stayed behind over a row's controls once the page scrolled. They are mounted only while the bar shows, never in the desktop rail. Without the prop the bar is unchanged.

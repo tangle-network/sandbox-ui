@@ -58,7 +58,7 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
   const [agent, setAgent] = useState<string>()
   const [range, setRange] = useState<TimeWindow>()
   const [opened, setOpened] = useState<Opened>({ episodes: new Set(), steps: new Set(), folds: new Set() })
-  const [focus, setFocus] = useState<{ episode: string; target?: string; at: number }>()
+  const [focus, setFocus] = useState<{ episode: string; target?: string; step?: string; at: number }>()
   const emitted = useRef<string | undefined>(undefined)
   const root = useRef<HTMLDivElement>(null)
   const colors = useMemo(() => new Map(summary.agents.map((item, i) => [item.id, `var(--rv-a${i % 6})`])), [summary])
@@ -75,7 +75,7 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
     if (!episode) return
     setAgent(undefined); setRange(undefined)
     setOpened((prev) => ({ ...prev, episodes: new Set(prev.episodes).add(episode), steps: target?.step ? new Set(prev.steps).add(target.step) : prev.steps }))
-    setFocus({ episode, ...(target?.step ? { target: `[data-step="${CSS.escape(target.step)}"]` } : target?.item ? { target: `[data-item="${CSS.escape(target.item)}"]` } : {}), at: Date.now() })
+    setFocus({ episode, ...(target?.step ? { step: target.step, target: `[data-step="${CSS.escape(target.step)}"]` } : target?.item ? { target: `[data-item="${CSS.escape(target.item)}"]` } : {}), at: Date.now() })
     if (target?.step && emit) select(target.step)
   }, [select])
   // Scroll only after the opened episode has rendered.
@@ -121,7 +121,7 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
     {points.length > 0 && <section className="rv-section rv-points" aria-labelledby="rv-points">
       <div className="rv-section-head"><h4 id="rv-points">Turning points</h4></div>
       <ol className="rv-moments">{points.map((point) => <li key={point.n}>
-        <button type="button" className="rv-moment" aria-current={point.episode && point.episode === focus?.episode && (!point.stepId || point.stepId === focus.target) ? 'step' : undefined} onClick={() => openPoint(point)} disabled={!point.episode}>
+        <button type="button" className="rv-moment" aria-current={point.episode && point.episode === focus?.episode && (!point.stepId || point.stepId === focus.step) ? 'step' : undefined} onClick={() => openPoint(point)} disabled={!point.episode}>
           <time>{utc(point.at, 'minute')}</time><PointNumber point={point} />
           <span><Inline text={point.title} />{fresh(point.excerpt) && <small>{SEP}<Inline text={point.excerpt!} /></small>}</span>
         </button>

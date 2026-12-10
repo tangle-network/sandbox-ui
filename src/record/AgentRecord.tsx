@@ -58,7 +58,7 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
   const [agent, setAgent] = useState<string>()
   const [range, setRange] = useState<TimeWindow>()
   const [opened, setOpened] = useState<Opened>({ episodes: new Set(), steps: new Set(), folds: new Set() })
-  const [focus, setFocus] = useState<{ episode: string; target?: string; at: number }>()
+  const [focus, setFocus] = useState<{ episode: string; target?: string; step?: string; at: number }>()
   const emitted = useRef<string | undefined>(undefined)
   const root = useRef<HTMLDivElement>(null)
   const colors = useMemo(() => new Map(summary.agents.map((item, i) => [item.id, `var(--rv-a${i % 6})`])), [summary])
@@ -75,7 +75,7 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
     if (!episode) return
     setAgent(undefined); setRange(undefined)
     setOpened((prev) => ({ ...prev, episodes: new Set(prev.episodes).add(episode), steps: target?.step ? new Set(prev.steps).add(target.step) : prev.steps }))
-    setFocus({ episode, ...(target?.step ? { target: `[data-step="${CSS.escape(target.step)}"]` } : target?.item ? { target: `[data-item="${CSS.escape(target.item)}"]` } : {}), at: Date.now() })
+    setFocus({ episode, ...(target?.step ? { step: target.step, target: `[data-step="${CSS.escape(target.step)}"]` } : target?.item ? { target: `[data-item="${CSS.escape(target.item)}"]` } : {}), at: Date.now() })
     if (target?.step && emit) select(target.step)
   }, [select])
   // Scroll only after the opened episode has rendered.
@@ -109,29 +109,32 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
   const fresh = (excerpt?: string) => Boolean(excerpt) && !shown.some((text) => text.startsWith(excerpt!.replace(/…$/, '')))
 
   return <div className="rv-view" ref={root}>
-    <Header summary={summary} openClaim={claim?.episode ? () => reveal(claim.episode, claim.eventId ? { item: claim.eventId } : undefined) : undefined} />
-    {summary.agents.length > 1 && <Cast summary={summary} colorOf={colorOf} agent={agent} onAgent={setAgent} />}
+    <div className="rv-intro"><Header summary={summary} openClaim={claim?.episode ? () => reveal(claim.episode, claim.eventId ? { item: claim.eventId } : undefined) : undefined} />
+    {summary.agents.length > 1 && <section className="rv-section"><div className="rv-section-head"><h4>Agents</h4></div><Cast summary={summary} colorOf={colorOf} agent={agent} onAgent={setAgent} /></section>}
+    </div>
     <RecordSpine story={story} points={points} colorOf={colorOf} agent={agent} onAgent={setAgent} window={range} onWindow={setRange}
       openEpisode={(id) => reveal(id)} openPoint={openPoint} />
     {(chosen || range) && <p className="rv-filter">
       {chosen ? <>Showing only {chosen.label}{range ? `, ${utc(range[0], 'minute')}–${utc(range[1], 'minute')} UTC` : ''}</> : <>Showing {utc(range![0], 'minute')}–{utc(range![1], 'minute')} UTC</>}
       <button type="button" className="rv-text-button" onClick={() => { setAgent(undefined); setRange(undefined) }}>Show the whole run</button></p>}
-    {points.length > 0 && <section className="rv-section" aria-labelledby="rv-points">
+    <div className="rv-reading">
+    {points.length > 0 && <section className="rv-section rv-points" aria-labelledby="rv-points">
       <div className="rv-section-head"><h4 id="rv-points">Turning points</h4></div>
       <ol className="rv-moments">{points.map((point) => <li key={point.n}>
-        <button type="button" className="rv-moment" onClick={() => openPoint(point)} disabled={!point.episode}>
+        <button type="button" className="rv-moment" aria-current={point.episode && point.episode === focus?.episode && (!point.stepId || point.stepId === focus.step) ? 'step' : undefined} onClick={() => openPoint(point)} disabled={!point.episode}>
           <time>{utc(point.at, 'minute')}</time><PointNumber point={point} />
           <span><Inline text={point.title} />{fresh(point.excerpt) && <small>{SEP}<Inline text={point.excerpt!} /></small>}</span>
         </button>
       </li>)}</ol>
     </section>}
-    <section className="rv-section" aria-labelledby="rv-episodes">
+    <section className="rv-section rv-episodes" aria-labelledby="rv-episodes">
       <div className="rv-section-head"><h4 id="rv-episodes">Episodes</h4>
         {episodes.length > 1 && <button type="button" className="rv-text-button" onClick={toggleAll}>{allOpen ? 'Close every episode' : 'Open every episode'}</button>}
       </div>
       <EpisodeList story={story} episodes={episodes} colorOf={colorOf} opened={opened} setOpened={setOpened} onStep={select} />
       {!episodes.length && <p className="rv-line">{story.episodes.length ? 'No episode falls in this stretch.' : 'This record keeps no steps.'}</p>}
     </section>
+    </div>
     <Footer record={record} story={story} />
   </div>
 }
@@ -160,12 +163,11 @@ function Header({ summary, openClaim }: { summary: RecordSummary; openClaim?: ()
       {summary.asked && <><dt>Asked</dt><dd>{readable(summary.asked)}
         {summary.brief.length > 0 && <details className="rv-brief"><summary>Full brief</summary>
           <dl>{summary.brief.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{readable(item.text)}</dd></div>)}</dl></details>}</dd></>}
-      <dt>Result</dt>
-      <dd className="rv-result">{claim ? <>
+      {claim && <><dt>Agent finding</dt><dd className="rv-result">
         <q><Inline text={claim.text} /></q>
-        <span className="rv-cite">{claim.by}{openClaim && <>{SEP}<button type="button" className="rv-text-button" onClick={openClaim}>See where it landed</button></>}</span>
-        {summary.result.map((line) => <span key={line} className="rv-then">{line}</span>)}
-      </> : summary.result.join(' ')}</dd>
+        <span className="rv-cite">{claim.by}{openClaim && <>{SEP}<button type="button" className="rv-text-button" onClick={openClaim}>Open cited event</button></>}</span>
+      </dd></>}
+      {summary.result.length > 0 && <><dt>Run outcome</dt><dd className="rv-outcome">{summary.result.join(' ')}</dd></>}
     </dl>
     <ul className="rv-facts">{facts(summary).map(([key, node]) => <li key={key}>{node}</li>)}</ul>
   </header>
@@ -177,16 +179,16 @@ function Cast({ summary, colorOf, agent, onAgent }: { summary: RecordSummary; co
     return a && b && a !== b ? `${a}–${b}` : a ?? b ?? ''
   }
   return <>
-    <ul className="rv-cast" aria-label="Agents">{summary.agents.map((item) => {
+    <ul className={`rv-cast${summary.agents.some((item) => item.did) ? '' : ' compact'}`} aria-label="Agents">{summary.agents.map((item) => {
       // The root's outcome is the run's, which the result above states.
       const status = item.depth === 0 || item.status === 'ended' ? '' : item.status
       return <li key={item.id} style={{ ['--rv-agent' as string]: colorOf(item.id) }}>
         <button type="button" className={`rv-who d${Math.min(item.depth, 3)}`} aria-pressed={agent === item.id} onClick={() => onAgent(agent === item.id ? undefined : item.id)}><i />{item.label}</button>
-        <span className="rv-did">{item.did ? readable(item.did) : ''}</span>
+        {item.did && <span className="rv-did">{readable(item.did)}</span>}
         <span className="rv-when">{when(item)}{status && <>{when(item) ? SEP : ''}<span className={item.tone === 'error' ? 'rv-bad' : undefined}>{status}</span></>}</span>
       </li>
     })}</ul>
-    <p className="rv-cast-note">{summary.models.length === 1 ? `Every agent ran ${summary.models[0]}. ` : summary.models.length ? `Models: ${summary.models.join('; ')}. ` : ''}Choose an agent to read only its episodes.</p>
+    {summary.models.length > 0 && <p className="rv-cast-note">{summary.models.join(SEP)}</p>}
   </>
 }
 

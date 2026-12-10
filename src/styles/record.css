@@ -101,7 +101,7 @@
   --ar-c-neutral: hsl(var(--hsl-muted-foreground));
   --ar-c-info-bg: var(--surface-info-bg);
   --ar-c-ok-bg: var(--surface-success-bg);
-  --ar-font-body: var(--font-sans);
+  --ar-font-body: var(--ar-font, var(--font-sans));
   --ar-font-mono: var(--font-mono);
   color: var(--ar-fg);
   font: var(--ar-text-m)/1.45 var(--ar-font-body);
@@ -380,7 +380,7 @@
 @media(prefers-reduced-motion:reduce) { .agent-record *, .agent-record *::before, .agent-record *::after { transition:none !important;scroll-behavior:auto !important; } }
 @media print { .agent-record.research-report { background:white;color:black; } .agent-record .rr-print { display:block; } }
 
-.agent-record { --ar-font-body: var(--ar-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif); }
+
 
 .agent-record, .ar-ws { font-variant-numeric: tabular-nums; }
 .agent-record.research-workspace { display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh;gap:0;font-size:14px;line-height:1.6; }

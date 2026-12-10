@@ -67,9 +67,11 @@ await writeFile(join(distDir, "styles.css"), result.css)
 
 // Both stylesheet entries include the authored Sandbox rules.
 const tailwindEntry = await readFile(join(srcStylesDir, "tailwind.css"), "utf8")
-const authoredCss = postcss.parse(globalsCss).nodes
-  .filter(node => node.type !== "comment" && !(node.type === "atrule" && ["import", "source"].includes(node.name)))
-  .map(node => node.toString()).join("\n")
-const recordPath = join(srcStylesDir, "record.css")
-const recordStyles = await postcss([tailwindcss()]).process(await readFile(recordPath, "utf8"), { from: recordPath })
-await writeFile(join(distDir, "tailwind.css"), withEntrySources(`${tailwindEntry}\n${recordStyles.css}\n${authoredCss}`))
+const authored = postcss.parse(globalsCss, { from })
+for (const node of [...authored.nodes]) {
+  const buildImport = node.type === "atrule" && node.name === "import" &&
+    /^["'](?:tailwindcss|\.\/tailwind\.css)["']/.test(node.params)
+  if (node.type === "comment" || (node.type === "atrule" && node.name === "source") || buildImport) node.remove()
+}
+const authoredStyles = await postcss([tailwindcss()]).process(authored, { from })
+await writeFile(join(distDir, "tailwind.css"), withEntrySources(`${tailwindEntry}\n${authoredStyles.css}`))

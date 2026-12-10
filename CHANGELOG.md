@@ -1,3 +1,7 @@
+## 11.0.13
+
+- Apps compiling the public Tailwind entry receive the same retained conversation and chart styles as apps loading compiled CSS. Record typography follows the host sans family and honors explicit record font overrides.
+
 ## 11.0.12
 
 - Retained episodes use the same controlled tool rows as live chat. One disclosure opens the full published target, arguments and output inline. Agent findings and recorded run outcomes have separate citations and labels.

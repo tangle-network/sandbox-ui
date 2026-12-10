@@ -1,3 +1,8 @@
+## 11.0.11
+
+- The retained `AgentRecord` uses the workspace’s Brand surfaces, chart colors and sans typography. Its time spine fills the available pane while conversation text keeps a reading measure. Compact layouts now follow the pane’s width inside a desktop shell.
+- Opening an episode or linked step aligns its start in the nearest scroll pane. Embedded records keep the host page in place, and standalone records reveal the linked step in the page.
+
 ## 11.0.10
 
 - `TangleLoginButton` renders the canonical Brand knot instead of a placeholder letter mark. `AuthPage`'s decorative knot no longer repeats "Tangle" in its sign-in link's accessible name.

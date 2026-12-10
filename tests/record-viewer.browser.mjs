@@ -24,7 +24,12 @@ test('the record view tells a published run as a story at desktop and phone widt
   const scratch = await mkdtemp(resolve(dirname(manifest), '.record-host-')), entry = resolve(scratch, 'host.js')
   await writeFile(entry, `import React from 'react';import{createRoot}from'react-dom/client';import{AgentRecord}from'@tangle-network/sandbox-ui/record';import{parseRecord}from'@drewstone/agent-record/record';
 const record=parseRecord(await fetch('/record.json').then(response=>response.json()));
-createRoot(document.getElementById('host')).render(React.createElement(AgentRecord,{records:[record],onSelectionChange:selection=>{window.selected=selection}}))`)
+function Host() {
+  const [selection, select] = React.useState()
+  window.openRecordedEvent = select
+  return React.createElement(AgentRecord, {records:[record], selection, onSelectionChange:next=>{window.selected=next;select(next)}})
+}
+createRoot(document.getElementById('host')).render(React.createElement(Host))`)
   const built = await build({ root: dirname(manifest), configFile: false, logLevel: 'silent', resolve: { dedupe: ['react', 'react-dom'] }, define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: { write: false, lib: { entry, formats: ['es'], fileName: () => 'host.js' }, rollupOptions: { output: { chunkFileNames: 'chunks/[name]-[hash].js' } } } })
   const chunks = new Map((Array.isArray(built) ? built : [built]).flatMap(result => result.output).map(item => [item.fileName, item.type === 'chunk' ? item.code : item.source]))
   const server = createServer(async (req, res) => {
@@ -68,6 +73,8 @@ createRoot(document.getElementById('host')).render(React.createElement(AgentReco
         return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, small: small.map(element => element.className), clamped: clamped.map(element => element.className), overlaps, height: document.querySelector('.agent-record').getBoundingClientRect().height }
       }, ONE_LINE)
       assert.equal(frame.overflow, 0, `${theme} ${width}: no horizontal scroll`)
+      assert.equal(await view.evaluate(root => root.clientWidth), await page.locator('#host').evaluate(host => host.clientWidth),
+        'the time spine has the full width of its host')
       assert.deepEqual(frame.small, [], `${theme} ${width}: no text under 12 px`)
       assert.deepEqual(frame.clamped, [], `${theme} ${width}: only one-line excerpts clamp`)
       assert.equal(frame.overlaps, 0, `${theme} ${width}: turning-point markers never overlap`)
@@ -98,6 +105,37 @@ createRoot(document.getElementById('host')).render(React.createElement(AgentReco
       for (const banned of BANNED) assert.equal(own.includes(banned), false, `${theme} ${width}: the opened view prints "${banned}"`)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `${theme} ${width}: opened episodes keep the page width`)
       if (evidence) await page.screenshot({ path: `${evidence}/record-open-${theme}-${width}.png`, fullPage: true })
+      if (width === 1440) {
+        // A compact embedded record on a wide desktop follows its host's theme and scrolls only its own pane.
+        const selected = await page.evaluate(() => window.selected)
+        await page.evaluate(() => {
+          document.body.style.paddingTop = '35vh'
+          document.body.style.paddingBottom = '100vh'
+          const host = document.getElementById('host')
+          host.dataset.theme = 'agents-light'
+          Object.assign(host.style, { width: '560px', height: '440px', overflowY: 'auto' })
+          window.openRecordedEvent({})
+          window.scrollTo(0, 0)
+          host.scrollTop = 0
+        })
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.rv-qa')).gridTemplateColumns.split(' ').length === 1)
+        await page.evaluate(event => window.openRecordedEvent(event), selected)
+        await page.waitForFunction(() => document.getElementById('host').scrollTop > 0)
+        const pane = await view.evaluate(root => {
+          const host = root.parentElement
+          const header = root.querySelector('.rv-step.open .rv-step-head')
+          const probe = document.createElement('span')
+          probe.style.color = 'hsl(var(--hsl-foreground))'
+          host.append(probe)
+          const expectedInk = getComputedStyle(probe).color
+          probe.remove()
+          return { windowScroll: scrollY, headerOffset: header.getBoundingClientRect().top - host.getBoundingClientRect().top,
+            ink: getComputedStyle(root).color, expectedInk }
+        })
+        assert.equal(pane.windowScroll, 0, 'event navigation preserves the host page')
+        assert.ok(Math.abs(pane.headerOffset) < 8, 'the selected step starts at the top of its pane')
+        assert.equal(pane.ink, pane.expectedInk, 'the record reads the surrounding named theme')
+      }
       assert.deepEqual(errors, [])
       await context.close()
     }

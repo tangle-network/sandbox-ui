@@ -1,0 +1,231 @@
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
+import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/agent-graph/presentation'
+import { Gantt } from '@tangle-network/charts/react'
+import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
+import { formatSpanDuration } from '@tangle-network/ui/utils'
+import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, Workflow, X } from 'lucide-react'
+import { AgentConversationView, NewOutputPill, useAgentConversation } from './agent-conversation'
+import { useLiveInspection } from './live-inspection'
+import { useFollowTail } from './use-follow-tail'
+import type { LiveRunTransport } from './live'
+import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor } from './workflow-model'
+import { StepFiles } from './workflow-files'
+import { RawResult, StepResult } from './workflow-result'
+
+const RunMap = lazy(() => retryImport(() => import('./workflow-map')))
+
+type Host = { api: string; transport?: LiveRunTransport; rootIndex: number; run: Supervisor & RunEvidence }
+type ReviewProps = Host & { title?: string; now: number; controls?: ReactNode; notice?: ReactNode }
+const elapsed = (ms?: number) => ms === undefined ? null : formatSpanDuration(ms)
+const date = (value?: string) => value && Number.isFinite(Date.parse(value))
+  ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : undefined
+
+function Summary({ step }: { step: Step }) {
+  if (step.status === 'failed') return <>{step.check?.reason || step.worker.reason || 'Failed'}</>
+  if (step.patch) return <>{step.patch.name}</>
+  if (step.suites.length) {
+    const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
+    return <>{same ? step.suites[0].count.toLocaleString() + ' tests' : step.suites.length + ' suites'}</>
+  }
+  if (step.active) return <>{workflowLabel(step.worker.status)}</>
+  if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
+  const model = step.worker.materialization?.model
+  return <>{model?.status === 'known' && model.id || step.worker.runtime && step.worker.runtime !== 'graph-check' && step.worker.runtime || workflowLabel(step.worker.status)}</>
+}
+
+type Navigation = { steps: Step[]; selected: Step; choose: (id: string) => void; now: number }
+function Navigation({ steps, selected, choose, now, run }: Navigation & { run: Supervisor }) {
+  const index = steps.indexOf(selected)
+  const names = new Map(steps.map(step => [step.id, step.label]))
+  return <>
+    <nav className="wr-path" aria-label="Execution path">
+      <div className="wr-path-heading"><h2>Execution</h2><span>{steps.length} {steps.length === 1 ? 'step' : 'steps'}</span></div>
+      <ol>{steps.map((step, i) => {
+        const previous = steps[i - 1]
+        const connected = previous && step.sources.includes(previous.id)
+        const incoming = step.delegatedBy ? [step.delegatedBy] : step.sources
+        const explain = incoming.length > 1 || (!connected && incoming.length === 1)
+        const took = duration(step.worker.startedAt, step.worker.endedAt, step.active ? now : undefined)
+        return <li key={step.id}>
+          {connected && <span className="wr-link" aria-hidden="true"><ArrowDown /></span>}
+          <button type="button" data-step={step.id} aria-current={selected === step ? 'step' : undefined} onClick={() => choose(step.id)}>
+            <span className="wr-point" data-status={step.status}><RunStatusIcon status={step.status} /></span>
+            <span className="wr-step-name">{step.label}</span>
+            <span className="wr-time">{elapsed(took)}</span>
+            <span className={step.patch ? "wr-summary" : "wr-summary wr-summary-wide"}><Summary step={step} /></span>
+            {step.patch && <span className="wr-stat"><b>+{step.patch.added}</b> <b>−{step.patch.removed}</b></span>}
+            {explain && <span className="wr-inputs">{step.delegatedBy ? 'Delegated by ' : 'From '}{incoming.map(id => names.get(id)).join(', ')}</span>}
+          </button>
+        </li>
+      })}</ol>
+      {steps.length > 1 && steps.length <= 4 && <footer><Timing {...{ run, steps, choose, now }} /></footer>}
+    </nav>
+    <nav className="wr-compact" aria-label="Choose step">
+      <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
+      <label><RunStatusIcon status={selected.status} /><span>{index + 1} of {steps.length} · {selected.label}</span><ChevronDown />
+        <select aria-label="Step" value={selected.id} onChange={event => choose(event.target.value)}>
+          {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {workflowLabel(step.worker.status)}</option>)}
+        </select>
+      </label>
+      <button type="button" aria-label="Next step" disabled={index >= steps.length - 1} onClick={() => choose(steps[index + 1].id)}><ChevronRight /></button>
+    </nav>
+  </>
+}
+
+function Conversation({ url, transport, silent }: { url: string; transport?: LiveRunTransport; silent?: string }) {
+  const conversation = useAgentConversation(url + '/stream', transport?.openEventSource, { silent })
+  const scroller = useRef<HTMLDivElement>(null)
+  const { unseen, jump } = useFollowTail(scroller, { identity: url, content: conversation.items })
+  return <div className="wr-chat">
+    <div role="log" aria-label="Conversation" ref={scroller}><AgentConversationView conversation={conversation} /></div>
+    <NewOutputPill unseen={unseen} onJump={jump} />
+  </div>
+}
+
+function Inspector({ selected: step, choose, steps, api, run, rootIndex, transport }: Host & Omit<Navigation, 'now'>) {
+  const [tab, setTab] = useState<string>()
+  const { worker, check, files } = step
+  const isAgent = worker.runtime !== 'graph-check' && !check
+  const agentUrl = api + '/agents/' + rootIndex + '/' + encodeURIComponent(run.id) + '/' + encodeURIComponent(step.id)
+  const inspection = useLiveInspection(isAgent ? agentUrl : undefined, step.active, transport?.fetch, worker.lastActivityAt)
+  const tabs = [
+    ...(isAgent ? ['Conversation'] : ['Result']),
+    ...(files.length || check?.outputs?.missing?.length || check?.outputs?.status === 'incomplete' || inspection.files ? ['Files'] : []),
+    ...(inspection.context ? ['Context'] : []),
+    ...(check?.tail ? ['Log'] : []), 'Data',
+  ]
+  const selected = tab && tabs.includes(tab) ? tab : tabs[0]
+  const origin = step.delegatedBy ? [step.delegatedBy] : step.sources
+  const parents = steps.filter(s => origin.includes(s.id))
+  const patch = parents.find(s => s.patch && typeof step.value?.patchSha256 === 'string' && step.value.patchSha256 === s.value?.patchSha256)
+  const model = worker.materialization?.model
+  return <section className="wr-inspector" aria-label={step.label + ' details'}>
+    <header className="wr-step-header">
+      <div className="wr-step-heading">
+        <h2>{step.label}</h2>
+        <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
+          {step.status === 'failed' ? 'Failed' : check?.pass === true ? 'Passed' : workflowLabel(worker.status)}
+        </span>
+      </div>
+      {parents.length > 0 && <div className="wr-parents">
+        {step.delegatedBy ? 'Delegated by' : patch && parents.length === 1 ? 'View patch' : 'From'}
+        {parents.map(parent => <button key={parent.id} type="button" onClick={() => choose(parent.id)}><ArrowUpLeft />{parent === patch ? parent.patch?.name : parent.label}</button>)}
+      </div>}
+      {model?.status === 'known' && model.id && <small>{model.id}</small>}
+      <nav aria-label="Step views">{tabs.map(name => <button key={name} type="button" aria-pressed={name === selected} onClick={() => setTab(name)}>
+        {name}{name === 'Files' && !!files.length && <span>{files.length}</span>}
+      </button>)}</nav>
+    </header>
+    {inspection.status}
+    <div className="wr-view" key={selected} tabIndex={0} role="region" aria-label={selected}>
+      {selected === 'Result' && <StepResult step={step} />}
+      {selected === 'Files' && (inspection.files ?? <StepFiles step={step} api={api} fetcher={transport?.fetch} />)}
+      {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote} />}
+      {selected === 'Context' && <div className="wr-result">{inspection.context}</div>}
+      {selected === 'Log' && <section className="wr-result">{check?.truncated && <p>Showing the end of the log.</p>}<pre className="wr-plain">{check?.tail}</pre></section>}
+      {selected === 'Data' && <RawResult step={step} />}
+    </div>
+  </section>
+}
+
+const colors = {
+  done: 'var(--chart-series-1)', running: 'var(--accent-text)', failed: 'var(--surface-danger-text)',
+  waiting: 'var(--surface-warning-text)', 'needs-you': 'var(--surface-warning-text)', unknown: 'var(--wr-muted)',
+}
+
+function Timing({ run, steps, now, choose }: Pick<Navigation, 'steps' | 'now' | 'choose'> & { run: Supervisor }) {
+  const lanes = steps.flatMap(({ id, label, worker, status, active }) => {
+    const start = duration(run.startedAt, worker.startedAt)
+    const end = duration(run.startedAt, worker.endedAt, active ? now : undefined)
+    if (start === undefined || end === undefined || end <= start) return []
+    return [{ id, label, spans: [{ start, end, state: status }], detail: [workflowLabel(worker.status)] }]
+  })
+  if (!lanes.length) return null
+  return <section>
+    <div className="wr-title"><h3>Timeline</h3></div>
+    <Gantt lanes={lanes} onSelect={choose} colors={colors} maxHeight={280} axis={ms => formatSpanDuration(ms)} span={(a, b) => formatSpanDuration(b - a)} />
+  </section>
+}
+
+function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close }: Host & Pick<Navigation, 'steps' | 'now' | 'choose'> & { close?: () => void }) {
+  const [supervisor, setSupervisor] = useState(false)
+  const root = encodeURIComponent(run.id)
+  const url = api + '/agents/' + rootIndex + '/' + root + '/' + root
+  const inspection = useLiveInspection(supervisor ? url : undefined, isOpen(run.status), transport?.fetch, run.lastActivityAt)
+  return <section className="wr-inspector wr-details" aria-label="Run details">
+    <header className="wr-details-header"><div className="wr-step-heading"><h2>Run details</h2>
+      {close && <button type="button" onClick={close} aria-label="Close run details"><X /></button>}
+    </div>
+      <nav aria-label="Run views">
+        <button type="button" aria-pressed={!supervisor} onClick={() => setSupervisor(false)}>Overview</button>
+        <button type="button" aria-pressed={supervisor} onClick={() => setSupervisor(true)}>Supervisor</button>
+      </nav>
+    </header>
+    {supervisor && inspection.status}
+    <div className="wr-view" key={String(supervisor)} tabIndex={0}>
+      {supervisor ? <Conversation url={url} transport={transport} silent={inspection.transcriptNote} /> : <div className="wr-result">
+        <Timing {...{ run, steps, choose, now }} />
+        {run.task && run.task !== run.id && <section><div className="wr-title"><h3>Instructions</h3></div><p className="wr-task">{run.task}</p></section>}
+        <dl className="wr-facts">
+          <div><dt>Run ID</dt><dd><code>{run.id}</code></dd></div>
+          {run.startedAt && <div><dt>Started</dt><dd>{run.startedAt}</dd></div>}
+          {run.completedAt && <div><dt>Finished</dt><dd>{run.completedAt}</dd></div>}
+          {run.totals && <div><dt>Cost</dt><dd>{run.totals.usdKnown && run.totals.usd !== undefined ? '$' + run.totals.usd : 'Unreported'}</dd></div>}
+          {run.totals?.tokensKnown && <><div><dt>Input tokens</dt><dd>{run.totals.tokensInput?.toLocaleString()}</dd></div>
+            <div><dt>Output tokens</dt><dd>{run.totals.tokensOutput?.toLocaleString()}</dd></div></>}
+        </dl>
+      </div>}
+    </div>
+  </section>
+}
+
+export function WorkflowReview({ title, now, controls, notice, ...host }: ReviewProps) {
+  const { run } = host
+  const steps = useMemo(() => workflowSteps(run), [run])
+  const [picked, pick] = useState<string>()
+  const [mode, show] = useState<'step' | 'details' | 'map'>('step')
+  const [mapLoaded, loadMap] = useState(false)
+  const details = mode === 'details', graph = mode === 'map'
+  const selected = steps.find(s => s.id === picked) ?? steps.find(s => s.active)
+    ?? (runStatus(run.status) === 'failed' ? steps.find(s => s.status === 'failed') : undefined) ?? steps.at(-1)
+  const choose = (id: string) => { pick(id); show('step') }
+  const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
+  const started = date(run.startedAt)
+  const status = runStatus(run.status)
+  return <div className="wr-frame" onKeyDown={event => {
+    if (event.key === 'Escape' && !event.defaultPrevented && mode !== 'step'
+      && !event.currentTarget.querySelector('.wr-map [data-fullscreen]')) show('step')
+  }}>
+    <header className="wr-heading">
+      <div>
+        <h1>{title || 'Workflow run'}</h1>
+        <div className="wr-meta">
+          <span role="status" className="wr-status" data-status={status}><RunStatusIcon status={status} />{workflowLabel(run.status)}</span>
+          {total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
+          {started && <time dateTime={run.startedAt}>{started}</time>}
+        </div>
+      </div>
+      <div className="wr-actions">{controls}{selected && <>
+        <button type="button" aria-label="Graph" aria-pressed={graph} onClick={() => { loadMap(true); show(graph ? 'step' : 'map') }}>
+          <Workflow /><span>Graph</span>
+        </button>
+        <button type="button" aria-label="Run details" aria-pressed={details} onClick={() => show(details ? 'step' : 'details')}>
+          <FileText /><span>Run details</span>
+        </button>
+      </>}</div>
+    </header>
+    {notice}
+    <div className="wr-workspace" data-view={selected ? mode : 'details'}>
+      {selected ? <Navigation {...{ steps, selected, choose, now, run }} /> : <div className="wr-empty"><ListTree />{run.reason || 'No steps recorded yet.'}</div>}
+      {selected && <Inspector {...host} key={selected.id} {...{ steps, selected, choose }} />}
+      {mapLoaded && selected && <section className="wr-map" aria-label="Execution graph">
+        <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. Select a step to inspect its result.</p>}>
+          <Suspense fallback={<p role="status">Loading graph…</p>}>
+            <RunMap {...{ steps, selected, choose, now }} />
+          </Suspense>
+        </GraphErrorBoundary>
+      </section>}
+      {(details || !selected) && <RunDetails {...host} {...{ steps, choose, now }} close={selected ? () => show('step') : undefined} />}
+    </div>
+  </div>
+}

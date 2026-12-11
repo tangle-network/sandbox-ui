@@ -6,6 +6,8 @@ import { useEventStream, type AgentStreamOpener } from './event-stream'
 import { type AgentGraphNode } from '../workflows/AgentGraph'
 import { liveActivity } from './agent-stream'
 import { useLiveInspection } from './live-inspection'
+import { WorkflowReview } from './workflow-review'
+import type { RunEvidence, WorkflowSnapshot } from './workflow-model'
 
 // The TopSnapshot wire contract lives in wire.ts beside its drift guard (a dev-time, bidirectional
 // assignability check against agent-runtime's exported type). Runtime owns all lifecycle/accounting projection.
@@ -23,7 +25,17 @@ const withNodes = (run: Snapshot['supervisors'][number], nodes: ReadonlyMap<stri
 ]
 // A missing or unknown spend is unknown, never zero, and never drops the agent.
 const cost = (...spends: (Spend | undefined)[]) => spends.every((spend) => spend && spend.usdKnown !== false && Number.isFinite(spend.usd) && spend.usd >= 0) ? spends.reduce((sum, spend) => sum + (spend?.usd ?? 0), 0) : undefined
-type Frame = { sequence: number; observedAt: number; reset: boolean; snapshots: Snapshot[] }
+type Frame = RunEvidence & { sequence: number; observedAt: number; reset: boolean; snapshots: WorkflowSnapshot[] }
+type LiveRunProps = { api: string; transport?: LiveRunTransport; workflowTitle?: string }
+
+// A hosted frame describes exactly one supervisor. Multi-run servers attach each run's evidence to
+// that supervisor. Never broadcast the same check results to unrelated roots, even on a reset.
+function frameSnapshots(frame: Frame) {
+  const [snapshot] = frame.snapshots
+  if (frame.snapshots.length !== 1 || snapshot.supervisors.length !== 1 || !(frame.checks || frame.routes)) return frame.snapshots
+  const [run] = snapshot.supervisors
+  return [{ ...snapshot, supervisors: [{ ...run, checks: frame.checks ?? run.checks, routes: frame.routes ?? run.routes }] }]
+}
 
 /** Keep one transport identity per authenticated account; changing it discards the previous view. */
 export interface LiveRunTransport {
@@ -32,15 +44,15 @@ export interface LiveRunTransport {
 }
 
 /** Both the Discovery host and agent-runtime-top mount this same stream consumer and shared run workspace. */
-export function LiveRun(props: { api: string; transport?: LiveRunTransport }) {
+export function LiveRun(props: LiveRunProps) {
   const scope = useRef({ api: props.api, transport: props.transport, fetcher: props.transport?.fetch, opener: props.transport?.openEventSource, revision: 0 })
   if (scope.current.api !== props.api || scope.current.transport !== props.transport || scope.current.fetcher !== props.transport?.fetch || scope.current.opener !== props.transport?.openEventSource)
     scope.current = { api: props.api, transport: props.transport, fetcher: props.transport?.fetch, opener: props.transport?.openEventSource, revision: scope.current.revision + 1 }
   return <LiveRunView key={scope.current.revision} {...props} />
 }
 
-function LiveRunView({ api, transport }: { api: string; transport?: LiveRunTransport }) {
-  const [snapshots, setSnapshots] = useState<Snapshot[]>([])
+function LiveRunView({ api, transport, workflowTitle }: LiveRunProps) {
+  const [snapshots, setSnapshots] = useState<WorkflowSnapshot[]>([])
   const [error, setError] = useState<string | null>(null)
   const [connected, setConnected] = useState(false)
   const [ended, setEnded] = useState(false)
@@ -56,9 +68,10 @@ function LiveRunView({ api, transport }: { api: string; transport?: LiveRunTrans
         try {
           const frame = JSON.parse(message.data) as Frame
           if (!Array.isArray(frame.snapshots)) throw new Error('Invalid snapshot stream')
+          const incoming = frameSnapshots(frame)
           setSnapshots(prior => {
             const byRoot = new Map((frame.reset ? [] : prior).map(snapshot => [snapshot.root, snapshot]))
-            for (const snapshot of frame.snapshots) byRoot.set(snapshot.root, snapshot)
+            for (const snapshot of incoming) byRoot.set(snapshot.root, snapshot)
             return [...byRoot.values()]
           })
           setRendered(frame.sequence); setError(null); setConnected(true)
@@ -110,11 +123,32 @@ function LiveRunView({ api, transport }: { api: string; transport?: LiveRunTrans
   return { workers, nodes, edges, agentCards }
   }, [run, activity, detail, outcomeText]) // eslint-disable-line react-hooks/exhaustive-deps
   const { workers, nodes, edges, agentCards } = view
-  const inspection = useLiveInspection(active && agent ? `${api}/agents/${active.root}/${encodeURIComponent(active.run.id)}/${encodeURIComponent(agent)}` : undefined, !!run && isOpen(run.status), transport?.fetch, run?.workers.find(worker => worker.id === agent)?.lastActivityAt)
+  const workflow = workflowTitle !== undefined || !!run?.routes?.length || !!run?.checks?.length
+  const inspection = useLiveInspection(!workflow && active && agent ? `${api}/agents/${active.root}/${encodeURIComponent(active.run.id)}/${encodeURIComponent(agent)}` : undefined, !!run && isOpen(run.status), transport?.fetch, run?.workers.find(worker => worker.id === agent)?.lastActivityAt)
+  const picker = <label>Run<select aria-label="Run" value={active?.key ?? ''} onChange={(event) => { setSelected(event.target.value); setAgent(undefined) }}>{runs.map((item) => <option key={item.key} value={item.key}>{item.run.id}</option>)}</select></label>
+  const diagnostics = (active ? [active.snapshot] : snapshots).filter(snapshot => snapshot.completeness === 'partial')
+    .map(snapshot => <p key={snapshot.root} role="alert">Partial capture: {snapshot.diagnostics.map(d => d.source + ': ' + d.reason).join(' · ')}</p>)
+  if (workflow) return (
+    <section className="wr-root" aria-label="Workflow run" data-api={api} data-top-sequence={rendered}>
+      {active && run ? <WorkflowReview key={active.key} rootIndex={active.root} api={api} transport={transport} run={run}
+        now={active.snapshot.generatedAt} title={workflowTitle} controls={runs.length > 1 ? picker : undefined}
+        notice={<>
+          {error && <p role="alert">{error}</p>}
+          {!error && !ended && !connected && isOpen(run.status) && <p role="status">Reconnecting…</p>}
+          {diagnostics}
+          {outcomeText && <p role="status" data-run-outcome={outcome!.kind}>{outcomeText}</p>}
+          {run.lastRoute && <p data-recorded-route={run.lastRoute.kind}>{run.lastRoute.kind === 'stopped' ? 'Stopped: ' + run.lastRoute.reason : 'Unrouted: ' + run.lastRoute.detail}</p>}
+          {run.reason && <p role="status">{run.reason}</p>}
+        </>} /> : <>
+          {diagnostics}
+          <p role={error ? 'alert' : 'status'}>{error || (ended || connected ? 'No recorded steps.' : 'Loading run…')}</p>
+        </>}
+    </section>
+  )
   return (
     <main className="ws-live" data-api={api} data-top-sequence={rendered}>
       <header>
-        <label>Run<select aria-label="Run" value={active?.key ?? ''} onChange={(event) => { setSelected(event.target.value); setAgent(undefined) }}>{runs.map((item) => <option key={item.key} value={item.key}>{item.run.id}</option>)}</select></label>
+        {picker}
         <span role="status">{ended ? 'Finished · viewer closed' : connected ? '● Connected' : snapshots.length ? '○ Reconnecting' : 'Connecting…'}</span>
       </header>
       {active?.run.task && active.run.task !== active.run.id && <p>{active.run.task}</p>}
@@ -122,7 +156,7 @@ function LiveRunView({ api, transport }: { api: string; transport?: LiveRunTrans
       {run?.lastRoute && <p data-recorded-route={run.lastRoute.kind}>{run.lastRoute.kind === 'stopped' ? `Stopped: ${run.lastRoute.reason}` : `Unrouted: ${run.lastRoute.detail}`}</p>}
       {error && <p role="alert">{error}</p>}
       {/* With no run to show, every root's diagnostics say why; an unreadable root is never "no agents". */}
-      {(active ? [active.snapshot] : snapshots).filter((snapshot) => snapshot.completeness === 'partial').map((snapshot) => <p key={snapshot.root} role="alert">Partial capture: {snapshot.diagnostics.map((diagnostic) => `${diagnostic.source}: ${diagnostic.reason}`).join(' · ')}</p>)}
+      {diagnostics}
       {active ? (
         <TraceWorkspace key={active.key} docked trace={trace} label="Run" selectedAgentId={agent} conversationOpen={conversationOpen} openEventSource={transport?.openEventSource} onSelectAgent={(id) => { if (id) setAgent(id); setConversationOpen(id !== undefined) }} live={isOpen(active.run.status) || run!.workers.some((worker) => isOpen(worker.status))} startedAt={Number.isFinite(startedAt) ? startedAt : undefined} agentCards={agentCards} agentGraph={{ defaultLayout: 'tree', edges }} defaultView="graph" maxHeight={650} files={inspection.files} scoreboard={inspection.status} transcriptNote={() => inspection.transcriptNote} conversationContext={inspection.context} streamUrl={(id) => `${api}/agents/${active.root}/${encodeURIComponent(active.run.id)}/${encodeURIComponent(id)}/stream`} />
       ) : connected && !snapshots.some((snapshot) => snapshot.completeness === 'partial') && <p role="status">No recorded agents in these roots.</p>}

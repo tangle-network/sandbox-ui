@@ -1956,8 +1956,12 @@ export interface WorkflowGraphProps {
   problems?: readonly WfProblem[];
 }
 
-export function WorkflowGraph({
-  yaml,
+export function WorkflowGraph({ yaml, ...props }: WorkflowGraphProps) {
+  return <WorkflowCanvas {...props} source={yaml} />;
+}
+
+export function WorkflowCanvas({
+  source,
   variant = "full",
   direction: directionProp,
   defaultCompact,
@@ -1978,7 +1982,7 @@ export function WorkflowGraph({
   onTriggerAdd,
   onTriggerDelete,
   problems,
-}: WorkflowGraphProps) {
+}: Omit<WorkflowGraphProps, "yaml"> & { source: Parameters<typeof buildFlowGraph>[0] }) {
   // One gesture turns the canvas into an editor, so one prop decides it: a host
   // that cannot accept a new connection has no business showing a drag handle
   // for one. Every other editing callback refines an editor, it doesn't create
@@ -2088,14 +2092,14 @@ export function WorkflowGraph({
     if (directionProp) return directionProp;
     if (fitHeight && canvasWidth) {
       const zoom = (d: WfDirection) =>
-        contentZoom(graphBounds(buildFlowGraph(yaml, { ...layoutOptions, direction: d })), canvasWidth, fitHeight);
+        contentZoom(graphBounds(buildFlowGraph(source, { ...layoutOptions, direction: d })), canvasWidth, fitHeight);
       return zoom("TB") > zoom("LR") * 1.05 ? "TB" : "LR"; // margin: a scrollbar must not flip it
     }
     return canvasAspect !== null && canvasAspect < 0.9 ? "TB" : "LR";
-  }, [directionProp, fitHeight, canvasWidth, yaml, layoutOptions, canvasAspect]);
+  }, [directionProp, fitHeight, canvasWidth, source, layoutOptions, canvasAspect]);
   const firstLayout = useMemo(
-    () => buildFlowGraph(yaml, { ...layoutOptions, direction }),
-    [yaml, layoutOptions, direction],
+    () => buildFlowGraph(source, { ...layoutOptions, direction }),
+    [source, layoutOptions, direction],
   );
   // Everything below reads the ELK-laid graph once it exists; see useElkLayout.
   const { graph: structural, ready: elkReady } = useElkLayout(
@@ -2509,6 +2513,7 @@ export function WorkflowGraph({
         }`}
         style={fitHeight ? { height: canvasHeight } : undefined}
         data-layout={laidOut ? "ready" : "pending"}
+        data-fullscreen={fullscreen || undefined}
       >
       <ReactFlow
         nodes={nodes}

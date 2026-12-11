@@ -51,6 +51,17 @@ export function DiffView({
     () => buildUnifiedPatch(filename, baseline, current),
     [filename, baseline, current],
   )
+  return <UnifiedPatchView {...{ filename, patch, showFileHeader, defaultWrap, themeType, className }} />
+}
+
+/** Render a single recorded patch without inventing the two complete file revisions. */
+export function UnifiedPatchView({
+  filename, patch, showFileHeader = true, defaultWrap = true, themeType = "dark", className,
+}: Omit<DiffViewProps, "baseline" | "current"> & { patch: string }) {
+  const parsed = React.useMemo(() => {
+    try { return patch ? getSingularPatch(patch) : null }
+    catch { return null }
+  }, [patch])
   const [wrap, setWrap] = React.useState(defaultWrap)
   const hostRef = React.useRef<HTMLDivElement>(null)
   const instanceRef = React.useRef<FileDiff | null>(null)
@@ -63,7 +74,7 @@ export function DiffView({
 
   React.useLayoutEffect(() => {
     const host = hostRef.current
-    if (host == null || !patch) return
+    if (host == null || !parsed) return
     const container = document.createElement(DIFF_CONTAINER_TAG)
     // The renderer's shadow styles otherwise choose an OS-specific mono face.
     container.style.setProperty("--diffs-font-family", CODE_FONT_FAMILY)
@@ -85,13 +96,13 @@ export function DiffView({
     )
     instanceRef.current = instance
     appliedThemeType.current = latestThemeType.current
-    instance.hydrate({ fileDiff: getSingularPatch(patch), fileContainer: container })
+    instance.hydrate({ fileDiff: parsed, fileContainer: container })
     return () => {
       if (instanceRef.current === instance) instanceRef.current = null
       instance.cleanUp()
       container.remove()
     }
-  }, [patch, showFileHeader, wrap])
+  }, [parsed, showFileHeader, wrap])
 
   React.useLayoutEffect(() => {
     if (appliedThemeType.current === themeType) return
@@ -99,6 +110,7 @@ export function DiffView({
     appliedThemeType.current = themeType
   }, [themeType])
 
+  if (patch && !parsed) return <pre className="overflow-auto whitespace-pre-wrap break-all font-mono text-xs">{patch}</pre>
   if (!patch) {
     return (
       <div className={cn("flex h-full min-w-0 items-center justify-center bg-surface-container", className)}>

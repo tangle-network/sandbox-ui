@@ -216,14 +216,14 @@ function normalizeFlowGraphOptions(
  * card renders at exactly the laid-out box and edges enter/leave the right edge.
  */
 export function buildFlowGraph(
-  yaml: string,
+  source: Parameters<typeof buildWorkflowGraph>[0],
   optionsOrNodeState?: BuildFlowGraphOptions | Record<string, WfNodeState>,
 ): FlowGraph {
   const options = normalizeFlowGraphOptions(optionsOrNodeState);
   const nodeState = options.nodeState;
   const direction = options.direction ?? "LR";
   const compact = options.compact ?? false;
-  const graph = buildWorkflowGraph(yaml, {
+  const graph = buildWorkflowGraph(source, {
     reserveRunState: nodeState !== undefined,
     direction,
     compact,

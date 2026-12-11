@@ -1547,31 +1547,38 @@ function rankByTopology(
   return rank;
 }
 
-/** Build a positioned graph from a workflow YAML string. Never throws —
+/** One node per executed attempt. A missing handoff must never imply a sequential edge. */
+export interface RecordedWorkflow {
+  steps: readonly Pick<WfNodeData, "title" | "kind" | "subtitle" | "description" | "model">[];
+  edges: readonly WfEdgeSpec[];
+}
+
+/** Build a positioned graph from an authored workflow or recorded attempts. Never throws —
  *  malformed YAML or an empty definition returns an `error` the UI can fall
  *  back on (e.g. show the raw YAML while authoring). `reserveRunState` leaves
  *  room for the rows live run state adds (see {@link nodeHeight}); `direction`
  *  picks the flow axis (default "LR"); `compact` collapses nodes to icon tiles;
  *  `edges` replaces the inferred positional spine with a declared topology. */
 export function buildWorkflowGraph(
-  yaml: string,
+  source: string | RecordedWorkflow,
   options?: BuildWorkflowGraphOptions,
 ): WfGraph {
   const reserveRunState = options?.reserveRunState ?? false;
   const direction = options?.direction ?? "LR";
   const compact = options?.compact ?? false;
-  const declared = options?.edges;
-  if (!yaml || yaml.trim() === "") {
+  const recorded = typeof source === "string" ? undefined : source;
+  const declared = recorded?.edges ?? options?.edges;
+  if (!source || (typeof source === "string" && !source.trim())) {
     return { nodes: [], edges: [], error: "No definition" };
   }
   let parsed: unknown;
   try {
-    parsed = parseYaml(yaml);
+    parsed = typeof source === "string" ? parseYaml(source) : {};
   } catch {
     return { nodes: [], edges: [], error: "Invalid YAML" };
   }
   const def = asRecord(parsed);
-  const actions = Array.isArray(def.do) ? def.do : [];
+  const actions: readonly unknown[] = recorded?.steps ?? (Array.isArray(def.do) ? def.do : []);
   // `on:` is ONE trigger or a LIST of them (OR semantics — any one starts the
   // same body). Both shapes normalize to a list here so each entry becomes its
   // own node: read as a single node, a three-subscription workflow would draw
@@ -1646,7 +1653,9 @@ export function buildWorkflowGraph(
 
   actions.forEach((action, i) => {
     const id = actionNodeId(i);
-    const data = describeAction(action);
+    const data: WfNodeData = recorded
+      ? { ...recorded.steps[i], tone: "action", isRoot: false }
+      : describeAction(action);
     // With no `on:` trigger, the first action IS the spine root, so it shows no
     // inbound handle (nothing points at it). Under a declared topology this is
     // recomputed below from what actually points at each node.

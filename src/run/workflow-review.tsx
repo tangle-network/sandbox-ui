@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/agent-graph/presentation'
 import { Gantt } from '@tangle-network/charts/react'
 import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
@@ -30,15 +30,24 @@ function Summary({ step }: { step: Step }) {
   if (step.active) return <>{workflowLabel(step.worker.status)}</>
   if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
   const model = step.worker.materialization?.model
-  return <>{model?.status === 'known' && model.id || step.worker.runtime && step.worker.runtime !== 'graph-check' && step.worker.runtime || workflowLabel(step.worker.status)}</>
+  return <>{model?.status === 'known' && model.id || (step.worker.runtime === 'graph-check' ? 'Check' : step.worker.runtime) || workflowLabel(step.worker.status)}</>
 }
 
 type Navigation = { steps: Step[]; selected: Step; choose: (id: string) => void; now: number }
 function Navigation({ steps, selected, choose, now, run }: Navigation & { run: Supervisor }) {
   const index = steps.indexOf(selected)
+  const path = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const rail = path.current
+    const button = rail?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!rail || !button) return
+    const { top, bottom } = rail.getBoundingClientRect()
+    const box = button.getBoundingClientRect()
+    if (box.top < top || box.bottom > bottom) rail.scrollTop += box.top - top - (rail.clientHeight - box.height) / 2
+  }, [selected.id])
   const names = new Map(steps.map(step => [step.id, step.label]))
   return <>
-    <nav className="wr-path" aria-label="Execution path">
+    <nav ref={path} className="wr-path" aria-label="Execution path">
       <div className="wr-path-heading"><h2>Execution</h2><span>{steps.length} {steps.length === 1 ? 'step' : 'steps'}</span></div>
       <ol>{steps.map((step, i) => {
         const previous = steps[i - 1]
@@ -82,7 +91,7 @@ function Conversation({ url, transport, silent }: { url: string; transport?: Liv
   </div>
 }
 
-function Inspector({ selected: step, choose, steps, api, run, rootIndex, transport }: Host & Omit<Navigation, 'now'>) {
+function Inspector({ selected: step, choose, steps, api, run, rootIndex, transport, hidden }: Host & Omit<Navigation, 'now'> & { hidden: boolean }) {
   const [tab, setTab] = useState<string>()
   const { worker, check, files } = step
   const isAgent = worker.runtime !== 'graph-check' && !check
@@ -99,7 +108,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
   const parents = steps.filter(s => origin.includes(s.id))
   const patch = parents.find(s => s.patch && typeof step.value?.patchSha256 === 'string' && step.value.patchSha256 === s.value?.patchSha256)
   const model = worker.materialization?.model
-  return <section className="wr-inspector" aria-label={step.label + ' details'}>
+  return <section className="wr-inspector" inert={hidden} aria-label={step.label + ' details'}>
     <header className="wr-step-header">
       <div className="wr-step-heading">
         <h2>{step.label}</h2>
@@ -201,15 +210,16 @@ export function WorkflowReview({ title, now, controls, notice, ...host }: Review
         <h1>{title || 'Workflow run'}</h1>
         <div className="wr-meta">
           <span role="status" className="wr-status" data-status={status}><RunStatusIcon status={status} />{workflowLabel(run.status)}</span>
+          {run.outcome?.kind === 'winner' && <span data-run-outcome="winner">Result selected</span>}
           {total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
           {started && <time dateTime={run.startedAt}>{started}</time>}
         </div>
       </div>
       <div className="wr-actions">{controls}{selected && <>
-        <button type="button" aria-label="Graph" aria-pressed={graph} onClick={() => { loadMap(true); show(graph ? 'step' : 'map') }}>
+        <button type="button" title="Graph" aria-label="Graph" aria-pressed={graph} onClick={() => { loadMap(true); show(graph ? 'step' : 'map') }}>
           <Workflow /><span>Graph</span>
         </button>
-        <button type="button" aria-label="Run details" aria-pressed={details} onClick={() => show(details ? 'step' : 'details')}>
+        <button type="button" title="Run details" aria-label="Run details" aria-pressed={details} onClick={() => show(details ? 'step' : 'details')}>
           <FileText /><span>Run details</span>
         </button>
       </>}</div>
@@ -217,8 +227,8 @@ export function WorkflowReview({ title, now, controls, notice, ...host }: Review
     {notice}
     <div className="wr-workspace" data-view={selected ? mode : 'details'}>
       {selected ? <Navigation {...{ steps, selected, choose, now, run }} /> : <div className="wr-empty"><ListTree />{run.reason || 'No steps recorded yet.'}</div>}
-      {selected && <Inspector {...host} key={selected.id} {...{ steps, selected, choose }} />}
-      {mapLoaded && selected && <section className="wr-map" aria-label="Execution graph">
+      {selected && <Inspector {...host} hidden={mode !== 'step'} key={selected.id} {...{ steps, selected, choose }} />}
+      {mapLoaded && selected && <section className="wr-map" inert={!graph} aria-label="Execution graph">
         <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. Select a step to inspect its result.</p>}>
           <Suspense fallback={<p role="status">Loading graph…</p>}>
             <RunMap {...{ steps, selected, choose, now }} />

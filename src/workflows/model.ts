@@ -92,6 +92,8 @@ export interface WfNodeState {
  * {@link config} for the full-detail view.
  */
 export interface WfNodeData extends Record<string, unknown> {
+  /** The node represents an observed attempt. Missing status means unknown. */
+  recorded?: boolean;
   /** Human headline for the node, e.g. "GitHub", "AI Agent". */
   title: string;
   /** The action/trigger kind verbatim, e.g. "agent.run", "schedule". Set on every
@@ -562,6 +564,7 @@ export const COMPACT_NODE_SIZE_TB = {
  * false) and the node component skips its footer to match.
  */
 function nodeHeight(data: WfNodeData, withRunState: boolean): number {
+  if (data.recorded) return 112;
   // A definition card has no answer to show, so it shows what the step IS: the
   // header and, where there is one, the description. A trigger only ever fires,
   // so it is spaced this way even in a run graph (see `runBands` in the node).
@@ -1654,7 +1657,7 @@ export function buildWorkflowGraph(
   actions.forEach((action, i) => {
     const id = actionNodeId(i);
     const data: WfNodeData = recorded
-      ? { ...recorded.steps[i], tone: "action", isRoot: false }
+      ? { ...recorded.steps[i], recorded: true, tone: "action", isRoot: false }
       : describeAction(action);
     // With no `on:` trigger, the first action IS the spine root, so it shows no
     // inbound handle (nothing points at it). Under a declared topology this is

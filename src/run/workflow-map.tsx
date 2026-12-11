@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { WorkflowCanvas } from '../workflows/WorkflowGraph'
 import { actionNodeId, type RecordedWorkflow, type WfNodeState, type WfNodeStatus } from '../workflows/model'
 import { duration, workflowLabel, type Step } from './workflow-model'
@@ -31,14 +30,18 @@ function outcome(step: Step) {
 export default function RunMap({ steps, selected, choose, now }: {
   steps: Step[]; selected: Step; choose: (id: string) => void; now: number
 }) {
-  const { source, ids, visits, states } = useMemo(() => {
+  const { ids, visits, topology, states } = useMemo(() => {
     const ids = new Map(steps.map((step, index) => [step.id, actionNodeId(index)]))
     const visits = new Map([...ids].map(([worker, node]) => [node, worker]))
-    const source: RecordedWorkflow = {
-      steps: steps.map(step => ({
-        title: step.label, kind: step.check || step.worker.runtime === 'graph-check' ? 'script.run' : 'agent.run',
-        subtitle: workflowLabel(step.worker.status), description: outcome(step),
-      })),
+    const graph: RecordedWorkflow = {
+      steps: steps.map(step => {
+        const check = step.check || step.worker.runtime === 'graph-check'
+        const type = step.patch ? 'Code change' : step.suites.length || step.changes.length ? 'Verification' : check ? 'Check' : 'Agent'
+        return {
+          title: step.label, kind: check ? 'script.run' : 'agent.run',
+          subtitle: statusOf(step) ? type : workflowLabel(step.worker.status),
+        }
+      }),
       edges: steps.flatMap(step => (step.delegatedBy ? [step.delegatedBy] : step.sources).map(id => ({
         from: ids.get(id)!, to: ids.get(step.id)!, whenLabel: step.delegatedBy ? 'Delegated' : undefined,
       }))),
@@ -48,16 +51,17 @@ export default function RunMap({ steps, selected, choose, now }: {
       const status = statusOf(step)
       if (!status) continue
       const { worker } = step, model = worker.materialization?.model
-      const durationMs = duration(worker.startedAt, worker.endedAt, step.active ? now : undefined)
       states[ids.get(step.id)!] = {
-        status, durationMs, model: model?.status === 'known' ? model.id : undefined,
+        status, durationMs: duration(worker.startedAt, worker.endedAt, step.active ? now : undefined),
+        model: model?.status === 'known' ? model.id : undefined,
         error: step.check?.reason ?? worker.reason,
-        outputPreview: outcome(step) || (durationMs !== undefined ? formatSpanDuration(durationMs) : undefined),
+        outputPreview: outcome(step),
       }
     }
-    // A stopped or unknown attempt must never acquire a fabricated queued state.
-    return { source, ids, visits, states: Object.keys(states).length === steps.length ? states : undefined }
+    return { topology: JSON.stringify(graph), ids, visits, states }
   }, [steps, now])
+  // A clock tick can redraw durations without resetting the reader's pan or zoom.
+  const source = useMemo(() => JSON.parse(topology) as RecordedWorkflow, [topology])
   return <WorkflowCanvas className="h-full w-full" source={source} wrap
     nodeState={states} selectedNodeId={ids.get(selected.id)}
     onNodeClick={id => { const visit = visits.get(id); if (visit) choose(visit) }} />

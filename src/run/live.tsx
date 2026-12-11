@@ -136,7 +136,7 @@ function LiveRunView({ api, transport, workflowTitle }: LiveRunProps) {
           {error && <p role="alert">{error}</p>}
           {!error && !ended && !connected && isOpen(run.status) && <p role="status">Reconnecting…</p>}
           {diagnostics}
-          {outcomeText && <p role="status" data-run-outcome={outcome!.kind}>{outcomeText}</p>}
+          {outcomeText && outcome?.kind !== 'winner' && <p role="status" data-run-outcome={outcome!.kind}>{outcomeText}</p>}
           {run.lastRoute && <p data-recorded-route={run.lastRoute.kind}>{run.lastRoute.kind === 'stopped' ? 'Stopped: ' + run.lastRoute.reason : 'Unrouted: ' + run.lastRoute.detail}</p>}
           {run.reason && <p role="status">{run.reason}</p>}
         </>} /> : <>

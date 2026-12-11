@@ -7,6 +7,17 @@ test('a large check file scrolls inside the run and its download follows the acc
   try {
     const button = name => page.getByRole('button', { name })
     const download = page.getByRole('link', { name: /Download/ })
+    await page.setViewportSize({ width: 360, height: 740 })
+    await button(/^Graph$/).click()
+    const node = page.locator('.react-flow__node').first()
+    await node.focus()
+    await node.press('Enter')
+    await page.getByRole('region', { name: 'Execution graph' }).waitFor({ state: 'hidden' })
+    const canFocusClosedGraph = await node.evaluate(target => {
+      target.focus()
+      return target.contains(document.activeElement)
+    })
+    assert.equal(canFocusClosedGraph, false)
     await button(/^Files/).click()
     host.refuse('file', 409)
     await button(/styles\.css/).click()

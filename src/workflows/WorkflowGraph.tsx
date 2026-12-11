@@ -214,6 +214,13 @@ export function openingViewport(
   const content = fitHeight ? contentFrame(graph, width, fitHeight, compact, direction) : null;
   if (content) return content.viewport;
   const bounds = graphBounds(graph);
+  if (graph.nodes[0]?.data.recorded) {
+    // Leave both controls and the outer turns of a folded path clear of the cards.
+    const top = Math.min(68, height / 4);
+    const side = direction === "LR" ? Math.min(40, width / 12) : 0;
+    const view = framingViewport(bounds, width - 2 * side, height - 2 * top, compact, 0.8);
+    return { ...view, x: view.x + side, y: view.y + top };
+  }
   const view = framingViewport(
     bounds,
     width,
@@ -523,7 +530,7 @@ export function WorkflowNode({
   // `buildStyledEdges` already resolves it that way — the edge INTO such a node
   // is drawn in the queued neutral — so the card follows the same rule rather
   // than inventing a second one, and the card fills the box the run reserved.
-  const runStatus: WfNodeStatus | undefined = runBands
+  const runStatus: WfNodeStatus | undefined = runBands && !d.recorded
     ? (state?.status ?? "queued")
     : state?.status;
   const duration = fmtDuration(state?.durationMs);
@@ -760,6 +767,8 @@ export function WorkflowNode({
   const cardShell = (children: ReactNode) => (
     <div
       data-testid="wf-node-card"
+      data-recorded={d.recorded}
+      data-current={d.recorded && selected || undefined}
       className="relative flex h-full w-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-colors"
       style={{
         ...(runStatus
@@ -770,7 +779,7 @@ export function WorkflowNode({
                 borderColor: RESTING_BORDER,
                 boxShadow: RESTING_SHADOW,
               }),
-        ...(selected ? SELECTION_OUTLINE : {}),
+        ...(selected && !d.recorded ? SELECTION_OUTLINE : {}),
       }}
     >
       {handles}
@@ -902,6 +911,19 @@ export function WorkflowNode({
       {children}
     </div>
   );
+
+  if (d.recorded) {
+    const summary = state?.error || state?.outputPreview || (isAgent ? "Open conversation" : "View check");
+    return cardShell(
+      <div className="wr-step-node flex h-full flex-col">
+        {identityRow}
+        <div className="wr-node-foot">
+          <span title={summary}>{summary}</span>
+          {duration && <small>{duration}</small>}
+        </div>
+      </div>,
+    );
+  }
 
   // A definition card, and a trigger in any graph: what the step IS. There is no
   // run to report, so there are no run bands and no footer.
@@ -2402,6 +2424,7 @@ export function WorkflowCanvas({
 
   const handleNodeClick = useCallback(
     (_event: ReactMouseEvent, node: Node<WfNodeData>) => {
+      if (node.data.recorded) setFullscreen(false);
       onNodeClick?.(node.id, node.data);
     },
     [onNodeClick],
@@ -2476,6 +2499,7 @@ export function WorkflowCanvas({
       // nothing, is not ours to swallow.
       event.preventDefault();
       event.stopPropagation();
+      if (node.data.recorded) setFullscreen(false);
       onNodeClick?.(node.id, node.data);
     },
     [onNodeClick],
@@ -2539,7 +2563,7 @@ export function WorkflowCanvas({
         // Node dragging is reserved for the full editor; a preview stays
         // read-only so its layout can't be disturbed. Both variants pan + zoom so
         // a dense graph is explorable.
-        nodesDraggable={!isPreview}
+        nodesDraggable={!isPreview && typeof source === "string"}
         nodesConnectable={editable}
         // Read-only unless editable: nothing is deletable or reconnectable. An
         // editor arms the delete key for EDGES only (a node is a `do` entry the

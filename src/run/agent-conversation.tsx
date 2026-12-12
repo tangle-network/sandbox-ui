@@ -1,6 +1,6 @@
 "use client"
 
-import { type RefObject, useMemo } from "react"
+import { type ComponentProps, type RefObject, useMemo } from "react"
 import { AgentTimeline, AgentTimelineColumn } from "@tangle-network/ui/chat"
 import { type AgentStreamOpener, type AgentStreamState, type AgentTranscriptEntry, useAgentStream } from "./agent-stream"
 import { timelineItems } from "./record/timeline-items"
@@ -51,9 +51,13 @@ export function useAgentConversation(url: string | undefined, openEventSource?: 
 }
 
 /** The conversation's rows, or the one sentence that stands in for them. */
-export function AgentConversationView({ conversation, className }: { conversation: AgentConversation; className?: string }) {
+export function AgentConversationView({ conversation, className, renderToolActions }: {
+  conversation: AgentConversation
+  className?: string
+  renderToolActions?: ComponentProps<typeof AgentTimeline>["renderToolActions"]
+}) {
   const { items, live, note, stream, ended } = conversation
-  if (note === undefined) return <AgentTimelineColumn className={className ?? "max-w-[46rem] p-0"}><AgentTimeline items={items} isThinking={live && items.length === 0} /></AgentTimelineColumn>
+  if (note === undefined) return <AgentTimelineColumn className={className ?? "max-w-[46rem] p-0"}><AgentTimeline items={items} renderToolActions={renderToolActions} isThinking={live && items.length === 0} /></AgentTimelineColumn>
   return <p className="m-0 py-1 text-sm text-muted-foreground" data-stream={stream.error ? "reconnecting" : ended ? "ended" : "empty"}>{note}</p>
 }
 

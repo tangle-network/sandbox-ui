@@ -91,6 +91,8 @@
 .wr-map .react-flow__node:focus-visible { outline-offset: 3px; border-radius: .75rem; }
 .wr-path > footer { margin: 2.5rem .5rem 0; padding-top: 1.5rem; border-top: 1px solid var(--wr-line); }
 .wr-path > footer h3 { font-size: 1rem; }
+/* Gantt sizes each selectable lane in em, with labels above bars on narrow plots. */
+.wr-timing > .ov-gantt { font-size: 1.25rem; }
 .wr-workspace[data-view="details"] .wr-path > footer, .wr-path > footer:empty { display: none; }
 .wr-inspector .ws-status { margin: 0; padding: .625rem 1rem; color: var(--wr-muted); font-size: .8125rem; border-top: 1px solid var(--wr-line); max-height: 35%; overflow: auto; }
 .wr-inspector .ws-status summary { min-height: 1.75rem; font-weight: 500; display: list-item; }

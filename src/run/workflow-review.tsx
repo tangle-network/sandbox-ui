@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/agent-graph/presentation'
 import { Gantt } from '@tangle-network/charts/react'
 import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
@@ -150,7 +150,7 @@ function Timing({ run, steps, now, choose }: Pick<Navigation, 'steps' | 'now' | 
     return [{ id, label, spans: [{ start, end, state: status }], detail: [workflowLabel(worker.status)] }]
   })
   if (!lanes.length) return null
-  return <section>
+  return <section className="wr-timing">
     <div className="wr-title"><h3>Timeline</h3></div>
     <Gantt lanes={lanes} onSelect={choose} colors={colors} maxHeight={280} axis={ms => formatSpanDuration(ms)} span={(a, b) => formatSpanDuration(b - a)} />
   </section>
@@ -201,7 +201,20 @@ export function WorkflowReview({ title, now, controls, notice, ...host }: Review
   const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
   const started = date(run.startedAt)
   const status = runStatus(run.status)
-  return <div className="wr-frame" onKeyDown={event => {
+  const frame = useRef<HTMLDivElement>(null)
+  const priorMode = useRef(mode)
+  useLayoutEffect(() => {
+    const was = priorMode.current
+    priorMode.current = mode
+    const root = frame.current
+    if (mode !== 'step' || was === 'step' || !root) return
+    // A closed canvas becomes inert, and closing details removes its button.
+    // Leave focus alone if it is still on an available control.
+    const focused = root.ownerDocument.activeElement
+    if (focused && root.contains(focused) && !focused.closest('[inert]')) return
+    root.querySelector<HTMLElement>('.wr-inspector:not([inert]) > .wr-view')?.focus({ preventScroll: true })
+  }, [mode])
+  return <div className="wr-frame" ref={frame} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && mode !== 'step'
       && !event.currentTarget.querySelector('.wr-map [data-fullscreen]')) show('step')
   }}>

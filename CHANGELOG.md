@@ -1,3 +1,8 @@
+## 11.0.24
+
+- Agent conversations show a readable result summary and keep the exact JSON available to inspect and copy. Long values wrap inside a scrollable preview.
+- When an agent ends its reply with the same JSON that the run recorded, the conversation shows it once and keeps the surrounding prose.
+
 ## 11.0.23
 
 - Download stays reachable beside Full screen when comparing a file with Git. The full source reference stays under Provenance.

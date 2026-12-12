@@ -43,6 +43,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     path: 'package.json', sha256: manifestHash, byteLength: Buffer.byteLength(manifest),
     before: { sha256: createHash('sha256').update('').digest('hex'), byteLength: 0, source: { kind: 'git-diff', ref: baselineRef } },
   })
+  const report = JSON.stringify({ summary: installed.description, baselineRef, package: installed }, null, 2)
   const checkRun = account => {
     const id = 'check-' + account
     const file = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }
@@ -74,7 +75,18 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
       if (account === 'A') return res.end(frame('A'))
       clients.add(res); delayedEvents = res; res.on('close', () => clients.delete(res)); return
     }
-    if (path.endsWith('/stream')) { res.setHeader('content-type', 'text/event-stream'); return res.end('event: end\ndata: {}\n\n') }
+    if (path.endsWith('/stream')) {
+      res.setHeader('content-type', 'text/event-stream')
+      if (agentFiles && account === 'A') {
+        const at = new Date().toISOString()
+        const events = [
+          { seq: 1, at, event: { kind: 'text', text: installed.name + '\n\n```json\n' + report + '\n```' } },
+          { seq: 2, at, event: { kind: 'notice', provenance: 'recorded-result', text: report } },
+        ]
+        res.write('event: rows\ndata: ' + JSON.stringify({ alive: false, events }) + '\n\n')
+      }
+      return res.end('event: end\ndata: {}\n\n')
+    }
     if (path.startsWith('/api/agents/')) {
       const status = account === 'A' ? path.endsWith('/file') ? fileStatus : inventoryStatus : 403
       const etag = path.endsWith('/file') ? '"file-A"' : '"inventory-A"'
@@ -112,7 +124,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     await page.getByRole('link', { name: 'Download', exact: true }).waitFor()
   }
   return {
-    page, requests, content, aRefresh, baselineRef,
+    page, requests, content, aRefresh, baselineRef, report,
     refuse: (target, status) => { if (target === 'file') fileStatus = status; else inventoryStatus = status },
     releaseB: () => { delayedProbe.writeHead(403, { 'content-type': 'application/json' }); delayedProbe.end('{"reason":"B refused"}'); delayedEvents.end(frame('B')); delayedAProbe?.end('{"owner":"Late private A document"}') },
     capture: async name => { if (evidence) { await mkdir(evidence, { recursive: true }); await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }) } },

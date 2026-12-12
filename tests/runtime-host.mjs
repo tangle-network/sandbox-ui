@@ -28,9 +28,13 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   const requests = [], clients = new Set()
   let inventoryStatus = 200, fileStatus = 200, delayedProbe, delayedEvents, delayedAProbe, aReads = 0, sawARefresh
   const aRefresh = new Promise(resolve => { sawARefresh = resolve })
-  const content = 'Private A retained bytes\n', hash = createHash('sha256').update(content).digest('hex')
+  const content = agentFiles ? await readFile(resolve(assets, '..', 'LICENSE'), 'utf8') : 'Private A retained bytes\n'
   const manifest = JSON.stringify(installed, null, 2)
-  const entries = [{ path: 'private.txt', sha256: hash, byteLength: Buffer.byteLength(content) }]
+  const entries = [{
+    path: agentFiles ? 'LICENSE' : 'private.txt',
+    sha256: createHash('sha256').update(content).digest('hex'),
+    byteLength: Buffer.byteLength(content),
+  }]
   const asset = await readFile(resolve(assets, 'styles.css'))
   const digest = createHash('sha256').update(asset).digest('hex')
   const manifestHash = createHash('sha256').update(manifest).digest('hex')
@@ -77,7 +81,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
       if (status !== 200) return json({ reason: `Resource refused: ${status}` }, status)
       if (req.headers['if-none-match'] === etag) return json(null, 304, etag)
       const entry = entries.find(item => item.path === url.searchParams.get('path'))
-      const file = entry && { ...entry, content: entry.path === 'private.txt' ? content : manifest }
+      const file = entry && { ...entry, content: entry.path === 'package.json' ? manifest : content }
       if (file?.before) file.before = { ...file.before, content: '' }
       return json({ coverage: { status: 'complete', source: 'actual-http' }, files: { scope: 'workspace', complete: true, entries }, file }, 200, etag)
     }

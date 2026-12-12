@@ -44,7 +44,7 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
   const fileKey = valid ? `${entry.path}:${entry.sha256}` : undefined
   useEffect(() => {
     if (!fileKey || !file) return
-    const href = URL.createObjectURL(new Blob([file.content], { type: 'text/plain;charset=utf-8' }))
+    const href = URL.createObjectURL(new Blob([file.content], { type: 'application/octet-stream' }))
     setDownload({ key: fileKey, href })
     return () => URL.revokeObjectURL(href)
   }, [fileKey, file?.content])
@@ -78,7 +78,7 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
           onBack={files.length > 1 ? showFiles : undefined}
           preview={valid ? {
             path: entry.path,
-            content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} />,
+            content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} defaultWrap />,
             actions: download && download.key === fileKey && (
               <Button asChild variant="ghost" size="icon-sm">
                 <a href={download.href} download={entry.path.split('/').at(-1)} aria-label="Download" title={`Download ${entry.path}`}>

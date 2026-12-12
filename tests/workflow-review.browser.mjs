@@ -47,8 +47,10 @@ test('a narrow agent preview returns to the other files, even after a read fails
     assert.equal(page.url(), link)
     await readManifest()
     await back.click()
-    await files.getByText('private.txt', { exact: true }).click()
-    await files.getByText(host.content.trim(), { exact: true }).waitFor()
+    await files.getByText('LICENSE', { exact: true }).click()
+    const [license] = await Promise.all([page.waitForEvent('download'), download.click()])
+    assert.equal(license.suggestedFilename(), 'LICENSE')
+    assert.equal(await readFile(await license.path(), 'utf8'), host.content)
   } finally { await host.close() }
 })
 

@@ -1,7 +1,9 @@
 ## 11.0.22
 
 - Download stays reachable beside Full screen when comparing a file with Git. The full source reference stays under Provenance.
-- On narrow screens, use Back to files to switch between an agent’s retained files. The file list stays available if a preview cannot load.
+- Downloading a file without an extension preserves its original name.
+- Long lines wrap in agent previews. On narrow screens, use Back to files to switch files even when a preview cannot load.
+- A workflow shows a stop reason once when the run and its outcome report the same cause.
 
 ## 11.0.21
 

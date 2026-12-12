@@ -14,6 +14,8 @@ export interface PillTabsProps<T extends string> {
   items: ReadonlyArray<PillTabItem<T>>
   value: T
   onChange: (value: T) => void
+  /** Use the larger targets in a main workbench header. */
+  size?: "sm" | "md"
   className?: string
   "aria-label"?: string
   /** Stable IDs supplied by the parent when it renders the associated panel. */
@@ -32,6 +34,7 @@ export function PillTabs<T extends string>({
   items,
   value,
   onChange,
+  size = "sm",
   className,
   "aria-label": ariaLabel,
   idPrefix,
@@ -47,7 +50,11 @@ export function PillTabs<T extends string>({
     if (!container || !active) return
     const c = container.getBoundingClientRect()
     const a = active.getBoundingClientRect()
-    setIndicator({ left: a.left - c.left, width: a.width })
+    // The indicator is positioned inside the border in the rail's scroll space.
+    const left = a.left - c.left - container.clientLeft + container.scrollLeft
+    setIndicator((previous) =>
+      previous?.left === left && previous.width === a.width ? previous : { left, width: a.width },
+    )
   }, [value])
 
   React.useLayoutEffect(() => {
@@ -59,14 +66,10 @@ export function PillTabs<T extends string>({
     if (!container) return
     const ro = new ResizeObserver(() => measure())
     ro.observe(container)
-    // Re-measure after fonts settle (tab widths shift once the mono/sans
-    // faces swap in), without depending on the FontFaceSet API existing.
-    const raf = requestAnimationFrame(measure)
-    return () => {
-      ro.disconnect()
-      cancelAnimationFrame(raf)
-    }
-  }, [measure])
+    // A label, font or icon can shift the active tab inside a fixed-width rail.
+    for (const tab of tabRefs.current.values()) ro.observe(tab, { box: "border-box" })
+    return () => ro.disconnect()
+  }, [measure, items])
 
   return (
     <div
@@ -81,7 +84,11 @@ export function PillTabs<T extends string>({
       {indicator && (
         <span
           aria-hidden
-          className="absolute top-1 bottom-1 rounded-full bg-surface-container-high shadow-[var(--shadow-card)] ring-1 ring-[var(--md3-outline-variant)] transition-[transform,width] duration-200 ease-out"
+          className={cn(
+            "pointer-events-none absolute top-1 bottom-1 rounded-full bg-surface-container-high",
+            "shadow-[var(--shadow-card)] ring-1 ring-[var(--md3-outline-variant)]",
+            "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none",
+          )}
           style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width, left: 0 }}
         />
       )}
@@ -141,11 +148,13 @@ export function PillTabs<T extends string>({
               }
             }}
             className={cn(
-              "relative z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors",
+              "relative z-10 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap",
+              "transition-colors duration-150 active:bg-[var(--ix-sel-bg)] motion-reduce:transition-none",
+              size === "md" ? "min-h-9 px-3.5 py-1.5 text-sm" : "px-3 py-1 text-xs",
               focusRing,
               selected
                 ? "text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                : "text-muted-foreground hover:bg-[var(--ix-hover-bg)] hover:text-foreground",
             )}
           >
             {item.icon && <span className="flex h-3.5 w-3.5 items-center justify-center">{item.icon}</span>}

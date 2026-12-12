@@ -179,6 +179,40 @@ function expectLocalFocusClearance(bounds) {
   expect(bounds.right + bounds.paddingRight, 'Focused tab halo must fit inside the local scrollport').toBeLessThanOrEqual(bounds.hostRight + 1)
 }
 
+for (const theme of themes) {
+  recordingTest(`workbench tab feedback and alignment ${theme}`, async ({ page, baseURL }) => {
+    await openStory(page, 'workbench-pilltabs--switch-views', theme, viewports.desktop, baseURL)
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+    const tabs = page.getByRole('tablist', { name: 'Workbench view' })
+    const preview = tabs.getByRole('tab', { name: 'Preview' })
+    const fill = () => preview.evaluate(tab => getComputedStyle(tab).backgroundColor)
+    const indicator = tabs.locator(':scope > [aria-hidden]')
+    await expect(indicator).toHaveCSS('transition-property', 'none')
+    const rest = await fill()
+    const before = await preview.boundingBox()
+    await preview.hover()
+    const hover = await fill()
+    await page.mouse.down()
+    const pressed = await fill()
+    await page.mouse.up()
+    expect(new Set([rest, hover, pressed]).size).toBe(3)
+    await expect(preview).toHaveAttribute('aria-selected', 'true')
+    expect(await preview.boundingBox()).toEqual(before)
+    await page.keyboard.press('End')
+    const changes = tabs.getByRole('tab', { name: 'Changes' })
+    await expect(changes).toBeFocused()
+    await expect(changes).toHaveAttribute('aria-selected', 'true')
+    // A late label resize moves the active tab without changing the rail width.
+    await tabs.evaluate(rail => { rail.style.width = '420px' })
+    await preview.evaluate(tab => { tab.style.paddingLeft = '32px' })
+    await expect.poll(async () => {
+      const selected = await changes.boundingBox()
+      const thumb = await indicator.boundingBox()
+      return Math.abs(selected.x - thumb.x) + Math.abs(selected.width - thumb.width)
+    }).toBeLessThan(0.5)
+  })
+}
+
 for (const [viewportName, viewport] of Object.entries(viewports)) {
   recordingTest.describe(`pill-tabs-overflow ${viewportName}`, () => {
     recordingTest.use({ hasTouch: viewportName === 'mobile', isMobile: viewportName === 'mobile' })

@@ -1,3 +1,7 @@
+## 11.0.15
+
+- Workbench tabs give distinct hover, press and selection feedback. The indicator tracks the selected label through late font changes, aligns inside the rail border and stays still under reduced motion. A new medium size supports roomier surfaces.
+
 ## 11.0.14
 
 - Live agent transcripts update each streamed paragraph in place, including after a reconnect. Native tool calls show their recorded status, arguments and output. A long call keeps one progress notice until its result arrives.

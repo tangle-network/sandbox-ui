@@ -16,7 +16,7 @@ type SeatProps = import('react').ComponentProps<typeof import('@tangle-network/s
 export const seatHarness = (props: SeatProps): string => props.harness;
 export const modelRow: SeatProps = { harness: 'codex', model: 'gpt', marks: 'model' };
 import type { SendMessageOptions, UsePtySessionOptions } from '@tangle-network/sandbox-ui/hooks';
-import type { TerminalViewProps } from '@tangle-network/sandbox-ui/terminal';
+import type { ObservedTerminalSession, TerminalSession, TerminalViewProps } from '@tangle-network/sandbox-ui/terminal';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
@@ -27,6 +27,9 @@ export type Contracts = [
   Assert<Equal<NonNullable<SendMessageOptions['reasoningEffort']>, ReasoningEffort>>,
   Assert<Equal<NonNullable<UsePtySessionOptions['control']>, AgentInteractiveSessionControlClaim>>,
   Assert<Equal<NonNullable<TerminalViewProps['control']>, AgentInteractiveSessionControlClaim>>,
+  Assert<Equal<Parameters<TerminalSession['subscribeData']>[0], (data: string) => void>>,
+  Assert<ObservedTerminalSession extends NonNullable<TerminalViewProps['session']> ? true : false>,
+  Assert<Equal<Parameters<ObservedTerminalSession['subscribeData']>[0], (data: string, grid?: { cols: number; rows: number }) => void>>,
   Assert<Equal<typeof modelProvider, typeof canonicalProvider>>,
   Assert<Equal<typeof snapHarnessToModel, typeof canonicalSnap>>,
 ];

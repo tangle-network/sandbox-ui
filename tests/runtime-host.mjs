@@ -71,7 +71,11 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     }
     if (path === '/styles.css') { res.setHeader('content-type', 'text/css'); return res.end(await readFile(resolve(assets, 'styles.css'))) }
     const chunk = chunks.get(path.slice(1)); if (chunk !== undefined) { res.setHeader('content-type', path.endsWith('.css') ? 'text/css' : 'text/javascript'); return res.end(chunk) }
-    res.setHeader('content-type', 'text/html'); res.end('<!doctype html><html class="dark" data-theme="dark"><link rel="stylesheet" href="/styles.css"><div id="host"></div><script type="module" src="/host.js"></script></html>')
+    const layout = workflow ? '<style>#host {height:100dvh; display:flex; flex-direction:column} body {margin:0}</style>' : ''
+    res.setHeader('content-type', 'text/html')
+    res.end(`<!doctype html><html class="dark" data-theme="dark">
+      <link rel="stylesheet" href="/styles.css">${layout}
+      <div id="host"></div><script type="module" src="/host.js"></script></html>`)
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   if (evidence) await mkdir(evidence, { recursive: true })
@@ -84,9 +88,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   })
   const page = await context.newPage()
   await page.goto(`http://127.0.0.1:${server.address().port}`)
-  if (workflow) {
-    await page.addStyleTag({ content: '#host {height:100dvh; display:flex; flex-direction:column} body {margin:0}' })
-  } else {
+  if (!workflow) {
     await page.getByRole('button', { name: /^A worker,/ }).click()
     await page.getByRole('button', { name: 'Close conversation', exact: true }).click()
     await page.getByRole('region', { name: 'Retained files', exact: true }).getByText(content.trim(), { exact: true }).waitFor()

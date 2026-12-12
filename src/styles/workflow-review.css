@@ -38,6 +38,10 @@
 .wr-meta, .wr-parents, .wr-inspector > header > small, .wr-title > span, .wr-empty { font-size: .84375rem; color: var(--wr-muted); }
 .wr-status, .wr-verdict { font-weight: 500; white-space: nowrap; }
 .wr-status { background: color-mix(in srgb, currentColor 7%, transparent); border-radius: .5rem; padding: .1875rem .5rem; }
+.wr-notes-link { gap: .325rem; font-weight: 500; color: var(--accent-text); }
+.wr-notes-link[data-partial="true"] { color: var(--surface-warning-text); }
+.wr-notes-link button { display: inline-flex; align-items: center; gap: .125rem; min-height: 2rem; color: inherit; }
+.wr-notes-link button:hover { text-decoration: underline; text-underline-offset: .1875rem; }
 .wr-attributes > summary { color: var(--wr-muted); font-weight: 500; font-size: .875rem; padding: .5rem 0; }
 .wr-attributes > summary:hover { color: var(--wr-fg); }
 .wr-root :where(.wr-status,.wr-point)[data-status="done"], .wr-verdict[data-ok="true"], .wr-stat b:first-child { color: var(--surface-success-text); }
@@ -183,6 +187,9 @@
 .wr-facts > div { display: grid; grid-template-columns: minmax(6rem, 24%) minmax(0,1fr); padding: .5rem 0; gap: 1rem; }
 .wr-facts dt { color: var(--wr-muted); }
 .wr-facts dd, .wr-task-source, .wr-reason { white-space: pre-wrap; line-height: 1.7; }
+.wr-notes p { font-size: .875rem; line-height: 1.6; }
+.wr-notes .wr-facts { margin-top: .5rem; }
+.wr-notes dd { max-height: min(14rem, 32dvh); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; font: .8125rem/1.6 var(--font-mono, monospace); }
 .wr-task, .wr-task-source { max-width: 100%; overflow-wrap: anywhere; }
 .wr-task :is(pre,table) { max-width: 100%; overflow: auto; }
 .wr-document { padding-top: 0; gap: 1rem; }
@@ -202,6 +209,10 @@
   .wr-heading h1 { font-size: 1.25rem; }
   .wr-meta { margin-top: .375rem; gap: .5rem; font-size: .8125rem; }
   .wr-meta time { display: none; }
+  .wr-heading[data-notes] { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .wr-heading[data-notes] > div:first-child { display: contents; }
+  .wr-heading[data-notes] .wr-meta { grid-column: 1 / -1; grid-row: 2; }
+  .wr-notes-link button { min-height: 2.5rem; }
   .wr-map .react-flow__controls { display: flex; flex-direction: row; }
   .wr-map .react-flow__controls-button { min-width: 2.75rem; min-height: 2.75rem; border: 0; }
   .wr-map .react-flow__panel.top.left button { min-height: 2.5rem; }

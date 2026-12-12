@@ -4,18 +4,18 @@ import { Gantt } from '@tangle-network/charts/react'
 import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
-import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, Workflow, X } from 'lucide-react'
+import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
 import { Conversation } from './workflow-conversation'
 import { useLiveInspection } from './live-inspection'
 import type { LiveRunTransport } from './live'
-import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor } from './workflow-model'
+import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor, type WorkflowSnapshot } from './workflow-model'
 import type { StepLocation } from './workflow-location'
 import { StepFiles } from './workflow-files'
 import { RawResult, StepResult } from './workflow-result'
 
 const RunMap = lazy(() => retryImport(() => import('./workflow-map')))
 
-type Host = { api: string; transport?: LiveRunTransport; rootIndex: number; run: Supervisor & RunEvidence }
+type Host = { api: string; transport?: LiveRunTransport; rootIndex: number; run: Supervisor & RunEvidence; partialHistory?: WorkflowSnapshot['diagnostics'] }
 type Destination = { location: StepLocation; navigate: (next: StepLocation) => void }
 type ReviewProps = Host & Destination & { title?: string; now: number; controls?: ReactNode; notice?: ReactNode }
 const elapsed = (ms?: number) => ms === undefined ? null : formatSpanDuration(ms)
@@ -157,7 +157,36 @@ function instructionLink(url: string, key: string) {
   return key === 'href' && /^https?:\/\//i.test(url) ? url : undefined
 }
 
-function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close }: Host & Pick<Navigation, 'steps' | 'now' | 'choose'> & { close?: () => void }) {
+type Overview = Pick<Host, 'run' | 'partialHistory'> & Pick<Navigation, 'steps' | 'choose'>
+function RunNotes({ run: { outcome, lastRoute, reason }, partialHistory, steps, choose }: Overview) {
+  const cause = outcome && outcome.kind !== 'winner' ? outcome.reason : undefined
+  const route = lastRoute?.kind === 'stopped' ? lastRoute.reason : lastRoute?.detail
+  const last = steps.at(-1)
+  if (!cause && !lastRoute && !reason && !partialHistory) return null
+  return <section className="wr-notes" aria-label="Run notes">
+    <div className="wr-title">
+      <h3>Run notes</h3>
+      {cause && last?.status === 'failed' && <button type="button" onClick={() => choose(last.id)}>Review failed step</button>}
+    </div>
+    {cause && <p>{outcome?.kind === 'failed' ? 'The run failed.' : 'The run ended without selecting a result.'}</p>}
+    {partialHistory && <p>Some events may be missing from this view.</p>}
+    <dl className="wr-facts">
+      {cause && cause !== route && <div><dt>Outcome reason</dt><dd>{cause}</dd></div>}
+      {lastRoute && <div data-recorded-route={lastRoute.kind}>
+        <dt>{lastRoute.kind === 'stopped' ? 'Stopped' : 'Unrouted'}</dt><dd>{route}</dd>
+      </div>}
+      {lastRoute?.kind === 'stopped' && lastRoute.code && lastRoute.code !== route &&
+        <div><dt>Stop code</dt><dd>{lastRoute.code}</dd></div>}
+      {reason && reason !== cause && reason !== route && <div><dt>Run reason</dt><dd>{reason}</dd></div>}
+      {partialHistory?.length ? <div><dt>Partial history</dt>
+        <dd>{partialHistory.map(d => d.source + ': ' + d.reason).join('\n')}</dd>
+      </div> : null}
+    </dl>
+  </section>
+}
+
+function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, choose, now, close }:
+  Host & Pick<Navigation, 'steps' | 'now' | 'choose'> & { close?: () => void }) {
   const [supervisor, setSupervisor] = useState(false)
   const [source, setSource] = useState(false)
   const root = encodeURIComponent(run.id)
@@ -175,6 +204,7 @@ function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close 
     {supervisor && inspection.status}
     <div className="wr-view" key={String(supervisor)} tabIndex={0}>
       {supervisor ? <Conversation url={url} transport={transport} silent={inspection.transcriptNote} /> : <div className="wr-result">
+        <RunNotes {...{ run, partialHistory, steps, choose }} />
         <Timing {...{ run, steps, choose, now }} />
         {run.task && run.task !== run.id && <section>
           <div className="wr-title">
@@ -198,7 +228,7 @@ function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close 
 }
 
 export function WorkflowReview({ title, now, controls, notice, location, navigate, ...host }: ReviewProps) {
-  const { run } = host
+  const { run, partialHistory } = host
   const steps = useMemo(() => workflowSteps(run), [run])
   const { step: picked, mode = 'step' } = location
   const [mapLoaded, loadMap] = useState(mode === 'map')
@@ -210,10 +240,17 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
   const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
   const started = date(run.startedAt)
   const status = runStatus(run.status)
+  const outcome = run.outcome?.kind
+  const statusLabel = run.status === 'no-winner' ? 'No result selected' : workflowLabel(run.status)
+  const stopped = outcome === 'no-winner' || outcome === 'failed'
+  const notes = partialHistory ? 'Partial history' : stopped ? 'Why it stopped' : run.lastRoute || run.reason ? 'Run notes' : undefined
   const frame = useRef<HTMLDivElement>(null)
   const priorMode = useRef(mode)
+  const returnMode = useRef<'map' | 'step'>('step')
+  const closeDetails = () => show(returnMode.current)
   useLayoutEffect(() => {
     const was = priorMode.current
+    if (mode === 'details' && was !== 'details') returnMode.current = was
     priorMode.current = mode
     const root = frame.current
     if (!root) return
@@ -231,15 +268,22 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
     root.querySelector<HTMLElement>('.wr-inspector:not([inert]) > .wr-view')?.focus({ preventScroll: true })
   }, [mode])
   return <div className="wr-frame" ref={frame} onKeyDown={event => {
-    if (event.key === 'Escape' && !event.defaultPrevented && mode !== 'step'
-      && !event.currentTarget.querySelector('.wr-map [data-fullscreen]')) show('step')
+    if (event.key !== 'Escape' || event.defaultPrevented || mode === 'step' || event.currentTarget.querySelector('.wr-map [data-fullscreen]')) return
+    if (details) closeDetails()
+    else show('step')
   }}>
-    <header className="wr-heading">
+    <header className="wr-heading" data-notes={notes ? true : undefined}>
       <div>
         <h1>{title || 'Workflow run'}</h1>
         <div className="wr-meta">
-          <span role="status" className="wr-status" data-status={status}><RunStatusIcon status={status} />{workflowLabel(run.status)}</span>
+          <span role="status" className="wr-status" data-status={status} data-run-outcome={stopped ? outcome : undefined}>
+            <RunStatusIcon status={status} />{statusLabel}
+          </span>
           {run.outcome?.kind === 'winner' && <span data-run-outcome="winner">Result selected</span>}
+          {notes && <span role="status" className="wr-notes-link" data-partial={!!partialHistory}>
+            {partialHistory && <TriangleAlert aria-hidden="true" />}
+            {selected && !details ? <button type="button" onClick={() => show('details')}>{notes}<ChevronRight aria-hidden="true" /></button> : notes}
+          </span>}
           {total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
           {started && <time dateTime={run.startedAt}>{started}</time>}
         </div>
@@ -248,7 +292,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
         <button type="button" title="Graph" aria-label="Graph" aria-pressed={graph} onClick={() => { loadMap(true); show(graph ? 'step' : 'map') }}>
           <Workflow /><span>Graph</span>
         </button>
-        <button type="button" title="Run details" aria-label="Run details" aria-pressed={details} onClick={() => show(details ? 'step' : 'details')}>
+        <button type="button" title="Run details" aria-label="Run details" aria-pressed={details} onClick={details ? closeDetails : () => show('details')}>
           <FileText /><span>Run details</span>
         </button>
       </>}</div>
@@ -256,7 +300,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
     {notice}
     {picked && picked !== selected?.id && !isOpen(run.status) && <p role="alert">The linked step isn’t in this run.</p>}
     <div className="wr-workspace" data-view={selected ? mode : 'details'}>
-      {selected ? <Navigation {...{ steps, selected, choose, now, run }} /> : <div className="wr-empty"><ListTree />{run.reason || 'No steps recorded yet.'}</div>}
+      {selected ? <Navigation {...{ steps, selected, choose, now, run }} /> : <div className="wr-empty"><ListTree />No steps recorded yet.</div>}
       {selected && <Inspector {...host} {...{ location, navigate }} hidden={mode !== 'step'} key={selected.id} {...{ steps, selected, choose }} />}
       {(mapLoaded || graph) && selected && <section className="wr-map" inert={!graph} tabIndex={-1} aria-label="Execution graph">
         <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. Select a step to inspect its result.</p>}>
@@ -265,7 +309,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
           </Suspense>
         </GraphErrorBoundary>
       </section>}
-      {(details || !selected) && <RunDetails {...host} {...{ steps, choose, now }} close={selected ? () => show('step') : undefined} />}
+      {(details || !selected) && <RunDetails {...host} {...{ steps, choose, now }} close={selected ? closeDetails : undefined} />}
     </div>
   </div>
 }

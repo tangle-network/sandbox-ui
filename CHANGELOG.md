@@ -1,3 +1,7 @@
+## 11.0.25
+
+- Open Partial history or Why it stopped beside the run status to inspect missing events and stop reasons. Close Run details to return to the same step or graph.
+
 ## 11.0.24
 
 - Agent conversations show a readable result summary and keep the exact JSON available to inspect and copy. Long values wrap inside a scrollable preview.

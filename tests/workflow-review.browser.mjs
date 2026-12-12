@@ -125,6 +125,12 @@ test('a large check file scrolls inside the run and its download follows the acc
     const restoredMap = page.getByRole('region', { name: 'Execution graph' })
     await restoredMap.waitFor()
     assert.ok(await restoredMap.evaluate(el => el.contains(document.activeElement)))
+    const graphLink = page.url()
+    await button(/^Run details$/).click()
+    await page.getByRole('region', { name: 'Run details', exact: true }).waitFor()
+    await button(/^Close run details$/).click()
+    await restoredMap.waitFor()
+    assert.equal(page.url(), graphLink)
     await page.keyboard.press('Escape')
     await download.waitFor()
     const fetches = host.requests.filter(req => req.path.startsWith('/api/artifacts/')).length

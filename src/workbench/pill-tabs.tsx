@@ -78,14 +78,17 @@ export function PillTabs<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "relative inline-flex items-center gap-0.5 rounded-full border border-[var(--md3-outline-variant)] bg-surface-container-low p-1",
-        size = "sm",
-  className,
+        className,
       )}
     >
       {indicator && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-1 bottom-1 rounded-full bg-surface-container-high shadow-[var(--shadow-card)] ring-1 ring-[var(--md3-outline-variant)] transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
+          className={cn(
+            "pointer-events-none absolute top-1 bottom-1 rounded-full bg-surface-container-high",
+            "shadow-[var(--shadow-card)] ring-1 ring-[var(--md3-outline-variant)]",
+            "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none",
+          )}
           style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width, left: 0 }}
         />
       )}
@@ -145,7 +148,8 @@ export function PillTabs<T extends string>({
               }
             }}
             className={cn(
-              "relative z-10 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap transition-colors duration-150 active:bg-[var(--ix-sel-bg)] motion-reduce:transition-none",
+              "relative z-10 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap",
+              "transition-colors duration-150 active:bg-[var(--ix-sel-bg)] motion-reduce:transition-none",
               size === "md" ? "min-h-9 px-3.5 py-1.5 text-sm" : "px-3 py-1 text-xs",
               focusRing,
               selected

@@ -317,3 +317,40 @@ button.rv-step-head:hover, .rv-step.open > .rv-step-head { background: var(--rv-
 @media (prefers-reduced-motion: reduce) { .rv * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 /* A table in agent prose sits on ui's data table card, spaced like a paragraph. */
 .rv-table { margin: .4em 0 .9em; }
+
+/* Identity-only recordings keep timestamps and agents even without chat or tool bodies. */
+.rv-marker[role="img"] { cursor: default; }
+.rv-events .rv-section-head > span, .rv-events time, .rv-event-duration {
+  color: var(--rv-muted);
+  font: 500 13px/20px var(--rv-mono);
+  font-variant-numeric: tabular-nums;
+}
+.rv-events ol { margin: 0; padding: 0; border: 1px solid var(--rv-line); border-radius: 12px; overflow: clip; list-style: none; }
+.rv-events li + li { border-top: 1px solid var(--rv-line); }
+.rv-events li > button {
+  display: grid; width: 100%; grid-template-columns: auto minmax(95px, .65fr) minmax(92px, 1fr) 87px 16px;
+  gap: 14px; align-items: baseline; padding: 14px 16px; text-align: left; color: var(--rv-ink);
+  cursor: pointer; background: var(--rv-surface); border: 0; font-size: 15px; line-height: 22px; overflow-wrap: anywhere;
+}
+.rv-events li > button[aria-expanded="true"] { box-shadow: inset 3px 0 var(--rv-focus); }
+.rv-events li > button:is(:hover, [aria-expanded="true"]) { background: var(--rv-surface-2); }
+.rv-events li > button:focus-visible { outline-offset: -3px; }
+.rv-events li strong { font-weight: 550; }
+.rv-events li button > :last-child { align-self: center; font-size: 19px; text-align: center; color: var(--rv-muted); }
+.rv-event-owner { color: color-mix(in srgb, var(--rv-agent) 50%, var(--rv-ink)); font-size: 14px; font-weight: 500; }
+.rv-event-duration { text-align: right; }
+.rv-events dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 18px; padding: 16px; margin: 0; font-size: 14px; line-height: 21px; }
+.rv-events dt { color: var(--rv-muted); }
+.rv-events dd { margin: 0; overflow-wrap: anywhere; font-family: var(--rv-mono); user-select: text; }
+.rv-events .rv-text-button { min-height: 44px; }
+@container agent-record (max-width: 920px) {
+  .rv-events li > button { grid-template-columns: minmax(0, 1fr) auto 16px; padding: 12px; gap: 3px 10px; }
+  .rv-events time { grid-row: 2; }
+  .rv-events li strong { grid-row: 1; grid-column: 1 / span 2; }
+  .rv-events .rv-event-owner { grid-row: 2; grid-column: 2; }
+  .rv-events li button > :last-child { grid-column: 3; grid-row: 1 / span 3; }
+  .rv-event-duration:not(:empty) { grid-row: 3; text-align: left; }
+  .rv-event-duration:empty { display: none; }
+  .rv-events dl { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 12px; }
+  .rv-events dd + dt { margin-top: 7px; }
+}

@@ -1,7 +1,11 @@
-## 11.0.16
+## 11.0.17
 
 - Trace workspaces accept the host’s existing agent mark in every graph layout. At a replay cursor, a timed agent still in progress keeps its identity without exposing facts from its final card.
 - Agent history preserves each recorded start and result when a resumed journal reuses a completed tool ID. The reader can identify repeated IDs. Native snapshots still update in place and reconnects still ignore repeated cursors.
+
+## 11.0.16
+
+- Apps using the Tailwind source entry keep their responsive layout and spacing. The entry no longer ships a second compiled set of utility classes. Both style entries retain the record reader and workflow styles.
 
 ## 11.0.15
 

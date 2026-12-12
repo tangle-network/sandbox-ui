@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useEventStream, type AgentStreamOpener } from "./event-stream"
 export type { AgentStreamSource, AgentStreamOpener } from "./event-stream"
+import { formatSpanDuration } from "@tangle-network/ui/utils"
 import type { ToolCallData, ToolCallType } from "@tangle-network/ui/run"
 
 /** One normalized stream row; bounded producer pages also carry opaque native frames. */
@@ -91,26 +92,87 @@ export function liveActivity(lines: readonly string[] = []) {
 
 const textOf = (value: unknown): string | undefined => value == null ? undefined : typeof value === "string" ? value : JSON.stringify(value)
 
-/** A native harness row (live-stream evidence and retained captures: `{ type, data }`) as a producer event, so
- *  non-root agents render: the wall's transcript pages and per-agent streams serve these rows verbatim, and before
- *  this adapter every one of them was dropped by the fold — a live child agent showed nothing at all. Text and
- *  reasoning parts (opencode `raw` events and the SDK's `message.part.updated`) become deltas; a `message.updated`
- *  carrying a user role becomes the user's words. Native tool shapes vary by harness and stay unrendered until a
- *  captured sample exists to map them honestly. */
-function nativeEventOf(row: ProducerRow): AgentStreamRow["event"] | undefined {
-  const data = row.data as Record<string, unknown> | undefined
+/** Native snapshot metadata belongs to the run reader, not the public delta wire format. */
+type FoldEvent = AgentStreamRow["event"] & {
+  nativeScope?: string
+  snapshot?: boolean
+  heartbeatId?: string
+}
+type NativeData = {
+  type?: string
+  properties?: NativeData
+  event?: NativeData
+  sessionID?: string
+  sessionId?: string
+  partId?: string
+  elapsedMs?: number
+  toolName?: string
+  info?: { id?: string; sessionID?: string; role?: string; content?: unknown; text?: unknown }
+  part?: {
+    id?: string; sessionID?: string; messageID?: string; role?: string
+    type?: string; text?: unknown; tool?: string; callID?: string
+    state?: {
+      status?: string; input?: unknown; output?: unknown; error?: unknown
+      metadata?: { input?: unknown; output?: unknown; error?: unknown }
+      time?: { start?: number; end?: number }
+    }
+  }
+  delta?: unknown
+  text?: unknown
+}
+
+function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
+  const data = row.data as NativeData | undefined
   if (!data || typeof data !== "object") return undefined
-  const wrapped = (data as { event?: { type?: string; part?: { type?: string; text?: unknown } } }).event
-  const source = wrapped && (wrapped.type === "text" || wrapped.type === "reasoning" || wrapped.type === "message") ? wrapped : data
-  const type = (source as { type?: string }).type
-  const part = (source as { part?: { type?: string; text?: unknown } }).part
-  if ((type === "text" || type === "message.part.updated") && part?.type === "text" && typeof part.text === "string") return { kind: "text_delta", text: part.text }
-  if ((type === "reasoning" || type === "message.part.updated") && part?.type === "reasoning" && typeof part.text === "string") return { kind: "reasoning_delta", text: part.text }
-  if (type === "text" && typeof (source as { text?: unknown }).text === "string") return { kind: "text_delta", text: (source as { text: string }).text }
-  const info = ((source as { properties?: { info?: { role?: string; content?: unknown; text?: unknown } } }).properties?.info ?? (source as { info?: { role?: string; content?: unknown; text?: unknown } }).info)
+  const source = data.event?.type ? data.event : data
+  const type = source.type ?? row.type
+  const props = source.properties ?? source
+  const part = props.part
+  const session = [row.stream, row.attempt, part?.sessionID ?? props.info?.sessionID ?? source.sessionID ?? source.sessionId]
+  const heartbeat = (id: string) => `heartbeat:${JSON.stringify([row.stream, row.attempt, id])}`
+  if (type === "tool-heartbeat") {
+    // The heartbeat identifies a part, not a new call. A redacted beat has no displayable facts.
+    const elapsed = props.elapsedMs
+    if (!props.partId || typeof elapsed !== "number" || !Number.isFinite(elapsed) || elapsed < 0) return undefined
+    const name = typeof props.toolName === "string" ? props.toolName : "A tool"
+    return { kind: "notice", provenance: "tool-heartbeat", id: heartbeat(props.partId), text: `${name} running for ${formatSpanDuration(elapsed)}` }
+  }
+  if (type === "message.part.updated" && part) {
+    if (part.type === "text" || part.type === "reasoning" || part.type === "thinking") {
+      // Sparse pages can omit many intermediate deltas. part.text already includes them all.
+      // Some producers rotate messageID on every token, others reuse every ID after a tool.
+      // Scope one *contiguous* run by its part, keeping the first row's key and timestamp.
+      const snapshot = typeof part.text === "string"
+      const text = snapshot ? part.text : props.delta ?? source.delta
+      if (typeof text !== "string") return undefined
+      const kind = part.type !== "text" ? "reasoning" : (part.role ?? props.info?.role) === "user" ? "user" : "text"
+      return { kind, text, snapshot, nativeScope: JSON.stringify([...session, part.id ?? part.messageID]) }
+    }
+    const state = part.state
+    if (part.type === "tool" && state) {
+      const error = /^(error|errored|failed|failure|cancelled|canceled|timeout|timed_out)$/i.test(state.status ?? "")
+      const done = error || state.status === "completed" || state.status === "success"
+      if (!done && state.status !== "running" && state.status !== "pending") return undefined
+      const start = state.time?.start, end = state.time?.end, output = state.output ?? state.metadata?.output
+      return {
+        kind: done ? "tool-result" : "tool-call",
+        toolCallId: part.callID ?? part.id, toolName: typeof part.tool === "string" ? part.tool : undefined,
+        nativeScope: JSON.stringify(session), args: state.input ?? state.metadata?.input, isError: error,
+        result: error ? state.error ?? state.metadata?.error ?? output : output,
+        heartbeatId: done && part.id ? heartbeat(part.id) : undefined,
+        durationMs: start != null && end != null && Number.isFinite(end - start) ? Math.max(0, end - start) : undefined,
+      }
+    }
+  }
+  // OpenCode raw text and reasoning are true fragments, even when the part ID repeats.
+  if (type === "text" || type === "reasoning") {
+    const text = part?.type === type ? part.text : source.text
+    if (typeof text === "string") return { kind: type, text, nativeScope: JSON.stringify(session) }
+  }
+  const info = props.info
   if ((type === "message" || type === "message.updated") && info?.role === "user") {
     const words = typeof info.content === "string" ? info.content : typeof info.text === "string" ? info.text : undefined
-    if (words) return { kind: "user", text: words }
+    if (words) return { kind: "user", text: words, ...(info.id ? { snapshot: true, nativeScope: JSON.stringify([...session, info.id]) } : {}) }
   }
   return undefined
 }
@@ -123,33 +185,79 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Ag
 export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly ProducerRow[]): AgentTranscriptEntry[]
 export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly ProducerRow[]): AgentTranscriptEntry[] {
   const next = [...entries]
+  // A bounded history can contain hundreds of tool snapshots, including results without starts.
+  let positions: Map<string, number> | undefined
+  const byId = () => {
+    if (!positions) {
+      positions = new Map()
+      for (const [i, entry] of next.entries())
+        if (entry.kind === "tool" || entry.provenance === "tool-heartbeat") positions.set(entry.id, i)
+    }
+    return positions
+  }
+  const retired = new Set<number>()
   for (const row of rows) {
-    const event = row.event ?? nativeEventOf(row)
+    const event: FoldEvent | undefined = row.event ?? nativeEventOf(row)
     if (!event) continue
-    const at = Date.parse(row.at ?? ""), scope = JSON.stringify([row.stream ?? null, row.attempt ?? null])
-    const base = { id: event.id ?? `${scope}:${row.seq}`, at, scope, attempt: row.attempt, provenance: event.provenance, isError: event.isError }, last = next.at(-1)
+    const at = Date.parse(row.at ?? ""), scope = event.nativeScope ?? JSON.stringify([row.stream, row.attempt])
+    const base = { id: event.id ?? `${scope}:${row.seq}`, at, scope, attempt: row.attempt, provenance: event.provenance, isError: event.isError }
     const kind = event.kind.replaceAll("_", "-").replace(/-delta$/, "")
-    if ((kind === "text" || kind === "reasoning") && event.text) {
-      if (kind === "text") {
-        if (last?.kind === "message" && last.role === "assistant" && !last.sealed && last.scope === scope && !event.sealed) next[next.length - 1] = { ...last, content: last.content + event.text }
-        else next.push({ ...base, kind: "message", role: "assistant", content: event.text, sealed: event.sealed ? true : undefined })
-      } else if (last?.kind === "reasoning" && last.scope === scope) next[next.length - 1] = { ...last, text: last.text + event.text }
-      else next.push({ ...base, kind: "reasoning", text: event.text })
-    } else if (kind === "user" && event.text) next.push({ ...base, kind: "message", role: "user", content: event.text })
-    else if (kind === "notice" && event.text) {
-      if (event.provenance === "delegated-input" || event.provenance === "recorded-result") next.push({ ...base, kind: "message", role: event.provenance === "delegated-input" ? "user" : "assistant", content: recorded(event.text), sealed: true })
+    if ((kind === "text" || kind === "user" || kind === "reasoning") && event.text !== undefined) {
+      // A background heartbeat can arrive between two updates of the same paragraph.
+      let index = next.length - 1
+      while (next[index]?.provenance === "tool-heartbeat") --index
+      const last = next[index]
+      const text = event.text
+      const merge = (previous: string) => event.snapshot ? text : previous + text
+      if (kind === "reasoning") {
+        if (last?.kind === "reasoning" && last.scope === scope) next[index] = { ...last, text: merge(last.text) }
+        else if (event.text) next.push({ ...base, kind: "reasoning", text: event.text })
+      } else {
+        const role = kind === "user" ? "user" : "assistant"
+        if (last?.kind === "message" && last.role === role && !last.sealed && last.scope === scope && !event.sealed && (role === "assistant" || event.nativeScope))
+          next[index] = { ...last, content: merge(last.content) }
+        else if (event.text) next.push({ ...base, kind: "message", role, content: event.text, sealed: event.sealed ? true : undefined })
+      }
+    } else if (kind === "notice" && event.text) {
+      if (event.provenance === "tool-heartbeat") {
+        const index = byId().get(base.id) ?? next.length
+        next[index] = { ...base, kind: "notice", text: event.text }
+        byId().set(base.id, index)
+      } else if (event.provenance === "delegated-input" || event.provenance === "recorded-result") next.push({ ...base, kind: "message", role: event.provenance === "delegated-input" ? "user" : "assistant", content: recorded(event.text), sealed: true })
       else next.push({ ...base, kind: "notice", text: event.text })
     } else if (kind === "tool-call" || kind === "tool-result") {
-      const id = JSON.stringify([row.stream ?? null, row.attempt ?? null, event.toolCallId ?? row.seq])
-      const index = next.findIndex(entry => entry.kind === "tool" && entry.call.id === id), prior = next[index]
-      if (kind === "tool-call") {
-        const name = event.toolName ?? "tool", type = name.toLowerCase()
-        next.push({ ...base, id, kind: "tool", name, input: event.args, call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, status: "running", detail: textOf(event.args) } })
-      } else if (prior?.kind === "tool") next[index] = { ...prior, costUsd: event.costUsd ?? prior.costUsd, call: { ...prior.call, status: event.isError || failed(event.result) ? "error" : "success", output: textOf(event.result), ...(event.durationMs !== undefined ? { duration: event.durationMs } : event.atBasis !== "carried" && Number.isFinite(at) && Number.isFinite(prior.at) ? { duration: Math.max(0, at - prior.at) } : {}) } }
-      else next.push({ ...base, id, kind: "tool", call: { id, type: "unknown", label: event.toolName ?? "Tool result", status: event.isError || failed(event.result) ? "error" : "success", output: textOf(event.result) } })
+      const key = event.toolCallId ?? row.seq
+      const id = JSON.stringify(event.nativeScope ? [scope, key] : [row.stream, row.attempt, key])
+      if (event.heartbeatId) {
+        const notice = byId().get(event.heartbeatId)
+        if (notice !== undefined) {
+          retired.add(notice)
+          byId().delete(event.heartbeatId)
+        }
+      }
+      const index = byId().get(id) ?? next.length
+      const prior = next[index]
+      const existing = prior?.kind === "tool" ? prior : undefined
+      const done = kind === "tool-result"
+      if (!done && existing && existing.call.status !== "running") continue
+      const name = existing?.name ?? event.toolName ?? (done ? "Tool result" : "tool")
+      const type = name.toLowerCase()
+      const input = event.args ?? existing?.input
+      // A result-only page records the result at observation time. state.time.start
+      // measures duration and must not backdate output to before it was available.
+      const started = existing?.at ?? at
+      const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
+      const error = event.isError || (!event.nativeScope && failed(event.result))
+      next[index] = {
+        ...(existing ?? base), id, kind: "tool", name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
+        call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
+          status: !done ? "running" : error ? "error" : "success",
+          ...(done ? { output: textOf(event.result), duration } : {}) },
+      }
+      byId().set(id, index)
     } else if (event.text) next.push({ ...base, kind: "notice", text: event.text })
   }
-  return next
+  return retired.size ? next.filter((_, index) => !retired.has(index)) : next
 }
 
 type Direction = "tail" | "head" | "after" | "before"
@@ -158,18 +266,29 @@ const empty = (identity: string | undefined, history?: AgentStreamHistory): Wind
 function receive(prior: Window, page: AgentStreamPage, direction: Direction, fromHead: boolean): Window {
   if (!Array.isArray(page.events)) throw new Error("Invalid agent rows stream")
   const fresh = direction === "tail" || direction === "head" || page.reset || page.generation !== undefined && page.generation !== prior.generation
-  const merged = fresh ? page.events : direction === "before" ? [...page.events, ...prior.rows] : [...prior.rows, ...page.events]
-  let rows = [...new Map(merged.map(row => [row.seq, row])).values()].sort((a, b) => a.seq - b.seq)
+  // A reconnect may repeat a page boundary. Deduplicate by producer cursor, never by
+  // content. An append only sorts the arriving page, not the existing 2,000-row window.
+  const appending = !fresh && direction === "after"
+  const incoming = appending ? page.events.filter(row => row.seq > prior.lastSeq) :
+    fresh ? page.events : [...page.events, ...prior.rows]
+  const ordered = [...new Map(incoming.map(row => [row.seq, row])).values()].sort((a, b) => a.seq - b.seq)
+  let rows = appending ? [...prior.rows, ...ordered] : ordered
   const trimmed = rows.length > 2000
-  if (trimmed) rows = prior.reading ? rows.slice(0, 2000) : rows.slice(-2000)
-  const first = fresh ? page.firstSeq ?? rows[0]?.seq ?? null : direction === "before" ? page.firstSeq ?? prior.first : trimmed && !prior.reading ? rows[0]?.seq ?? prior.first : prior.first
-  const lastSeq = fresh ? page.lastSeq ?? rows.at(-1)?.seq ?? -1 : direction === "before" ? prior.lastSeq : page.lastSeq ?? rows.at(-1)?.seq ?? prior.lastSeq
-  // The fold is incremental by construction: an appending page folds only its new rows onto the entries already
-  // folded, so a long streaming turn costs its deltas, not a re-fold of the whole window on every frame. A backward
-  // page (earlier history prepended) re-folds the merged window once — rare, and the only correct merged order.
-  const entries = fresh ? foldAgentRows([], rows) : direction === "after" ? foldAgentRows(prior.entries, page.events) : foldAgentRows([], rows)
-  return { ...prior, rows, entries, first, lastSeq, generation: page.generation ?? prior.generation, alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, error: undefined,
-    earlier: trimmed && direction !== "before" || (direction !== "after" || fresh ? page.hasEarlier ?? (first !== null && first > 0) : prior.earlier), more: direction === "before" ? prior.more : fromHead && !!page.hasMore }
+  // Keep the edge the reader just requested. A backward page may evict the
+  // newest rows, so Newer must resume from the last row still on screen.
+  const prepending = !fresh && direction === "before"
+  const trimEnd = trimmed && (prepending || direction === "head")
+  if (trimmed) rows = trimEnd ? rows.slice(0, 2000) : rows.slice(-2000)
+  const first = (trimmed ? undefined : appending ? prior.first : page.firstSeq) ?? rows[0]?.seq ?? null
+  const tail = Math.max(page.lastSeq ?? -1, rows.at(-1)?.seq ?? -1)
+  const lastSeq = trimEnd ? rows.at(-1)!.seq : fresh ? tail : appending ? Math.max(prior.lastSeq, tail) : prior.lastSeq
+  const earlier = trimmed && !trimEnd || (appending ? prior.earlier : page.hasEarlier ?? (first !== null && first > 0))
+  const more = trimEnd || (prepending ? prior.more : (fromHead || prior.reading) && !!page.hasMore)
+  // Prepending or trimming changes the first retained part. Never keep entries from a
+  // discarded page, including a large first batch sent just after a generation reset.
+  const entries = appending && !trimmed ? foldAgentRows(prior.entries, ordered) : foldAgentRows([], rows)
+  return { ...prior, rows, entries, first, lastSeq, earlier, more, generation: page.generation ?? prior.generation,
+    alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, error: undefined }
 }
 
 async function readPage(url: string, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {

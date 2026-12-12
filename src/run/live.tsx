@@ -143,7 +143,7 @@ function LiveRunView({ api, transport, workflowTitle, linkSteps = false }: LiveR
           {diagnostics}
           {outcomeText && outcome?.kind !== 'winner' && <p role="status" data-run-outcome={outcome!.kind}>{outcomeText}</p>}
           {run.lastRoute && <p data-recorded-route={run.lastRoute.kind}>{run.lastRoute.kind === 'stopped' ? 'Stopped: ' + run.lastRoute.reason : 'Unrouted: ' + run.lastRoute.detail}</p>}
-          {run.reason && <p role="status">{run.reason}</p>}
+          {run.reason && !(outcome && outcome.kind !== 'winner' && outcome.reason === run.reason) && <p role="status">{run.reason}</p>}
         </>} /> : <>
           {diagnostics}
           <p role={error ? 'alert' : 'status'}>{error || (ended || connected ? 'No recorded steps.' : 'Loading run…')}</p>

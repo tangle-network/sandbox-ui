@@ -1,3 +1,10 @@
+## 11.0.23
+
+- Download stays reachable beside Full screen when comparing a file with Git. The full source reference stays under Provenance.
+- Downloading a file without an extension preserves its original name.
+- Long lines wrap in agent previews. On narrow screens, use Back to files to switch files even when a preview cannot load.
+- A workflow shows a stop reason once when the run and its outcome report the same cause.
+
 ## 11.0.22
 
 - The first Tab in SidebarLayout and DashboardLayout reveals Skip to main content. Press Enter to move past the sidebar without losing an open message, file or timeline link.

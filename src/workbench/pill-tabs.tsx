@@ -157,8 +157,8 @@ export function PillTabs<T extends string>({
                 : "text-muted-foreground hover:bg-[var(--ix-hover-bg)] hover:text-foreground",
             )}
           >
-            {item.icon && <span className="flex h-3.5 w-3.5 items-center justify-center">{item.icon}</span>}
-            {item.label}
+            {item.icon && <span data-pill-icon title={item.label} className="flex h-3.5 w-3.5 items-center justify-center">{item.icon}</span>}
+            <span data-pill-label>{item.label}</span>
           </button>
         )
       })}

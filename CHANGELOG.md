@@ -1,3 +1,11 @@
+## 11.0.19
+
+- Workbench tabs expose a separate icon and label so a narrow header can keep accessible names in a single row.
+- The graph layout control sits beside the view switch. Host applications can put run actions on the same toolbar. Opening a host reader from Hub leaves focus on the selected agent when the reader closes.
+- Replaying a conversation shows results and text fragments at their recorded times. Going back to live restores the latest entries without reconnecting.
+- Trace workspaces accept the host’s existing agent mark in every graph layout. At a replay cursor, a timed agent still in progress keeps its identity without exposing facts from its final card.
+- Agent history preserves each recorded start and result when a resumed journal reuses a completed tool ID. The reader can identify repeated IDs. Native snapshots still update in place and reconnects still ignore repeated cursors.
+
 ## 11.0.18
 
 - Open a tool call from a workflow conversation, move between calls and press Escape to return.

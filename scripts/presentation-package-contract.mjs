@@ -100,6 +100,7 @@ export async function validatePresentationConsumer({ root, consumerDir, manifest
 @import "tailwindcss" source(none);
 @import "@tangle-network/sandbox-ui/tailwind.css";
 @source "./artifact-dock-fixture.tsx";
+@source "./consumer.tsx";
 @layer theme {
   .light { --hsl-foreground: 0 0% 20%; }
   .dark { --hsl-foreground: 0 0% 80%; }
@@ -123,7 +124,7 @@ ${lane === "compiled" ? 'import "./bridge-consumer.mjs";' : ""}
 // Charts owns the graph's stylesheet; every host imports it beside sandbox-ui's (README, Styles).
 import "@tangle-network/charts/react/agent-graph.css";
 import ${JSON.stringify(lane === "compiled" ? "@tangle-network/sandbox-ui/globals.css" : `./${lane}.css`)};
-createRoot(document.getElementById("root")!).render(<PresentationConsumer />);
+createRoot(document.getElementById("root")!).render(<PresentationConsumer hostLayout={${lane === "entry"}} />);
 `);
       writeFileSync(join(fixture, "index.html"), '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>');
       const outDir = join(fixture, `dist-${lane}`);
@@ -161,6 +162,13 @@ createRoot(document.getElementById("root")!).render(<PresentationConsumer />);
               const styles = await loadPreviewStyles(page, address.port, emittedStyles);
               await page.waitForFunction(() => document.documentElement.dataset.presentationReady === "true");
               await page.evaluate((value) => { document.documentElement.className = value; }, mode);
+              // Compiling both selectors is insufficient. A precompiled utility
+              // appended to the source entry can win over the host breakpoint.
+              if (lane === "entry") {
+                const columns = await page.locator("[data-heading-layout]").evaluate(element =>
+                  getComputedStyle(element).gridTemplateColumns.split(" ").length);
+                assert.equal(columns, width === 390 ? 1 : 2, "host headings must reflow at the container breakpoint");
+              }
               if (mediaDir) await page.screenshot({ path: join(mediaDir, "initial.png") });
               const measured = await page.evaluate((styles) => {
                 const required = (selector) => {

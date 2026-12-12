@@ -4,4 +4,5 @@ export {
   type TerminalViewProps,
   type TerminalTheme,
   type TerminalSession,
+  type ObservedTerminalSession,
 } from "./terminal-view";

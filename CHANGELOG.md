@@ -1,3 +1,7 @@
+## 11.0.14
+
+- Live agent transcripts update each streamed paragraph in place, including after a reconnect. Native tool calls show their recorded status, arguments and output. A long call keeps one progress notice until its result arrives.
+
 ## 11.0.13
 
 - Apps compiling the public Tailwind entry receive the same retained conversation and chart styles as apps loading compiled CSS. Record typography follows the host sans family and honors explicit record font overrides.

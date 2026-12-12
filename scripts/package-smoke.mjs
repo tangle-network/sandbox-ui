@@ -366,7 +366,7 @@ createRoot(document.getElementById("root")).render(
       const broken = postcss.parse(`@media (width < 64rem) { ${selector} { color: red } }`, { from: cssFile });
       assert.throws(() => assertScopedHasSelectors(broken), (error) => error.file === cssFile && /Unscoped :has/.test(error.reason));
     }
-    execFileSync(process.execPath, ["--test", join(root, "tests/workflow-review.browser.mjs")], {
+    execFileSync(process.execPath, ["--test", join(root, "tests/workflow-review.browser.mjs"), join(root, "tests/agent-history.browser.mjs")], {
       env: { ...process.env, RUNTIME_VIEWER_CONSUMER: consumerDir }, stdio: "inherit",
     });
     await verifyDocumentRefresh(consumerDir);

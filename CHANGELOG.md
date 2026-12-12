@@ -1,3 +1,7 @@
+## 11.0.16
+
+- Agent history preserves each recorded start and result when a resumed journal reuses a completed tool ID. The reader can identify repeated IDs. Native snapshots still update in place and reconnects still ignore repeated cursors.
+
 ## 11.0.15
 
 - Workbench tabs give distinct hover, press and selection feedback. The indicator tracks the selected label through late font changes, aligns inside the rail border and stays still under reduced motion. A new medium size supports roomier surfaces.

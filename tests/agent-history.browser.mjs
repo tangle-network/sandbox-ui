@@ -95,6 +95,27 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     assert.equal(tools.length, 3); assert.equal(new Set(tools.map(item => item.id)).size, 3)
     assert.deepEqual(tools.map(item => item.call.status), ['error', 'success', 'error'])
     assert.ok(tools[0].call.output.includes('first failed') && tools[2].call.output.includes('other session failed'))
+    // Resumed controllers can replay completed call IDs at new cursors.
+    // Finish the second observation on a later page, repeating its boundary.
+    const observe = seq => row(seq, '', { stream: 'lead', attempt: 1, event: {
+      kind: 'tool-call', toolCallId: 'observe', toolName: 'observe_agent', args: { agent: 'reader' },
+    } })
+    const reply = (seq, result) => row(seq, '', { stream: 'lead', attempt: 1, event: {
+      kind: 'tool-result', toolCallId: 'observe', result,
+    } })
+    wire.send('rows', { generation: 'zero-generation', events: [observe(7), reply(8, 'waiting'), observe(9)], lastSeq: 9 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 9)
+    const pair = (await state(page)).entries.slice(-2)
+    assert.deepEqual(pair.map(item => item.call.status), ['success', 'running'])
+    assert.notEqual(pair[0].id, pair[1].id)
+    assert.deepEqual(pair[1].repeatOf, { id: pair[0].id, at: pair[0].at })
+    wire.send('rows', { generation: 'zero-generation', events: [observe(9), reply(10, 'ready'), observe(11), reply(12, 'ready')], lastSeq: 12 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 12)
+    const observed = (await state(page)).entries.filter(item => item.name === 'observe_agent')
+    assert.deepEqual(observed.map(item => item.call.output), ['waiting', 'ready', 'ready'])
+    assert.equal(observed[1].id, pair[1].id)
+    assert.equal(observed[2].repeatOf.id, pair[0].id)
+    assert.equal(new Set(observed.map(item => item.call.id)).size, 3)
     // Retained child streams have sparse full snapshots and reuse the *same* part ID
     // after a tool. Exercise them across native SSE frames, including a replayed cursor.
     const update = (seq, part, delta) => ({

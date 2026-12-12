@@ -32,7 +32,12 @@ export interface AgentStreamRow {
 export type AgentTranscriptEntry =
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "message"; role: "assistant" | "user"; content: string; sealed?: true }
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "reasoning"; text: string }
-  | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"; call: ToolCallData; name?: string; input?: unknown; costUsd?: number }
+  | {
+      id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
+      call: ToolCallData; name?: string; input?: unknown; costUsd?: number
+      /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
+      repeatOf?: { id: string; at: number }
+    }
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "notice"; text: string }
 type ProducerRow = Partial<AgentStreamRow> & Pick<AgentStreamRow, "seq"> & { type?: string; data?: unknown }
 export interface AgentStreamPage {
@@ -190,8 +195,10 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
   const byId = () => {
     if (!positions) {
       positions = new Map()
-      for (const [i, entry] of next.entries())
-        if (entry.kind === "tool" || entry.provenance === "tool-heartbeat") positions.set(entry.id, i)
+      for (const [i, entry] of next.entries()) {
+        if (entry.kind === "tool") positions.set(entry.repeatOf?.id ?? entry.id, i)
+        else if (entry.provenance === "tool-heartbeat") positions.set(entry.id, i)
+      }
     }
     return positions
   }
@@ -227,7 +234,7 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       else next.push({ ...base, kind: "notice", text: event.text })
     } else if (kind === "tool-call" || kind === "tool-result") {
       const key = event.toolCallId ?? row.seq
-      const id = JSON.stringify(event.nativeScope ? [scope, key] : [row.stream, row.attempt, key])
+      const sourceId = JSON.stringify(event.nativeScope ? [scope, key] : [row.stream, row.attempt, key])
       if (event.heartbeatId) {
         const notice = byId().get(event.heartbeatId)
         if (notice !== undefined) {
@@ -235,11 +242,19 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
           byId().delete(event.heartbeatId)
         }
       }
-      const index = byId().get(id) ?? next.length
-      const prior = next[index]
-      const existing = prior?.kind === "tool" ? prior : undefined
+      const position = byId().get(sourceId) ?? next.length
+      const prior = next[position]
       const done = kind === "tool-result"
-      if (!done && existing && existing.call.status !== "running") continue
+      // Native frames update one part in place. In the normalized journal a
+      // new start *after* a result is a separate observation, even when a
+      // resumed session emits an earlier call ID. receive() filters duplicate
+      // cursors first. Pair the next result with this observation on any page.
+      const restarted = !done && prior?.kind === "tool" && prior.call.status !== "running"
+      if (restarted && event.nativeScope) continue
+      const repeatOf = restarted ? prior.repeatOf ?? { id: prior.id, at: prior.at } : undefined
+      const index = restarted ? next.length : position
+      const existing = !restarted && prior?.kind === "tool" ? prior : undefined
+      const id = existing?.id ?? (restarted ? sourceId + ":" + row.seq : sourceId)
       const name = existing?.name ?? event.toolName ?? (done ? "Tool result" : "tool")
       const type = name.toLowerCase()
       const input = event.args ?? existing?.input
@@ -249,12 +264,12 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
       const error = event.isError || (!event.nativeScope && failed(event.result))
       next[index] = {
-        ...(existing ?? base), id, kind: "tool", name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
+        ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
           status: !done ? "running" : error ? "error" : "success",
           ...(done ? { output: textOf(event.result), duration } : {}) },
       }
-      byId().set(id, index)
+      byId().set(sourceId, index)
     } else if (event.text) next.push({ ...base, kind: "notice", text: event.text })
   }
   return retired.size ? next.filter((_, index) => !retired.has(index)) : next

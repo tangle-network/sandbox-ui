@@ -57,7 +57,7 @@ export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" |
    */
   agentCards?: Readonly<Record<string, Partial<AgentGraphNode>>>
   /** Existing graph layouts and recorded edges/tools; node identity and clock stay with this workspace. */
-  agentGraph?: Partial<Pick<AgentGraphProps, "edges" | "tools" | "calls" | "you" | "direction" | "title" | "className" | "wholeClaims">> & { defaultLayout?: AgentGraphProps["layout"] }
+  agentGraph?: Partial<Pick<AgentGraphProps, "edges" | "tools" | "calls" | "you" | "direction" | "title" | "className" | "wholeClaims" | "renderAgentMark">> & { defaultLayout?: AgentGraphProps["layout"] }
   className?: string
 }
 
@@ -96,7 +96,11 @@ function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, a
       lastActivityAt: epoch != null && Number.isFinite(epoch) && Number.isFinite(activity) ? epoch + activity : at === null ? card?.lastActivityAt : undefined,
       medianEventGapMs: span.medianEventGapMs ?? (at === null ? card?.medianEventGapMs : undefined),
     })
-    nodes.push({ ...card, id: span.id, label: card?.label ?? span.name, model: card?.model ?? span.detail,
+    // A marker may use the host's identity, but must not receive current
+    // activity, facts or other final totals while reviewing a prior moment.
+    const visible = at === null || span.endMs <= at && state !== "running"
+      ? card : { harness: card?.harness, role: card?.role }
+    nodes.push({ ...visible, id: span.id, label: card?.label ?? span.name, model: card?.model ?? span.detail,
       status: at === null && card?.status ? card.status : state,
       costUsd: at === null ? card?.costUsd ?? span.costUsd : span.endMs <= at ? span.costUsd : undefined,
       startedAt: epoch == null || !Number.isFinite(epoch) ? at === null ? card?.startedAt : undefined : epoch + span.startMs,

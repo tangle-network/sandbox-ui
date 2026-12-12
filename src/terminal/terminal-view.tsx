@@ -255,6 +255,11 @@ export default function TerminalView({
     const pane = viewport.current;
     if (!observing || !pane) return;
     const pan = (event: WheelEvent) => {
+      const term = termRef.current;
+      // Let xterm scroll the normal buffer when the source fits. Its
+      // alternate buffer has no history, so the outer pane handles panning.
+      if (!event.deltaX && pane.scrollHeight <= pane.clientHeight &&
+          term?.buffer.active.baseY && term.modes.mouseTrackingMode === "none") return;
       if (event.deltaY < 0) following.current = false;
       event.stopPropagation();
     };

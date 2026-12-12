@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/agent-graph/presentation'
 import { Gantt } from '@tangle-network/charts/react'
 import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
+import { Markdown } from '@tangle-network/ui/markdown'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, Workflow, X } from 'lucide-react'
 import { Conversation } from './workflow-conversation'
@@ -151,8 +152,14 @@ function Timing({ run, steps, now, choose }: Pick<Navigation, 'steps' | 'now' | 
   </section>
 }
 
+// A task can come from a webhook. Reading it must never fetch an embedded image or change the run's hash.
+function instructionLink(url: string, key: string) {
+  return key === 'href' && /^https?:\/\//i.test(url) ? url : undefined
+}
+
 function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close }: Host & Pick<Navigation, 'steps' | 'now' | 'choose'> & { close?: () => void }) {
   const [supervisor, setSupervisor] = useState(false)
+  const [source, setSource] = useState(false)
   const root = encodeURIComponent(run.id)
   const url = api + '/agents/' + rootIndex + '/' + root + '/' + root
   const inspection = useLiveInspection(supervisor ? url : undefined, isOpen(run.status), transport?.fetch, run.lastActivityAt)
@@ -169,7 +176,14 @@ function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close 
     <div className="wr-view" key={String(supervisor)} tabIndex={0}>
       {supervisor ? <Conversation url={url} transport={transport} silent={inspection.transcriptNote} /> : <div className="wr-result">
         <Timing {...{ run, steps, choose, now }} />
-        {run.task && run.task !== run.id && <section><div className="wr-title"><h3>Instructions</h3></div><p className="wr-task">{run.task}</p></section>}
+        {run.task && run.task !== run.id && <section>
+          <div className="wr-title">
+            <h3>Instructions</h3>
+            <button type="button" onClick={() => setSource(!source)}>{source ? 'Show formatted' : 'Show source'}</button>
+          </div>
+          {source ? <pre className="wr-task-source">{run.task}</pre> :
+            <Markdown className="wr-task prose-sm" urlTransform={instructionLink}>{run.task}</Markdown>}
+        </section>}
         <dl className="wr-facts">
           <div><dt>Run ID</dt><dd><code>{run.id}</code></dd></div>
           {run.startedAt && <div><dt>Started</dt><dd>{run.startedAt}</dd></div>}

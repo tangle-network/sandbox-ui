@@ -1,3 +1,7 @@
+## 11.0.17
+
+- Expandable sidebar rows can show a short second line to distinguish destinations with similar titles. The link and its actions include that detail for screen readers.
+
 ## 11.0.16
 
 - Apps using the Tailwind source entry keep their responsive layout and spacing. The entry no longer ships a second compiled set of utility classes. Both style entries retain the record reader and workflow styles.

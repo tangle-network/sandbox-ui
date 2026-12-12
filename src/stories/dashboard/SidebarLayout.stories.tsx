@@ -141,6 +141,8 @@ export const ExpandableGroups: Story = {
         defaultOpen: true,
         subItems: [
           { id: "chat", label: "Recent chat", href: "/chat/recent", isLoading: true },
+          { id: "audit2", label: "Review quarterly retention estimates", detail: "12 Dec · 14:20 UTC", href: "/chat/audit2", unread: true },
+          { id: "audit1", label: "Review quarterly retention estimates", detail: "11 Dec · 09:35 UTC", href: "/chat/audit1" },
           { id: "all", label: "View all chats", href: "/history", emphasis: true },
         ],
       },

@@ -375,6 +375,8 @@ export interface RailSubItemAction {
 export interface RailExpandableSubItem {
   id: string
   label: string
+  /** Short secondary line for otherwise hard-to-distinguish destinations. */
+  detail?: string
   icon?: React.ComponentType<{ className?: string }>
   href: string
   prefetch?: "none" | "intent" | "render" | "viewport"
@@ -471,6 +473,7 @@ export function RailExpandable({
   const subLink = (item: RailExpandableSubItem) => {
     const FIcon = item.icon
     const active = activeSet.has(item.id)
+    const name = item.detail ? `${item.label}, ${item.detail}` : undefined
     const link = (
       <Link
         key={item.id}
@@ -478,11 +481,16 @@ export function RailExpandable({
         to={item.href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
+        aria-label={name}
+        title={name}
         {...(item.prefetch !== undefined ? { prefetch: item.prefetch } : {})}
         className={cn(
-          "flex h-8 min-w-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+          "flex min-w-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
+          item.detail ? "min-h-12 py-1.5" : "h-8 pointer-coarse:min-h-11",
           MOTION_CONTROL,
-          showLabel && item.actions?.length ? "flex-1 group-hover/sub:pr-8 group-has-[button:focus-visible,[data-state=open]]/sub:pr-8" : "w-full flex-none",
+          showLabel && item.actions?.length
+            ? cn("flex-1 pointer-coarse:pr-11", item.detail ? "pr-8" : "group-hover/sub:pr-8 group-has-[button:focus-visible,[data-state=open]]/sub:pr-8")
+            : "w-full flex-none",
           active
             ? "bg-[var(--accent-surface-strong)] font-medium text-[var(--accent-text)]"
             : item.emphasis
@@ -494,23 +502,23 @@ export function RailExpandable({
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
         )}
         {FIcon ? <FIcon className="h-4 w-4 shrink-0" /> : null}
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate",
-            item.isLoading && "agent-shimmer",
-            item.unread && !active && "font-medium text-foreground",
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              "block truncate",
+              item.isLoading && "agent-shimmer",
+              (item.unread || item.detail) && !active && "font-medium text-foreground",
+            )}
+            {...(item.isLoading ? { role: "status", "aria-label": "Agent responding" } : {})}
+          >
+            {item.label}
+          </span>
+          {item.detail && (
+            <span className="block text-sm font-normal tabular-nums text-muted-foreground [overflow-wrap:anywhere]">{item.detail}</span>
           )}
-          {...(item.isLoading
-            ? {
-                role: "status",
-                "aria-label": "Agent responding",
-              }
-            : {})}
-        >
-          {item.label}
         </span>
         {item.isLoading && (
-          <span aria-hidden="true" className="sr-only shrink-0 text-xs text-muted-foreground motion-reduce:not-sr-only">Responding</span>
+          <span aria-hidden="true" className="sr-only shrink-0 text-sm text-muted-foreground motion-reduce:not-sr-only">Responding</span>
         )}
       </Link>
     )
@@ -523,9 +531,9 @@ export function RailExpandable({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Chat actions"
+              aria-label={name ? `Chat actions for ${name}` : "Chat actions"}
               className={cn(
-                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-surface-soft)] text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 data-[state=open]:bg-[var(--accent-surface-strong)] data-[state=open]:opacity-100",
+                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-surface-soft)] text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:size-10 pointer-coarse:bg-transparent pointer-coarse:opacity-100 data-[state=open]:bg-[var(--accent-surface-strong)] data-[state=open]:opacity-100",
                 MOTION_CONTROL,
               )}
             >

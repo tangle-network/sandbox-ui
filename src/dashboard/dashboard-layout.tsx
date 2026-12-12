@@ -17,6 +17,7 @@ import {
   SidebarPanelHeader,
   SidebarPanelContent,
   SidebarContent,
+  SidebarSkipLink,
   RailButton,
   RailModeButton,
   RailSeparator,
@@ -262,6 +263,7 @@ function DashboardLayoutInner({
   // Keep light/dark tokens switching correctly under brand 0.6 regardless of which
   // control toggled the theme (see useBrandThemeSync).
   useBrandThemeSync()
+  const contentId = React.useId()
   const shellRef = React.useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
     const root = shellRef.current?.ownerDocument.documentElement
@@ -484,6 +486,7 @@ function DashboardLayoutInner({
 
   return (
     <div ref={shellRef} className={cn("min-h-screen bg-surface text-foreground", className)}>
+      <SidebarSkipLink target={contentId} />
       <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
         <nav aria-label="Mobile navigation" className="fixed inset-x-0 top-0 z-40 flex h-12 items-center justify-between border-b border-[var(--md3-outline-variant)] bg-surface-container-low px-4 lg:hidden">
           <Link href={logoHref} to={logoHref} aria-label="Home" className={cn("rounded-md p-1", focusRing)}><Logo variant={variant} size="sm" iconOnly /></Link>
@@ -508,6 +511,7 @@ function DashboardLayoutInner({
           desktop sidebar margin at lg+, so this one <main> works for both
           viewports and keeps screen-reader landmarks unambiguous. */}
       <SidebarContent
+        id={contentId}
         className={cn(
           "pt-12 px-6 pb-8 lg:px-8 lg:pt-0 bg-surface",
           contentClassName,

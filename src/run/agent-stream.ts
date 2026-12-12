@@ -29,8 +29,10 @@ export interface AgentStreamRow {
   }
 }
 
+export type RecordedJson = { raw: string; count: number; list: boolean; summary?: string }
+
 export type AgentTranscriptEntry =
-  | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "message"; role: "assistant" | "user"; content: string; sealed?: true }
+  | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "message"; role: "assistant" | "user"; content: string; sealed?: true; result?: RecordedJson }
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "reasoning"; text: string }
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
@@ -184,7 +186,17 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
   return undefined
 }
 const failed = (value: unknown) => typeof value === "object" && value !== null && ("error" in value || (value as { is_error?: unknown }).is_error === true || (value as { isError?: unknown }).isError === true)
-const recorded = (text: string) => { try { const value: unknown = JSON.parse(text); return value && typeof value === "object" ? `\`\`\`json\n${text}\n\`\`\`` : text } catch { return text } }
+/** Keep the Markdown transcript intact. Only a structured result gets an expandable JSON view. */
+function recorded(text: string, isResult: boolean): { content: string; result?: RecordedJson } {
+  let value: unknown
+  try { value = JSON.parse(text) } catch { return { content: text } }
+  if (!value || typeof value !== "object") return { content: text }
+  const content = `\`\`\`json\n${text}\n\`\`\``
+  if (!isResult) return { content }
+  if (Array.isArray(value)) return { content, result: { raw: text, list: true, count: value.length } }
+  const summary = "summary" in value && typeof value.summary === "string" ? value.summary.trim() : undefined
+  return { content, result: { raw: text, list: false, count: Object.keys(value).length, summary } }
+}
 const TOOL_TYPES: ReadonlySet<string> = new Set(["bash", "read", "write", "edit", "glob", "grep", "list", "download", "inspect", "audit"])
 
 /** One fold for live entries; attempt/session identity prevents repeated native call IDs from crossing turns. */
@@ -232,8 +244,10 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         const index = byId().get(base.id) ?? next.length
         next[index] = { ...base, kind: "notice", text: event.text }
         byId().set(base.id, index)
-      } else if (event.provenance === "delegated-input" || event.provenance === "recorded-result") next.push({ ...base, kind: "message", role: event.provenance === "delegated-input" ? "user" : "assistant", content: recorded(event.text), sealed: true })
-      else next.push({ ...base, kind: "notice", text: event.text })
+      } else if (event.provenance === "delegated-input" || event.provenance === "recorded-result") {
+        const isResult = event.provenance === "recorded-result"
+        next.push({ ...base, kind: "message", role: isResult ? "assistant" : "user", ...recorded(event.text, isResult), sealed: true })
+      } else next.push({ ...base, kind: "notice", text: event.text })
     } else if (kind === "tool-call" || kind === "tool-result") {
       const key = event.toolCallId ?? row.seq
       const sourceId = JSON.stringify(event.nativeScope ? [scope, key] : [row.stream, row.attempt, key])

@@ -1,6 +1,18 @@
-## 11.0.23
+## 11.0.25
 
 - Watch an existing interactive terminal at the source window's rows and columns with `TerminalSession.observedSize`. A viewer can scroll or change font size without rewrapping the screen, sending keys or resizing the remote terminal. Pass the dimensions with each output chunk to replay a session that changed size.
+
+## 11.0.24
+
+- Agent conversations show a readable result summary and keep the exact JSON available to inspect and copy. Long values wrap inside a scrollable preview.
+- When an agent ends its reply with the same JSON that the run recorded, the conversation shows it once and keeps the surrounding prose.
+
+## 11.0.23
+
+- Download stays reachable beside Full screen when comparing a file with Git. The full source reference stays under Provenance.
+- Downloading a file without an extension preserves its original name.
+- Long lines wrap in agent previews. On narrow screens, use Back to files to switch files even when a preview cannot load.
+- A workflow shows a stop reason once when the run and its outcome report the same cause.
 
 ## 11.0.22
 

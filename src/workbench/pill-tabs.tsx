@@ -67,7 +67,7 @@ export function PillTabs<T extends string>({
     const ro = new ResizeObserver(() => measure())
     ro.observe(container)
     // A label, font or icon can shift the active tab inside a fixed-width rail.
-    for (const tab of tabRefs.current.values()) ro.observe(tab)
+    for (const tab of tabRefs.current.values()) ro.observe(tab, { box: "border-box" })
     return () => ro.disconnect()
   }, [measure, items])
 

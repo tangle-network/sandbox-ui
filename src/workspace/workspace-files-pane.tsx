@@ -372,6 +372,19 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
     else onBack?.();
   };
   const compare = preview?.compare;
+  const comparison = compare && (
+    <SegmentedControl
+      aria-label="View"
+      value={mode}
+      onValueChange={setMode}
+      options={[{ value: "file", label: "File" }, { value: "diff", label: `Diff vs ${compare.label}` }]}
+      className={cn(
+        "min-w-0 max-w-full flex-nowrap p-0.5 [&>button]:min-w-0 [&>button]:py-1",
+        "[&>button>span]:max-w-32 [&>button>span]:truncate",
+        !split && preview?.actions && "basis-full [&>button]:flex-1",
+      )}
+    />
+  );
   const ExpandIcon = expand?.expanded ? Minimize2 : Maximize2;
 
   return (
@@ -395,20 +408,8 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
         ) : (
           <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={path}>{path && baseName(path)}</span>
         )}
-        {compare && (
-          <SegmentedControl
-            aria-label="View"
-            value={mode}
-            onValueChange={setMode}
-            options={[{ value: "file", label: "File" }, { value: "diff", label: `Diff vs ${compare.label}` }]}
-            className={cn(
-              "min-w-0 max-w-full flex-nowrap p-0.5 [&>button]:min-w-0 [&>button]:py-1",
-              "[&>button>span]:max-w-32 [&>button>span]:truncate",
-              !split && "order-last",
-            )}
-          />
-        )}
-        {preview?.actions && <div className={cn("flex max-w-full shrink-0 flex-wrap items-center gap-2", !split && "order-last")}>{preview.actions}</div>}
+        {split && comparison}
+        {preview?.actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{preview.actions}</div>}
         {expand && (
           <Button type="button" variant="ghost" size="icon-sm" onClick={expand.toggle} aria-pressed={expand.expanded}
             aria-label={expand.expanded ? "Exit full screen" : "Full screen"} title={expand.expanded ? "Exit full screen (Esc)" : "Full screen"}
@@ -416,6 +417,7 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
             <ExpandIcon aria-hidden />
           </Button>
         )}
+        {!split && comparison}
       </div>
       {preview ? (
         <div data-primary-content="" className="flex min-h-0 flex-1 flex-col overflow-auto [&>*]:min-h-full">

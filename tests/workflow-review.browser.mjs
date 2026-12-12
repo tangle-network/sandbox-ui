@@ -23,7 +23,22 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await readManifest()
     await page.setViewportSize({ width: 390, height: 844 })
     await back.waitFor()
+    const full = files.getByRole('button', { name: 'Full screen', exact: true })
+    const title = files.locator('span[title="package.json"]:visible')
+    await title.waitFor()
+    assert.equal(await title.evaluate(el => el.scrollWidth <= el.clientWidth), true)
+    const [saveBox, fullBox, diffBox] = await Promise.all([
+      download.boundingBox(),
+      full.boundingBox(),
+      files.getByRole('radio', { name: 'Diff vs Git', exact: true }).boundingBox(),
+    ])
+    assert.ok(saveBox && fullBox && diffBox)
+    assert.ok(saveBox.x + saveBox.width <= fullBox.x && Math.abs(saveBox.y - fullBox.y) < 1)
+    assert.ok(diffBox.y >= saveBox.y + saveBox.height)
     await readManifest()
+    await full.click()
+    await readManifest()
+    await files.getByRole('button', { name: 'Exit full screen' }).click()
     await back.click()
     const list = page.url()
     assert.equal(await download.count(), 0)

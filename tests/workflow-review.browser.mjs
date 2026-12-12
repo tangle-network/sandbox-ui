@@ -66,6 +66,21 @@ test('a narrow agent preview returns to the other files, even after a read fails
     const [license] = await Promise.all([page.waitForEvent('download'), download.click()])
     assert.equal(license.suggestedFilename(), 'LICENSE')
     assert.equal(await readFile(await license.path(), 'utf8'), host.content)
+    await page.getByRole('button', { name: 'Conversation', exact: true }).click()
+    const log = page.getByRole('log', { name: 'Conversation' })
+    const result = log.getByRole('region', { name: 'Recorded result' })
+    const raw = result.getByLabel('Result JSON', { exact: true })
+    const report = JSON.parse(host.report)
+    await result.getByText(report.summary, { exact: true }).waitFor()
+    assert.ok((await log.innerText()).includes(report.package.name))
+    assert.ok(!(await log.innerText()).includes(report.baselineRef))
+    await result.getByText('Result JSON', { exact: true }).click()
+    assert.equal(await raw.textContent(), host.report)
+    assert.ok(await raw.evaluate(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight &&
+      el.clientHeight <= innerHeight / 2 && el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth))
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await result.getByRole('button', { name: 'Copy result JSON' }).click()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), host.report)
   } finally { await host.close() }
 })
 

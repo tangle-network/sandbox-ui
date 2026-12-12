@@ -7,6 +7,7 @@ import type { ToolCallType } from '@tangle-network/ui/run'
 import type { ToolPart } from '@tangle-network/ui/types'
 import { getToolCategory, getToolDisplayMetadata } from '@tangle-network/ui/utils'
 import { promptText } from './prompt-text.js'
+import { precedingProse, RecordedResult } from './recorded-result.js'
 import type { AgentTranscriptEntry } from '../agent-stream.js'
 
 /** A live agent's transcript as the kit's timeline items: its words, its tool calls folded between them, idle replies folded. */
@@ -85,7 +86,17 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
   const close = () => { if (run.length >= 2) rows.push({ entry: run[0]!, idle: run }); else for (const entry of run) rows.push({ entry }); run = []; said = null }
   for (const entry of entries) {
     const idle = entry.kind === 'message' && entry.role === 'assistant' && entry.provenance !== 'recorded-result' ? idleReply(entry.content) : null
-    if (idle === null) { close(); rows.push({ entry }); continue }
+    if (idle === null) {
+      close()
+      const previous = rows.at(-1)
+      if (entry.kind === 'message' && entry.result && previous && !previous.idle && previous.entry.kind === 'message') {
+        const prose = precedingProse(previous.entry, entry)
+        if (prose === '') rows.pop()
+        else if (prose !== undefined) previous.entry = { ...previous.entry, content: prose }
+      }
+      rows.push({ entry })
+      continue
+    }
     if (said !== null && said !== idle) close()
     said = idle; run.push(entry)
   }
@@ -93,6 +104,7 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
   return foldTools(rows.map(({ entry, idle }, index): AgentTimelineItem => {
     if (idle) return idleItem(entry.id, idle.map((event) => ({ id: event.id, ...(Number.isFinite(event.at) ? { at: new Date(event.at).toISOString() } : {}), text: (event as Extract<AgentTranscriptEntry, { kind: 'message' }>).content })))
     if (entry.kind === 'message') {
+      if (entry.result) return { id: entry.id, kind: 'custom', content: <RecordedResult result={entry.result} /> }
       const body = entry.role === 'user' ? promptText(entry.content) : entry.content
       const short = entry.role === 'user' && opened && !opened.has(`prompt:${entry.id}`) && body.length > 280
       return { id: entry.id, kind: 'message', role: entry.role, content: short ? `${body.slice(0, 280).trimEnd()}…` : body, isStreaming: streaming && index === rows.length - 1, ...(entry.role === 'user' ? { ...(opened ? {} : { collapsedLines: 6 }), ...(Number.isFinite(entry.at) ? { timestamp: new Date(entry.at) } : {}) } : {}) }

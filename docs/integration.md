@@ -456,7 +456,7 @@ For that, compose directly from:
 | `/workbench/embedded-app` | EmbeddedAppView and preview status types without terminal or editor modules |
 | `/dashboard` | [Sidebar](./sidebar.md), DashboardLayout, BillingDashboard, UsageChart |
 | `/editor` | TipTap collaborative editor (requires optional peers) |
-| `/terminal` | xterm.js terminal view (requires optional peers) |
+| `/terminal` | xterm.js terminal view with optional read-only mirroring (requires optional peers) |
 | `/markdown` | Markdown renderer with GFM, code blocks, copy button |
 | `/auth` | AuthHeader, GitHubLoginButton, UserMenu |
 | `/pages` | Pre-built billing, pricing, profiles pages |
@@ -499,3 +499,16 @@ const record = parseRecord(input)
 The time spine follows its container width and the prose keeps a reading measure. An embedded record inherits its host’s named Brand theme. The standalone report follows the reader’s system preference. Opening a cited step scrolls the containing pane to the start of the selected material. An event ID must have a corresponding step or episode item in the record.
 
 Research reports retain source documents, exact citations, Markdown/math, print and JSON/LaTeX exports. Optional source search accepts only a same-origin path and displays only the selected play's retained bytes. `agent-record-report` continues to write a single offline HTML file using this package's report viewer and stylesheet.
+
+## Watch an existing terminal
+
+Pass a caller-owned `session` to `TerminalView` from `@tangle-network/sandbox-ui/terminal`.
+Set `session.observedSize` to the source PTY's `{ cols, rows }` before sending output.
+Update both numbers on a remote resize. For replay across resizes, call the
+subscribed listener with the text and its original `{ cols, rows }`. The viewer
+parses earlier output before it applies the next grid size. Keep `subscribeData`, `sendCommand` and
+`resizeTerminal` stable. Key `TerminalView` to the source session so that switching
+sessions discards the old scrollback and any queued output. The viewer keeps the source grid through local font and
+window changes, allows scrolling, and sends no input or resize requests.
+Use a read-only transport and provide the agent transcript alongside the terminal.
+Acquire control explicitly in a separate session before enabling keyboard input.

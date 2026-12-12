@@ -14,6 +14,7 @@ import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 // effect below; the type-only import keeps `WebglAddon` typed without
 // pulling the runtime module.
 import type { WebglAddon as WebglAddonType } from "@xterm/addon-webgl";
+import { useFollowTail } from "@tangle-network/ui/hooks/use-follow-tail";
 import { usePtySession, type UsePtySessionReturn } from "../hooks/use-pty-session";
 
 // ---------------------------------------------------------------------------
@@ -45,9 +46,18 @@ export interface TerminalTheme {
   brightWhite: string;
 }
 
+type Grid = { cols: number; rows: number };
+
 /** A caller-owned terminal connection, rendered without opening a shell. */
 export interface TerminalSession extends UsePtySessionReturn {
-  subscribeData(listener: (data: string) => void): () => void;
+  /** Supply the source grid with each observed chunk to replay resizes in order. */
+  subscribeData(listener: (data: string, grid?: Grid) => void): () => void;
+  /**
+   * Mirror the PTY at its source dimensions. The observer cannot type or
+   * resize the session. A narrow tile can scroll without wrapping TUI rows.
+   * Update the size when the controlling window resizes the source.
+   */
+  observedSize?: Grid;
 }
 
 export interface TerminalViewProps {
@@ -119,13 +129,67 @@ export const DEFAULT_TERMINAL_THEME: TerminalTheme = {
 // Component
 // ---------------------------------------------------------------------------
 
+// xterm.write parses asynchronously, while resize is immediate. Coalesce
+// adjacent writes at the same size. Wait for the parser before changing
+// the grid, even during synchronous replay of a controller resize.
+function terminalWriter(term: Terminal, observing: boolean) {
+  type Batch = { grid?: Grid; chunks: string[] };
+  const queue: Batch[] = [];
+  let frame: number | undefined;
+  let writing = false;
+  let disposed = false;
+
+  function flush() {
+    frame = undefined;
+    if (disposed) return;
+    const batch = queue.shift();
+    if (!batch) return;
+    const { grid, chunks } = batch;
+    if (grid && (term.cols !== grid.cols || term.rows !== grid.rows)) {
+      term.resize(grid.cols, grid.rows);
+    }
+    if (!chunks.length) {
+      if (queue.length) flush();
+      return;
+    }
+    const text = chunks.length === 1 ? chunks[0] : chunks.join("");
+    if (!observing) {
+      term.write(text);
+      return;
+    }
+    writing = true;
+    term.write(text, () => {
+      writing = false;
+      if (queue.length) flush();
+    });
+  }
+
+  return {
+    enqueue(data: string, size?: Grid) {
+      const grid = observing ? size : undefined;
+      if (!data && !grid) return;
+      let last = queue[queue.length - 1];
+      if (!last || (grid && (grid.cols !== last.grid?.cols || grid.rows !== last.grid?.rows))) {
+        if (last && !last.chunks.length) queue.pop();
+        last = { grid, chunks: [] };
+        queue.push(last);
+      }
+      if (data) last.chunks.push(data);
+      if (!writing && frame === undefined) frame = requestAnimationFrame(flush);
+    },
+    dispose() {
+      disposed = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      queue.length = 0;
+    },
+  };
+}
+
 export default function TerminalView({
   session,
   apiUrl,
   token,
   theme,
-  title = "Terminal",
-  subtitle = "Connected to PTY session",
   isActive = true,
   connectionId,
   incarnationId,
@@ -155,26 +219,9 @@ export default function TerminalView({
   const termRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
 
-  // Coalesce PTY output into one xterm.write per animation frame.
-  // The transport (SSE or WS) delivers many small chunks under burst output
-  // (e.g. `ls /usr/bin`, `tail -f`); writing each one immediately drives the
-  // xterm parser through its state machine N times. Joining within a frame
-  // lets the parser process a single contiguous string and lets xterm's
-  // renderer schedule one paint per frame instead of many.
-  const pendingWritesRef = useRef<string[]>([]);
-  const writeRafRef = useRef<number | null>(null);
-
-  const onData = useCallback((data: string) => {
-    if (!data) return;
-    pendingWritesRef.current.push(data);
-    if (writeRafRef.current !== null) return;
-    writeRafRef.current = requestAnimationFrame(() => {
-      writeRafRef.current = null;
-      const chunks = pendingWritesRef.current;
-      if (chunks.length === 0) return;
-      pendingWritesRef.current = [];
-      termRef.current?.write(chunks.length === 1 ? chunks[0] : chunks.join(""));
-    });
+  const writer = useRef<ReturnType<typeof terminalWriter> | null>(null);
+  const onData = useCallback((data: string, grid?: Grid) => {
+    writer.current?.enqueue(data, grid);
   }, []);
 
   const usesCallerSession = session !== undefined;
@@ -190,19 +237,48 @@ export default function TerminalView({
   const { isConnected, error, sendCommand, resizeTerminal, reconnect } =
     session ?? shellSession;
   const subscribeData = session?.subscribeData;
+  const observing = session?.observedSize !== undefined;
+  const { cols, rows } = session?.observedSize ?? {};
+  const viewport = useRef<HTMLDivElement>(null);
+  const { following } = useFollowTail(viewport, {
+    identity: observing ? subscribeData : undefined,
+    follow: observing,
+    requireScrollInput: true,
+  });
+  // Start at the source size even on synchronous replay. Resize in place after mount.
+  const source = useRef(session?.observedSize);
+  source.current = session?.observedSize;
 
-  useEffect(() => subscribeData?.(onData), [subscribeData, onData]);
+  // Mouse-tracking TUIs cancel wheel events inside xterm, even if its custom
+  // handler declines them. Keep the browser's native pan on the outer viewport.
+  useEffect(() => {
+    const pane = viewport.current;
+    if (!observing || !pane) return;
+    const pan = (event: WheelEvent) => {
+      const term = termRef.current;
+      // Let xterm scroll the normal buffer when the source fits. Its
+      // alternate buffer has no history, so the outer pane handles panning.
+      if (!event.deltaX && pane.scrollHeight <= pane.clientHeight &&
+          term?.buffer.active.baseY && term.modes.mouseTrackingMode === "none") return;
+      if (event.deltaY < 0) following.current = false;
+      event.stopPropagation();
+    };
+    pane.addEventListener("wheel", pan, { capture: true, passive: true });
+    return () => pane.removeEventListener("wheel", pan, true);
+  }, [observing, following]);
 
   // Initialize xterm
   useEffect(() => {
     if (!containerRef.current) return;
 
     const term = new Terminal({
+      ...(source.current && { cols: source.current.cols, rows: source.current.rows }),
+      disableStdin: observing,
       theme: resolvedTheme,
       fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, monospace',
       fontSize: fontSizeRef.current,
       lineHeight: 1.4,
-      cursorBlink: true,
+      cursorBlink: !observing,
       cursorStyle: "bar",
       scrollback: 5000,
       convertEol: true,
@@ -256,11 +332,8 @@ export default function TerminalView({
       }
     })();
 
-    requestAnimationFrame(() => {
-      fitAddon.fit();
-    });
-
     termRef.current = term;
+    writer.current = terminalWriter(term, observing);
     fitAddonRef.current = fitAddon;
 
     // We now use a React-rendered glassmorphic overlay for the welcome message instead of term.writeln
@@ -269,6 +342,7 @@ export default function TerminalView({
     // The PTY echoes input back via SSE, so xterm only writes what
     // arrives from onData. This avoids double-displayed characters.
     term.onData((data) => {
+      if (observing) return;
       // Manually handle CTRL+L (form feed) to clear the screen
       // since the fallback shell might not correctly implement clear line via readline.
       if (!usesCallerSession && data === '\x0c') {
@@ -285,17 +359,19 @@ export default function TerminalView({
       });
     });
 
-    term.onResize(({ cols, rows }) => {
-      resizeTerminal(cols, rows).catch(console.error);
-    });
-
-    // Resize observer
-    const ro = new ResizeObserver(() => {
-      requestAnimationFrame(() => {
-        fitAddon.fit();
+    // A local font or container change never changes the owner's grid.
+    let observer: ResizeObserver | undefined;
+    let fitFrame: number | undefined;
+    if (!observing) {
+      term.onResize(({ cols, rows }) => {
+        resizeTerminal(cols, rows).catch(console.error);
       });
-    });
-    ro.observe(containerRef.current);
+      observer = new ResizeObserver(() => {
+        if (fitFrame !== undefined) cancelAnimationFrame(fitFrame);
+        fitFrame = requestAnimationFrame(() => fitAddon.fit());
+      });
+      observer.observe(containerRef.current);
+    }
 
     return () => {
       // Block a late-resolving WebGL import from attaching a renderer
@@ -303,18 +379,23 @@ export default function TerminalView({
       // resolved, `webglAddon` holds the addon and the dispose call
       // below tears it down.
       webglCancelled = true;
-      ro.disconnect();
-      if (writeRafRef.current !== null) {
-        cancelAnimationFrame(writeRafRef.current);
-        writeRafRef.current = null;
-      }
-      pendingWritesRef.current = [];
+      observer?.disconnect();
+      if (fitFrame !== undefined) cancelAnimationFrame(fitFrame);
+      writer.current?.dispose();
+      writer.current = null;
       webglAddon?.dispose();
       term.dispose();
       termRef.current = null;
       fitAddonRef.current = null;
     };
-  }, [sendCommand, resizeTerminal, title, subtitle, usesCallerSession]);
+  }, [sendCommand, resizeTerminal, usesCallerSession, observing]);
+
+  useEffect(() => {
+    if (cols !== undefined && rows !== undefined) writer.current?.enqueue("", { cols, rows });
+  }, [cols, rows]);
+
+  // A synchronous replay must find its writer already installed.
+  useEffect(() => subscribeData?.(onData), [subscribeData, onData, sendCommand, resizeTerminal, observing]);
 
   // Update theme without re-creating the terminal
   useEffect(() => {
@@ -333,41 +414,47 @@ export default function TerminalView({
     const term = termRef.current;
     if (!term || term.options.fontSize === resolvedFontSize) return;
     term.options.fontSize = resolvedFontSize;
+    if (observing) return;
     const rafId = requestAnimationFrame(() => fitAddonRef.current?.fit());
     return () => cancelAnimationFrame(rafId);
-  }, [resolvedFontSize]);
+  }, [resolvedFontSize, observing]);
 
   // Synchronize size with sidecar once connected to trigger SIGWINCH
   useEffect(() => {
-    if (isConnected && termRef.current) {
+    if (!observing && isConnected && termRef.current) {
       resizeTerminal(termRef.current.cols, termRef.current.rows).catch(console.error);
       if (isActive) {
         termRef.current.focus();
       }
     }
-  }, [isConnected, resizeTerminal, isActive]);
+  }, [isConnected, resizeTerminal, isActive, observing]);
 
   // Handle visibility changes from tab switches
   useEffect(() => {
-    if (isActive && termRef.current && fitAddonRef.current) {
+    if (!observing && isActive && termRef.current && fitAddonRef.current) {
       // Small delay allows CSS visibility transition to complete so 
       // dimensions are accurate before fitting
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         fitAddonRef.current?.fit();
         termRef.current?.focus();
       }, 50);
+      return () => clearTimeout(timer);
     }
-  }, [isActive]);
+  }, [isActive, observing]);
 
   return (
     <div 
       className="relative h-full w-full group cursor-text"
-      onClick={() => termRef.current?.focus()}
+      ref={observing ? viewport : undefined}
+      onClick={observing ? undefined : () => termRef.current?.focus()}
+      style={observing ? { overflow: "auto", backgroundColor: resolvedTheme.background, overscrollBehavior: "contain" } : undefined}
     >
       <div
         ref={containerRef}
         className="h-full w-full overflow-hidden relative z-0"
-        style={{ backgroundColor: resolvedTheme.background }}
+        style={observing
+          ? { width: "max-content", height: "max-content", minWidth: "100%", minHeight: "100%" }
+          : { backgroundColor: resolvedTheme.background }}
       />
 
       {/* Connection status overlay */}

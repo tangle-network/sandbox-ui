@@ -1,3 +1,7 @@
+## 11.0.25
+
+- Watch an existing interactive terminal at the source window's rows and columns with `TerminalSession.observedSize`. A viewer can scroll or change font size without rewrapping the screen, sending keys or resizing the remote terminal. Pass the dimensions with each output chunk to replay a session that changed size.
+
 ## 11.0.24
 
 - Agent conversations show a readable result summary and keep the exact JSON available to inspect and copy. Long values wrap inside a scrollable preview.

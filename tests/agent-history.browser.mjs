@@ -62,6 +62,18 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     assert.equal((await state(page)).entries[0].content, 'Original row 1660')
     await page.waitForFunction(() => JSON.parse(document.querySelector('[data-state]').textContent).history.reading)
     assert.equal(wire.clients.size, 0, 'reading older history suspends the live connection')
+    // Crossing the 2,000-row limit in either direction must leave a cursor for
+    // the rows the reader can actually see, including the page just evicted.
+    for (const first of [1460, 1260, 1060, 860, 660, 460, 260, 60, 0]) {
+      await page.getByRole('button', { name: 'Older', exact: true }).click()
+      await page.waitForFunction(first => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === `Original row ${first}`, first)
+    }
+    const oldest = await state(page)
+    assert.equal(oldest.lastSeq, 1999)
+    assert.equal(oldest.history.more, true)
+    await page.getByRole('button', { name: 'Newer', exact: true }).click()
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries.at(-1)?.content === 'Original row 2059')
+    assert.equal((await state(page)).entries[0].content, 'Original row 60')
     await page.getByRole('button', { name: 'Beginning', exact: true }).click()
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Original row 0')
     assert.equal((await state(page)).entries.length, 200)
@@ -83,6 +95,87 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     assert.equal(tools.length, 3); assert.equal(new Set(tools.map(item => item.id)).size, 3)
     assert.deepEqual(tools.map(item => item.call.status), ['error', 'success', 'error'])
     assert.ok(tools[0].call.output.includes('first failed') && tools[2].call.output.includes('other session failed'))
+    // Retained child streams have sparse full snapshots and reuse the *same* part ID
+    // after a tool. Exercise them across native SSE frames, including a replayed cursor.
+    const update = (seq, part, delta) => ({
+      seq, at: row(seq).at, stream: 'child', attempt: 1, type: 'message.part.updated',
+      data: { type: 'message.part.updated', part: { sessionID: 's', messageID: 'm', id: 'part', ...part }, delta },
+    })
+    const text = (seq, value, delta, messageID = 'm') => update(seq, { type: 'text', text: value, messageID }, delta)
+    const tool = (seq, state) => update(seq, { type: 'tool', id: 't', tool: 'read', callID: 'call', state })
+    wire.reset('native', [text(0, 'Read the')])
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Read the')
+    const initial = (await state(page)).entries[0]
+    wire.send('rows', { generation: 'native', events: [
+      text(1, 'Read the report.', 't.', 'rotated'), tool(2, { status: 'running', input: { path: 'report' }, time: { start: 2000 } }),
+    ], lastSeq: 2 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 2)
+    const open = (await state(page)).entries
+    assert.deepEqual(open[0], { ...initial, content: 'Read the report.' })
+    assert.equal(open[1].call.status, 'running')
+    const delta = row(8, 'yes', { attempt: 2 })
+    wire.send('rows', { generation: 'native', events: [
+      tool(3, { status: 'completed', output: 'ok', time: { start: 2000, end: 2350 } }),
+      text(4, 'The '), text(5, 'The report is complete.', '.'), text(6, 'The report is complete.', '.'),
+      row(7, '', { event: { kind: 'user', text: 'Confirmed?' } }), delta,
+    ], lastSeq: 8 })
+    wire.send('rows', { generation: 'native', events: [delta, { ...delta, seq: 9 }], lastSeq: 9 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 9)
+    const shown = (await state(page)).entries
+    assert.equal(shown.length, 5)
+    assert.deepEqual(shown.filter(e => e.kind === 'message').map(e => [e.role, e.content]), [
+      ['assistant', 'Read the report.'], ['assistant', 'The report is complete.'], ['user', 'Confirmed?'], ['assistant', 'yesyes'],
+    ])
+    assert.equal(new Set(shown.map(e => e.id)).size, shown.length)
+    assert.deepEqual(shown[1].call, { ...open[1].call, status: 'success', output: 'ok', duration: 350 })
+    // A heartbeat updates one liveness notice. It cannot manufacture calls, reopen a
+    // settled result, or split cumulative text while another tool is running.
+    const pulse = (seq, elapsedMs) => ({ seq, stream: 'child', attempt: 1, type: 'tool-heartbeat',
+      data: { partId: 'background', toolName: 'bash', elapsedMs } })
+    wire.reset('activity', [text(0, 'Checking'), pulse(1, 7500)])
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).generation === 'activity' && JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 1)
+    const progress = (await state(page)).entries
+    assert.equal(progress[1]?.kind, 'notice')
+    wire.send('rows', { generation: 'activity', events: [
+      pulse(2, 69585), text(3, 'Checking now.'), tool(4, { status: 'failed', error: 'refused', time: { start: 2000, end: 2400 } }),
+      tool(5, { status: 'running' }), update(6, { type: 'text', role: 'user', text: 'Try' }),
+      update(7, { type: 'text', role: 'user', text: 'Try again.' }), text(8, 'Yes.'), text(9, undefined, ' Yes.'),
+      update(10, { type: 'text', sessionID: 'other', text: 'Different session.' }),
+      update(11, { type: 'tool', sessionID: 'other', callID: 'call', tool: 'read', state: { status: 'completed' } }),
+    ], lastSeq: 11 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 11)
+    const activity = (await state(page)).entries
+    const notices = activity.filter(e => e.kind === 'notice')
+    assert.equal(notices.length, 1)
+    assert.equal(notices[0].id, progress[1].id)
+    assert.match(notices[0].text, /bash running for 1m/)
+    assert.deepEqual(activity.filter(e => e.kind === 'message').map(e => [e.role, e.content]), [
+      ['assistant', 'Checking now.'], ['user', 'Try again.'], ['assistant', 'Yes. Yes.'], ['assistant', 'Different session.'],
+    ])
+    const calls = activity.filter(e => e.kind === 'tool')
+    assert.deepEqual(calls.map(e => e.call.status), ['error', 'success'])
+    assert.equal(calls[0].call.output, 'refused')
+    assert.equal(calls[0].at, Date.parse(row(4).at), 'a result-only observation cannot appear before its arrival')
+    assert.equal(new Set(activity.map(e => e.id)).size, activity.length)
+    const fragment = seq => ({ seq, stream: 'child', attempt: 1, type: 'raw',
+      data: { type: 'raw', event: { type: 'text', part: { id: 'same', type: 'text', text: 'go' } } } })
+    const thinking = (seq, value) => update(seq, { type: 'reasoning', text: value })
+    const starting = pulse(3, 2500)
+    wire.reset('fragments', [
+      thinking(0, 'Plan'), thinking(1, 'Plan the check.'), tool(2, { status: 'running' }),
+      { ...starting, data: { ...starting.data, partId: 't' } },
+    ])
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).generation === 'fragments' && JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 3)
+    assert.deepEqual((await state(page)).entries.map(e => e.kind), ['reasoning', 'tool', 'notice'])
+    wire.send('rows', { generation: 'fragments', events: [
+      tool(4, { status: 'completed', output: 'found' }), fragment(5), fragment(6),
+    ], lastSeq: 6 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 6)
+    const completed = (await state(page)).entries
+    assert.deepEqual(completed.map(e => e.kind), ['reasoning', 'tool', 'message'])
+    assert.equal(completed[0].text, 'Plan the check.')
+    assert.equal(completed[1].call.output, 'found')
+    assert.equal(completed[2].content, 'gogo')
     wire.reset('bounded', Array.from({ length: 2005 }, (_, seq) => row(seq, `Bounded row ${seq}`)))
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 2004)
     assert.equal((await state(page)).entries.length, 2000); assert.equal((await state(page)).entries[0].content, 'Bounded row 5')

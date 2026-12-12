@@ -92,8 +92,6 @@ export interface WfNodeState {
  * {@link config} for the full-detail view.
  */
 export interface WfNodeData extends Record<string, unknown> {
-  /** The node represents an observed attempt. Missing status means unknown. */
-  recorded?: boolean;
   /** Human headline for the node, e.g. "GitHub", "AI Agent". */
   title: string;
   /** The action/trigger kind verbatim, e.g. "agent.run", "schedule". Set on every
@@ -131,6 +129,10 @@ export interface WfNodeData extends Record<string, unknown> {
   /** Live run state, merged in by the host at render time (never from YAML). */
   state?: WfNodeState;
 }
+
+// WfNodeData is open to host metadata. Keep its public fields compatible
+// and recognize only the flag that the recorded workflow builder writes.
+export const isRecordedAttempt = (data?: WfNodeData) => data?.recorded === true;
 
 /** Which edge of a node box an edge attaches to. Named in plain compass terms
  *  rather than React Flow's `Position` so the layouter stays free of it. */
@@ -564,7 +566,7 @@ export const COMPACT_NODE_SIZE_TB = {
  * false) and the node component skips its footer to match.
  */
 function nodeHeight(data: WfNodeData, withRunState: boolean): number {
-  if (data.recorded) return 112;
+  if (isRecordedAttempt(data)) return 112;
   // A definition card has no answer to show, so it shows what the step IS: the
   // header and, where there is one, the description. A trigger only ever fires,
   // so it is spaced this way even in a run graph (see `runBands` in the node).

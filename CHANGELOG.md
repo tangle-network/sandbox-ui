@@ -1,3 +1,7 @@
+## 11.0.23
+
+- Watch an existing interactive terminal at the source window's rows and columns with `TerminalSession.observedSize`. A viewer can scroll or change font size without rewrapping the screen, sending keys or resizing the remote terminal. Pass the dimensions with each output chunk to replay a session that changed size.
+
 ## 11.0.22
 
 - The first Tab in SidebarLayout and DashboardLayout reveals Skip to main content. Press Enter to move past the sidebar without losing an open message, file or timeline link.

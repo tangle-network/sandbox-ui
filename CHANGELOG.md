@@ -1,3 +1,7 @@
+## 11.0.16
+
+- Apps using the Tailwind source entry keep their responsive layout and spacing. The entry no longer ships a second compiled set of utility classes. Both style entries retain the record reader and workflow styles.
+
 ## 11.0.15
 
 - Workbench tabs give distinct hover, press and selection feedback. The indicator tracks the selected label through late font changes, aligns inside the rail border and stays still under reduced motion. A new medium size supports roomier surfaces.

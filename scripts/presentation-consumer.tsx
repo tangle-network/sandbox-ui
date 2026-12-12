@@ -67,7 +67,7 @@ void [missingRole, missingChildren, shellRef];
 const titleText = "Background agent resource management with an_unbroken_identifier_" + "x".repeat(80);
 const roles = ["display", "hero", "page", "section", "subsection", "eyebrow"] as const;
 
-export function PresentationConsumer(): ReactNode {
+export function PresentationConsumer({ hostLayout = false }: { hostLayout?: boolean }): ReactNode {
   const headingRef = createRef<HTMLElement>();
   const headerRef = createRef<HTMLElement>();
   const cardRef = createRef<HTMLDivElement>();
@@ -95,8 +95,12 @@ export function PresentationConsumer(): ReactNode {
           action={<button type="button" onClick={() => setActions((value) => value + 1)}>Create sandbox</button>}
           meta="Canonical presentation, retained domain composition"
         />
-        <SectionTitle {...legacySection} />
-        <Heading {...legacyHeading} ref={headingRef} />
+        <div className={hostLayout ? "@container/consumer" : undefined}>
+          <div data-heading-layout className={hostLayout ? "grid grid-cols-1 @3xl/consumer:grid-cols-2" : undefined}>
+            <SectionTitle {...legacySection} />
+            <Heading {...legacyHeading} ref={headingRef} />
+          </div>
+        </div>
         <div>
           {roles.map((role) => (
             <Heading key={role} role={role} as={role === "eyebrow" ? "p" : "h2"} data-type-role={role}>

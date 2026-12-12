@@ -73,5 +73,10 @@ for (const node of [...authored.nodes]) {
     /^["'](?:tailwindcss|\.\/tailwind\.css)["']/.test(node.params)
   if (node.type === "comment" || (node.type === "atrule" && node.name === "source") || buildImport) node.remove()
 }
-const authoredStyles = await postcss([tailwindcss()]).process(authored, { from })
+// Tailwind caches the compiler by input path. Reusing globals.css here can
+// append that entire compiled sheet after the host's responsive utilities.
+// Keep the same directory for relative imports, with a distinct input identity.
+const authoredStyles = await postcss([tailwindcss()]).process(authored, {
+  from: join(srcStylesDir, "sandbox-authored.css"),
+})
 await writeFile(join(distDir, "tailwind.css"), withEntrySources(`${tailwindEntry}\n${authoredStyles.css}`))

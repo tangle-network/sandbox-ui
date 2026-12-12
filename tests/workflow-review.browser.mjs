@@ -1,6 +1,45 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { openHost } from './runtime-host.mjs'
+
+test('a narrow agent preview returns to the other files, even after a read fails', { timeout: 90_000 }, async () => {
+  const host = await openHost({ workflow: true, agentFiles: true }), { page } = host
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: /^Files/ }).click()
+    const files = page.getByRole('region', { name: 'Retained files', exact: true })
+    const back = files.getByRole('button', { name: 'Back to files' })
+    const download = files.getByRole('link', { name: 'Download', exact: true })
+    await download.waitFor()
+    await back.click()
+    const list = page.url()
+    assert.equal(await download.count(), 0)
+    await page.reload()
+    const other = files.getByText('package.json', { exact: true })
+    await other.waitFor()
+    assert.equal(page.url(), list)
+    host.refuse('file', 403)
+    await other.click()
+    await files.getByRole('alert').filter({ hasText: /403/ }).waitFor()
+    assert.equal(await download.count(), 0)
+    await back.press('Enter')
+    host.refuse('file', 200)
+    await other.click()
+    await download.waitFor()
+    assert.equal(await download.getAttribute('download'), 'package.json')
+    const link = page.url()
+    assert.ok(!link.includes('package.json'))
+    await page.reload()
+    await download.waitFor()
+    assert.equal(page.url(), link)
+    const [item] = await Promise.all([page.waitForEvent('download'), download.click()])
+    assert.equal(JSON.parse(await readFile(await item.path(), 'utf8')).name, '@tangle-network/sandbox-ui')
+    await back.click()
+    await files.getByText('private.txt', { exact: true }).click()
+    await files.getByText(host.content.trim(), { exact: true }).waitFor()
+  } finally { await host.close() }
+})
 
 test('a large check file scrolls inside the run and its download follows the account and recorded bytes', { timeout: 90_000 }, async () => {
   const host = await openHost({ workflow: true }), { page } = host

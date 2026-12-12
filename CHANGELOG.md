@@ -1,3 +1,7 @@
+## 11.0.22
+
+- On narrow screens, use Back to files to switch between an agent’s retained files. The file list stays available if a preview cannot load.
+
 ## 11.0.21
 
 - Download the selected file from the preview toolbar, including after reopening a run link. Its source and hashes stay under Provenance.

@@ -16,7 +16,7 @@ const evidence = process.env.RUNTIME_AUTHORITY_EVIDENCE
 const installed = JSON.parse(await readFile(resolve(consumer, 'node_modules/@tangle-network/sandbox-ui/package.json'), 'utf8'))
 const documentEntry = installed.exports['./hooks/use-document'] ? '@tangle-network/sandbox-ui/hooks/use-document' : '@tangle-network/sandbox-ui/hooks'
 
-export async function openHost({ workflow = false } = {}) {
+export async function openHost({ workflow = false, agentFiles = false } = {}) {
   const scratch = await mkdtemp(resolve(consumer, '.authority-host-'))
   const entry = resolve(scratch, 'host.js')
   await writeFile(entry, `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{LiveRun}from'@tangle-network/sandbox-ui/run/live';import{useDocument}from'${documentEntry}';
@@ -29,14 +29,18 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   let inventoryStatus = 200, fileStatus = 200, delayedProbe, delayedEvents, delayedAProbe, aReads = 0, sawARefresh
   const aRefresh = new Promise(resolve => { sawARefresh = resolve })
   const content = 'Private A retained bytes\n', hash = createHash('sha256').update(content).digest('hex')
+  const manifest = JSON.stringify(installed, null, 2)
+  const entries = [{ path: 'private.txt', sha256: hash, byteLength: Buffer.byteLength(content) }]
+  if (agentFiles) entries.push({ path: 'package.json', sha256: createHash('sha256').update(manifest).digest('hex'), byteLength: Buffer.byteLength(manifest) })
   const asset = await readFile(resolve(assets, 'styles.css'))
   const digest = createHash('sha256').update(asset).digest('hex')
   const checkRun = account => {
     const id = 'check-' + account
     const file = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }
-    const checks = [{ nodeId: id, pass: true, status: 'done', outputs: { files: [file], status: 'retained' } }]
-    const workers = [{ id, label: 'Review build', runtime: 'graph-check', status: 'done' }]
-    const supervisors = [{ id: 'run-' + account, status: 'succeeded', workers }]
+    const checks = agentFiles ? [] : [{ nodeId: id, pass: true, status: 'done', outputs: { files: [file], status: 'retained' } }]
+    const workers = [{ id, label: 'Review build', runtime: agentFiles ? 'cli' : 'graph-check', status: 'done' }]
+    const routes = agentFiles ? [{ id, from: 'entry', to: workers[0].label, sources: [] }] : undefined
+    const supervisors = [{ id: 'run-' + account, status: 'succeeded', workers, routes }]
     const snapshots = [{ root: account, generatedAt: Date.now(), completeness: 'complete', diagnostics: [], supervisors }]
     return 'event: snapshot\ndata: ' + JSON.stringify({ sequence: 1, reset: true, snapshots, checks }) + '\n\nevent: end\ndata: {}\n\n'
   }
@@ -67,7 +71,9 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
       const etag = path.endsWith('/file') ? '"file-A"' : '"inventory-A"'
       if (status !== 200) return json({ reason: `Resource refused: ${status}` }, status)
       if (req.headers['if-none-match'] === etag) return json(null, 304, etag)
-      return json({ coverage: { status: 'complete', source: 'actual-http' }, files: { scope: 'workspace', complete: true, entries: [{ path: 'private.txt', sha256: hash, byteLength: Buffer.byteLength(content) }] }, ...(path.endsWith('/file') ? { file: { path: 'private.txt', content, sha256: hash, byteLength: Buffer.byteLength(content) } } : {}) }, 200, etag)
+      const entry = entries.find(item => item.path === url.searchParams.get('path'))
+      const file = entry && { ...entry, content: entry.path === 'private.txt' ? content : manifest }
+      return json({ coverage: { status: 'complete', source: 'actual-http' }, files: { scope: 'workspace', complete: true, entries }, file }, 200, etag)
     }
     if (path === '/styles.css') { res.setHeader('content-type', 'text/css'); return res.end(await readFile(resolve(assets, 'styles.css'))) }
     const chunk = chunks.get(path.slice(1)); if (chunk !== undefined) { res.setHeader('content-type', path.endsWith('.css') ? 'text/css' : 'text/javascript'); return res.end(chunk) }

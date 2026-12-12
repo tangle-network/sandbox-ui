@@ -20,18 +20,22 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
   fileView?: { open: boolean; key?: string; choose(key?: string): void }) {
   const gate = url ? `${url}${url.includes('?') ? '&' : '?'}activity=${activity ?? 'quiet'}` : null
   const inventory = useDocument<Inspection>(gate, live ? 30_000 : undefined, false, fetcher)
-  const [selected, select] = useState<string>()
+  const [selection, select] = useState<{ url?: string; key: string }>()
   const [download, setDownload] = useState<{ key: string; href: string }>()
   const files = inventory.error ? [] : inventory.data?.files?.entries ?? []
   const key = (file: { sha256: string }, index: number) => index + '.' + file.sha256
-  const entry = fileView?.key
-    ? files.find((file, i) => key(file, i) === fileView.key)
-    : files.find(file => file.path === selected) ?? files[0]
+  const selected = fileView ? fileView.key : selection?.url === url ? selection?.key : undefined
+  // An initial visit opens the first file. Returning to the list must keep the preview closed.
+  const listing = selected === 'list'
+  const entry = selected ? files.find((file, i) => key(file, i) === selected) : files[0]
+  function open(id: string) {
+    if (fileView) fileView.choose(id)
+    else select({ url, key: id })
+  }
+  const showFiles = () => open('list')
   function choose(path: string) {
     const index = files.findIndex(file => file.path === path)
-    if (index < 0) return
-    if (fileView) fileView.choose(key(files[index], index))
-    else select(path)
+    if (index >= 0) open(key(files[index], index))
   }
   const fileUrl = entry && url && (fileView?.open ?? true) ? `${url}/file?path=${encodeURIComponent(entry.path)}` : null
   const content = useDocument<Inspection>(fileUrl ? `${fileUrl}&activity=${activity ?? 'quiet'}` : null, live ? 30_000 : undefined, false, fetcher)
@@ -59,41 +63,45 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
         <p className="m-0 whitespace-pre-wrap break-words">{row.event.text}</p>
       </section>)}
     </div> : undefined,
-    files: !entry && fileView?.key && metadata?.files ? (
+    files: !entry && selected && !listing && metadata?.files ? (
       <div className="wr-result">
         <p role="alert">The selected file is no longer in this version of the workspace.</p>
-        {!!files.length && <button type="button" onClick={() => fileView.choose()}>View current files</button>}
+        {!!files.length && <button type="button" onClick={showFiles}>View current files</button>}
       </div>
-    ) : entry ? (
-      <section aria-label="Retained files" className="flex min-h-0 flex-1 flex-col" data-file-scope={inventory.data?.files?.scope} data-file-complete={inventory.data?.files?.complete} data-file={entry.path} data-file-hash={entry.sha256}>
-        {valid ? <>
-          <WorkspaceFilesPane
-            className="min-h-0 flex-1"
-            paths={files.map(item => item.path)}
-            selectedPath={entry.path}
-            onSelect={choose}
-            preview={{
-              path: entry.path,
-              content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} />,
-              actions: download && download.key === fileKey && (
-                <Button asChild variant="ghost" size="icon-sm">
-                  <a href={download.href} download={entry.path.split('/').at(-1)} aria-label="Download" title={`Download ${entry.path}`}>
-                    <Download aria-hidden />
-                  </a>
-                </Button>
-              ),
-              compare: file.before && {
-                label: file.before.source.ref,
-                content: <DiffView filename={entry.path} baseline={file.before.content} current={file.content} />,
-              },
-            }}
-          />
+    ) : files.length ? (
+      <section aria-label="Retained files" className="flex min-h-0 flex-1 flex-col" data-file-scope={inventory.data?.files?.scope} data-file-complete={inventory.data?.files?.complete} data-file={entry?.path} data-file-hash={entry?.sha256}>
+        <WorkspaceFilesPane
+          className="min-h-0 flex-1"
+          paths={files.map(item => item.path)}
+          selectedPath={entry?.path}
+          onSelect={choose}
+          onBack={files.length > 1 ? showFiles : undefined}
+          preview={valid ? {
+            path: entry.path,
+            content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} />,
+            actions: download && download.key === fileKey && (
+              <Button asChild variant="ghost" size="icon-sm">
+                <a href={download.href} download={entry.path.split('/').at(-1)} aria-label="Download" title={`Download ${entry.path}`}>
+                  <Download aria-hidden />
+                </a>
+              </Button>
+            ),
+            compare: file.before && {
+              label: file.before.source.ref,
+              content: <DiffView filename={entry.path} baseline={file.before.content} current={file.content} />,
+            },
+          } : entry ? {
+            path: entry.path,
+            content: <p className="ws-status" role={content.loading ? 'status' : 'alert'}>{content.loading ? `Reading ${entry.path}…` : `This retained file is unavailable: ${content.error ?? 'its content identity did not match the inventory'}`}</p>,
+          } : undefined}
+        />
+        {valid && (
           <details className="ws-status">
             <summary>Provenance</summary>
             <code className="break-all">{entry.sha256}</code>
             {file.before && <p>Compared with {file.before.source.kind} <code className="break-all">{file.before.source.ref}</code>: <code className="break-all">{file.before.sha256}</code></p>}
           </details>
-        </> : <p className="ws-status" role={content.loading ? 'status' : 'alert'}>{content.loading ? `Reading ${entry.path}…` : `This retained file is unavailable: ${content.error ?? 'its content identity did not match the inventory'}`}</p>}
+        )}
       </section>
     ) : undefined,
   }

@@ -401,10 +401,10 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
             value={mode}
             onValueChange={setMode}
             options={[{ value: "file", label: "File" }, { value: "diff", label: `Diff vs ${compare.label}` }]}
-            className={cn("shrink-0 p-0.5 [&>button]:py-1", !split && "order-last")}
+            className={cn("min-w-0 max-w-full flex-nowrap p-0.5 [&>button]:min-w-0 [&>button]:py-1 [&>button>span]:max-w-32 [&>button>span]:truncate", !split && "order-last")}
           />
         )}
-        {preview?.actions && <div className={cn("flex min-w-0 max-w-full flex-wrap items-center gap-2", !split && "order-last")}>{preview.actions}</div>}
+        {preview?.actions && <div className={cn("flex max-w-full shrink-0 flex-wrap items-center gap-2", !split && "order-last")}>{preview.actions}</div>}
         {expand && (
           <Button type="button" variant="ghost" size="icon-sm" onClick={expand.toggle} aria-pressed={expand.expanded}
             aria-label={expand.expanded ? "Exit full screen" : "Full screen"} title={expand.expanded ? "Exit full screen (Esc)" : "Full screen"}

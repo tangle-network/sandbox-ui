@@ -1,5 +1,6 @@
 ## 11.0.22
 
+- Download stays reachable beside Full screen when comparing a file with Git. The full source reference stays under Provenance.
 - On narrow screens, use Back to files to switch between an agent’s retained files. The file list stays available if a preview cannot load.
 
 ## 11.0.21

@@ -31,9 +31,14 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   const content = 'Private A retained bytes\n', hash = createHash('sha256').update(content).digest('hex')
   const manifest = JSON.stringify(installed, null, 2)
   const entries = [{ path: 'private.txt', sha256: hash, byteLength: Buffer.byteLength(content) }]
-  if (agentFiles) entries.push({ path: 'package.json', sha256: createHash('sha256').update(manifest).digest('hex'), byteLength: Buffer.byteLength(manifest) })
   const asset = await readFile(resolve(assets, 'styles.css'))
   const digest = createHash('sha256').update(asset).digest('hex')
+  const manifestHash = createHash('sha256').update(manifest).digest('hex')
+  const baselineRef = `sha256:${digest}#package.json:sha256:${manifestHash}`
+  if (agentFiles) entries.push({
+    path: 'package.json', sha256: manifestHash, byteLength: Buffer.byteLength(manifest),
+    before: { sha256: createHash('sha256').update('').digest('hex'), byteLength: 0, source: { kind: 'git-diff', ref: baselineRef } },
+  })
   const checkRun = account => {
     const id = 'check-' + account
     const file = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }
@@ -73,6 +78,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
       if (req.headers['if-none-match'] === etag) return json(null, 304, etag)
       const entry = entries.find(item => item.path === url.searchParams.get('path'))
       const file = entry && { ...entry, content: entry.path === 'private.txt' ? content : manifest }
+      if (file?.before) file.before = { ...file.before, content: '' }
       return json({ coverage: { status: 'complete', source: 'actual-http' }, files: { scope: 'workspace', complete: true, entries }, file }, 200, etag)
     }
     if (path === '/styles.css') { res.setHeader('content-type', 'text/css'); return res.end(await readFile(resolve(assets, 'styles.css'))) }
@@ -102,7 +108,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     await page.getByRole('link', { name: 'Download', exact: true }).waitFor()
   }
   return {
-    page, requests, content, aRefresh,
+    page, requests, content, aRefresh, baselineRef,
     refuse: (target, status) => { if (target === 'file') fileStatus = status; else inventoryStatus = status },
     releaseB: () => { delayedProbe.writeHead(403, { 'content-type': 'application/json' }); delayedProbe.end('{"reason":"B refused"}'); delayedEvents.end(frame('B')); delayedAProbe?.end('{"owner":"Late private A document"}') },
     capture: async name => { if (evidence) { await mkdir(evidence, { recursive: true }); await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }) } },

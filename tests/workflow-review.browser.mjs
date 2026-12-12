@@ -6,12 +6,24 @@ import { openHost } from './runtime-host.mjs'
 test('a narrow agent preview returns to the other files, even after a read fails', { timeout: 90_000 }, async () => {
   const host = await openHost({ workflow: true, agentFiles: true }), { page } = host
   try {
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /^Files/ }).click()
     const files = page.getByRole('region', { name: 'Retained files', exact: true })
     const back = files.getByRole('button', { name: 'Back to files' })
     const download = files.getByRole('link', { name: 'Download', exact: true })
-    await download.waitFor()
+    const readManifest = async () => {
+      const [item] = await Promise.all([page.waitForEvent('download'), download.click()])
+      assert.equal(JSON.parse(await readFile(await item.path(), 'utf8')).name, '@tangle-network/sandbox-ui')
+    }
+    await files.getByRole('treeitem', { name: 'package.json', exact: true }).click()
+    await files.getByRole('radio', { name: 'Diff vs Git', exact: true }).click()
+    await files.getByText('Read plain-text diff', { exact: true }).click()
+    await files.getByText('Provenance', { exact: true }).click()
+    await files.getByText(host.baselineRef, { exact: true }).waitFor()
+    await readManifest()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await back.waitFor()
+    await readManifest()
     await back.click()
     const list = page.url()
     assert.equal(await download.count(), 0)
@@ -33,8 +45,7 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.reload()
     await download.waitFor()
     assert.equal(page.url(), link)
-    const [item] = await Promise.all([page.waitForEvent('download'), download.click()])
-    assert.equal(JSON.parse(await readFile(await item.path(), 'utf8')).name, '@tangle-network/sandbox-ui')
+    await readManifest()
     await back.click()
     await files.getByText('private.txt', { exact: true }).click()
     await files.getByText(host.content.trim(), { exact: true }).waitFor()

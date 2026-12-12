@@ -87,7 +87,7 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
               </Button>
             ),
             compare: file.before && {
-              label: file.before.source.ref,
+              label: file.before.source.kind === 'git-diff' ? 'Git' : file.before.source.ref,
               content: <DiffView filename={entry.path} baseline={file.before.content} current={file.content} />,
             },
           } : entry ? {

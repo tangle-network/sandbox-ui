@@ -4,18 +4,19 @@ import { Gantt } from '@tangle-network/charts/react'
 import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, Workflow, X } from 'lucide-react'
-import { AgentConversationView, NewOutputPill, useAgentConversation } from './agent-conversation'
+import { Conversation } from './workflow-conversation'
 import { useLiveInspection } from './live-inspection'
-import { useFollowTail } from './use-follow-tail'
 import type { LiveRunTransport } from './live'
 import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor } from './workflow-model'
+import type { StepLocation } from './workflow-location'
 import { StepFiles } from './workflow-files'
 import { RawResult, StepResult } from './workflow-result'
 
 const RunMap = lazy(() => retryImport(() => import('./workflow-map')))
 
 type Host = { api: string; transport?: LiveRunTransport; rootIndex: number; run: Supervisor & RunEvidence }
-type ReviewProps = Host & { title?: string; now: number; controls?: ReactNode; notice?: ReactNode }
+type Destination = { location: StepLocation; navigate: (next: StepLocation) => void }
+type ReviewProps = Host & Destination & { title?: string; now: number; controls?: ReactNode; notice?: ReactNode }
 const elapsed = (ms?: number) => ms === undefined ? null : formatSpanDuration(ms)
 const date = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : undefined
@@ -81,22 +82,15 @@ function Navigation({ steps, selected, choose, now, run }: Navigation & { run: S
   </>
 }
 
-function Conversation({ url, transport, silent }: { url: string; transport?: LiveRunTransport; silent?: string }) {
-  const conversation = useAgentConversation(url + '/stream', transport?.openEventSource, { silent })
-  const scroller = useRef<HTMLDivElement>(null)
-  const { unseen, jump } = useFollowTail(scroller, { identity: url, content: conversation.items })
-  return <div className="wr-chat">
-    <div role="log" aria-label="Conversation" ref={scroller}><AgentConversationView conversation={conversation} /></div>
-    <NewOutputPill unseen={unseen} onJump={jump} />
-  </div>
-}
-
-function Inspector({ selected: step, choose, steps, api, run, rootIndex, transport, hidden }: Host & Omit<Navigation, 'now'> & { hidden: boolean }) {
-  const [tab, setTab] = useState<string>()
+function Inspector({ selected: step, choose, steps, api, run, rootIndex, transport, hidden, location, navigate }: Host & Destination & Omit<Navigation, 'now'> & { hidden: boolean }) {
+  const { tab, file, call } = location.step === step.id ? location : {}
+  const select = (tab: string, file?: string) => navigate({ step: step.id, tab, file, call })
   const { worker, check, files } = step
   const isAgent = worker.runtime !== 'graph-check' && !check
   const agentUrl = api + '/agents/' + rootIndex + '/' + encodeURIComponent(run.id) + '/' + encodeURIComponent(step.id)
-  const inspection = useLiveInspection(isAgent ? agentUrl : undefined, step.active, transport?.fetch, worker.lastActivityAt)
+  const inspection = useLiveInspection(isAgent ? agentUrl : undefined, step.active, transport?.fetch, worker.lastActivityAt, {
+    open: tab === 'Files', key: file, choose: id => select('Files', id),
+  })
   const tabs = [
     ...(isAgent ? ['Conversation'] : ['Result']),
     ...(files.length || check?.outputs?.missing?.length || check?.outputs?.status === 'incomplete' || inspection.files ? ['Files'] : []),
@@ -121,15 +115,16 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
         {parents.map(parent => <button key={parent.id} type="button" onClick={() => choose(parent.id)}><ArrowUpLeft />{parent === patch ? parent.patch?.name : parent.label}</button>)}
       </div>}
       {model?.status === 'known' && model.id && <small>{model.id}</small>}
-      <nav aria-label="Step views">{tabs.map(name => <button key={name} type="button" aria-pressed={name === selected} onClick={() => setTab(name)}>
+      <nav aria-label="Step views">{tabs.map(name => <button key={name} type="button" aria-pressed={name === selected} onClick={() => select(name, file)}>
         {name}{name === 'Files' && !!files.length && <span>{files.length}</span>}
       </button>)}</nav>
     </header>
     {inspection.status}
     <div className="wr-view" key={selected} tabIndex={0} role="region" aria-label={selected}>
       {selected === 'Result' && <StepResult step={step} />}
-      {selected === 'Files' && (inspection.files ?? <StepFiles step={step} api={api} fetcher={transport?.fetch} />)}
-      {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote} />}
+      {selected === 'Files' && (inspection.files ?? <StepFiles step={step} selected={file} select={id => select('Files', id)} api={api} fetcher={transport?.fetch} />)}
+      {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote}
+        call={call} onCall={position => navigate({ step: step.id, tab: 'Conversation', file, call: position })} />}
       {selected === 'Context' && <div className="wr-result">{inspection.context}</div>}
       {selected === 'Log' && <section className="wr-result">{check?.truncated && <p>Showing the end of the log.</p>}<pre className="wr-plain">{check?.tail}</pre></section>}
       {selected === 'Data' && <RawResult step={step} />}
@@ -188,16 +183,16 @@ function RunDetails({ run, rootIndex, api, transport, steps, choose, now, close 
   </section>
 }
 
-export function WorkflowReview({ title, now, controls, notice, ...host }: ReviewProps) {
+export function WorkflowReview({ title, now, controls, notice, location, navigate, ...host }: ReviewProps) {
   const { run } = host
   const steps = useMemo(() => workflowSteps(run), [run])
-  const [picked, pick] = useState<string>()
-  const [mode, show] = useState<'step' | 'details' | 'map'>('step')
-  const [mapLoaded, loadMap] = useState(false)
+  const { step: picked, mode = 'step' } = location
+  const [mapLoaded, loadMap] = useState(mode === 'map')
   const details = mode === 'details', graph = mode === 'map'
   const selected = steps.find(s => s.id === picked) ?? steps.find(s => s.active)
     ?? (runStatus(run.status) === 'failed' ? steps.find(s => s.status === 'failed') : undefined) ?? steps.at(-1)
-  const choose = (id: string) => { pick(id); show('step') }
+  const choose = (step: string) => navigate(step === picked ? { ...location, mode: 'step' } : { step })
+  const show = (mode: StepLocation['mode']) => navigate({ ...location, step: selected?.id, mode })
   const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
   const started = date(run.startedAt)
   const status = runStatus(run.status)
@@ -207,10 +202,17 @@ export function WorkflowReview({ title, now, controls, notice, ...host }: Review
     const was = priorMode.current
     priorMode.current = mode
     const root = frame.current
-    if (mode !== 'step' || was === 'step' || !root) return
+    if (!root) return
+    const focused = root.ownerDocument.activeElement
+    if (mode !== 'step') {
+      // A reopened link has no button click to give the viewer keyboard focus.
+      if (focused === root.ownerDocument.body)
+        root.querySelector<HTMLElement>(mode === 'map' ? '.wr-map' : '.wr-details .wr-view')?.focus({ preventScroll: true })
+      return
+    }
+    if (was === 'step') return
     // A closed canvas becomes inert, and closing details removes its button.
     // Leave focus alone if it is still on an available control.
-    const focused = root.ownerDocument.activeElement
     if (focused && root.contains(focused) && !focused.closest('[inert]')) return
     root.querySelector<HTMLElement>('.wr-inspector:not([inert]) > .wr-view')?.focus({ preventScroll: true })
   }, [mode])
@@ -238,10 +240,11 @@ export function WorkflowReview({ title, now, controls, notice, ...host }: Review
       </>}</div>
     </header>
     {notice}
+    {picked && picked !== selected?.id && !isOpen(run.status) && <p role="alert">The linked step isn’t in this run.</p>}
     <div className="wr-workspace" data-view={selected ? mode : 'details'}>
       {selected ? <Navigation {...{ steps, selected, choose, now, run }} /> : <div className="wr-empty"><ListTree />{run.reason || 'No steps recorded yet.'}</div>}
-      {selected && <Inspector {...host} hidden={mode !== 'step'} key={selected.id} {...{ steps, selected, choose }} />}
-      {mapLoaded && selected && <section className="wr-map" inert={!graph} aria-label="Execution graph">
+      {selected && <Inspector {...host} {...{ location, navigate }} hidden={mode !== 'step'} key={selected.id} {...{ steps, selected, choose }} />}
+      {(mapLoaded || graph) && selected && <section className="wr-map" inert={!graph} tabIndex={-1} aria-label="Execution graph">
         <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. Select a step to inspect its result.</p>}>
           <Suspense fallback={<p role="status">Loading graph…</p>}>
             <RunMap {...{ steps, selected, choose, now }} />

@@ -13,7 +13,7 @@ export async function assertStoryHealthy(page) {
   expect(state.errors, 'Story runtime errors invalidate snapshots').toEqual([])
 }
 
-export async function openStory(page, id, theme, viewport, baseURL, { reducedMotion = 'reduce' } = {}) {
+export async function openStory(page, id, theme, viewport, baseURL, { reducedMotion = 'reduce', args } = {}) {
   if (!guards.has(page)) {
     const origin = new URL(baseURL).origin
     const state = { errors: [], externalRequests: [] }
@@ -58,6 +58,7 @@ export async function openStory(page, id, theme, viewport, baseURL, { reducedMot
   })
   if (/^workflows-agentgraph--(live-run-cards|burst)$/.test(id)) params.set('args', 'at:0')
   if (/^workflows-agentgraph-hub--(live|call-lifecycle)$/.test(id)) params.set('args', `at:${id.endsWith('--live') ? 6.9 : 3.8};loop:0`)
+  if (args) params.set('args', args)
   await page.goto(`/iframe.html?${params}`, { waitUntil: 'load' })
 
   // Walk until the first visible element; the selector engine would inspect every cell in large tables.

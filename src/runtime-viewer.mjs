@@ -12,5 +12,5 @@ if (element) {
   const theme = element.dataset.theme === 'light' ? 'light' : element.dataset.theme === 'dark' ? 'dark' : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   document.documentElement.dataset.theme = theme
   document.documentElement.classList.toggle('dark', theme === 'dark')
-  createRoot(element).render(createElement(StrictMode, null, createElement(LiveRun, { api: element.dataset.api ?? '/api/top' })))
+  createRoot(element).render(createElement(StrictMode, null, createElement(LiveRun, { api: element.dataset.api ?? '/api/top', workflowTitle: element.dataset.workflowTitle, linkSteps: true })))
 }

@@ -1,3 +1,7 @@
+## 11.0.20
+
+- Existing `TraceWorkspace` graph options remain compatible. Pass `renderAgentMark` on the workspace to reuse the same agent identity in the graph. Additional `graphControls` appear beside the layout switch.
+
 ## 11.0.19
 
 - Workbench tabs expose a separate icon and label so a narrow header can keep accessible names in a single row.

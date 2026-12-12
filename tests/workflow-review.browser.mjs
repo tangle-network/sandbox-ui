@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { openHost } from './runtime-host.mjs'
+
+test('a large check file scrolls inside the run and its download follows the account and recorded bytes', { timeout: 90_000 }, async () => {
+  const host = await openHost({ workflow: true }), { page } = host
+  try {
+    const button = name => page.getByRole('button', { name })
+    const download = page.getByRole('link', { name: /Download/ })
+    await page.setViewportSize({ width: 360, height: 740 })
+    await button(/^Graph$/).click()
+    const node = page.locator('.react-flow__node').first()
+    await node.focus()
+    await node.press('Enter')
+    await page.getByRole('region', { name: 'Execution graph' }).waitFor({ state: 'hidden' })
+    const canFocusClosedGraph = await node.evaluate(target => {
+      target.focus()
+      return target.contains(document.activeElement)
+    })
+    assert.equal(canFocusClosedGraph, false)
+    await button(/^Files/).click()
+    host.refuse('file', 409)
+    await button(/styles\.css/).click()
+    await page.getByRole('alert').filter({ hasText: /verify/ }).waitFor()
+    assert.equal(await download.count(), 0, 'An equal-size file with changed bytes must not be offered')
+    await button('All files').click()
+    host.refuse('file', 200)
+    await button(/styles\.css/).click()
+    await download.waitFor()
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 740 })
+      await page.getByLabel('styles.css', { exact: true }).waitFor()
+      const scrolled = await page.getByRole('region', { name: 'Files', exact: true }).evaluate(view => {
+        view.scrollTop = view.scrollHeight
+        return [view.scrollTop > 0, view.scrollWidth <= view.clientWidth, document.documentElement.scrollHeight <= innerHeight, document.documentElement.scrollWidth <= innerWidth]
+      })
+      assert.deepEqual(scrolled, [true, true, true, true])
+    }
+    await host.aRefresh
+    await button('Switch account').click()
+    await page.waitForFunction(() => window.authorityUrls.created.length && window.authorityUrls.created.every(url => window.authorityUrls.revoked.includes(url)))
+    assert.equal(await download.count(), 0)
+    assert.equal(await page.getByLabel('styles.css', { exact: true }).count(), 0)
+    assert.ok(host.requests.some(req => req.account === 'A' && req.path === '/api/artifacts/styles'))
+  } finally { await host.close() }
+})

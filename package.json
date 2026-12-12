@@ -1,6 +1,6 @@
 {
   "name": "@tangle-network/sandbox-ui",
-  "version": "11.0.16",
+  "version": "11.0.17",
   "license": "MIT",
   "packageManager": "pnpm@12.6.0",
   "description": "Unified UI component library for Tangle Sandbox \u2014 primitives, chat, dashboard, terminal, editor, and workspace components",
@@ -163,7 +163,7 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "test:visual": "pnpm build-storybook --quiet && playwright test --grep-invert '17 agents stream' && playwright test tests/visual/run-ui.spec.mjs --grep '17 agents stream' --workers=1 --retries=0 --output=test-results-stream",
-    "signoff": "pnpm typecheck && pnpm build && pnpm test && pnpm test:package && pnpm test:visual",
+    "signoff": "pnpm typecheck && pnpm build && pnpm test && pnpm test:package && bwrap --dev-bind / / --unshare-net pnpm test:visual",
     "test": "vitest run",
     "test:package": "node scripts/package-smoke.mjs && PACKAGE_OMIT_OPTIONAL_PEERS='[\"@drewstone/agent-record\",\"@hocuspocus/provider\",\"@tiptap/core\",\"@tiptap/extension-collaboration\",\"@tiptap/extension-collaboration-caret\",\"@tiptap/react\",\"@tiptap/starter-kit\",\"pdfjs-dist\",\"yjs\"]' node scripts/package-smoke.mjs",
     "test:watch": "vitest",

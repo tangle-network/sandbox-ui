@@ -381,9 +381,10 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
     for (const theme of themes) {
       for (const reducedMotion of ['no-preference', 'reduce']) {
         recordingTest(`${theme} ${reducedMotion}`, async ({ page, baseURL }) => {
-          await openStory(page, 'workbench-sandboxartifactpane--default', theme, viewport, baseURL, { reducedMotion })
-          // Omit only the demo terminal binding; the actual four remaining views stay self-contained.
-          await page.goto(page.url() + '&args=terminal:!undefined', { waitUntil: 'load' })
+          // Mount the four self-contained views once. Check readiness on the pane the test will exercise.
+          await openStory(page, 'workbench-sandboxartifactpane--default', theme, viewport, baseURL, {
+            reducedMotion, args: 'terminal:!undefined',
+          })
           const tabs = page.getByRole('tablist', { name: 'Artifact view' })
           const host = tabs.locator('..')
           const pane = host.locator('..')

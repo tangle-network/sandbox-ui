@@ -1,3 +1,7 @@
+## 11.0.17
+
+- Reopen a workflow link at the selected step, tab and retained file. The local viewer keeps the address current. Hosts can opt in with `linkSteps` on `LiveRun`.
+
 ## 11.0.16
 
 - Apps using the Tailwind source entry keep their responsive layout and spacing. The entry no longer ships a second compiled set of utility classes. Both style entries retain the record reader and workflow styles.

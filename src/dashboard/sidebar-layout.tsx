@@ -14,6 +14,7 @@ import {
   SidebarRailFooter,
   SidebarPanel,
   SidebarContent,
+  SidebarSkipLink,
   RailButton,
   RailFlyout,
   RailExpandable,
@@ -271,6 +272,7 @@ function SidebarLayoutInner({
   // control toggled the theme (see useBrandThemeSync).
   useBrandThemeSync()
   const Link = LinkComponent ?? DefaultLink
+  const contentId = React.useId()
   const { panelOpen, togglePanel, setPanelOpen, railCollapsed, toggleRail } = useSidebar()
   const handleNavClick = closePanelOnNavigate && panelOpen ? () => setPanelOpen(false) : undefined
   // On a collapsed labeled rail, clicking the empty body (not an item) expands
@@ -426,6 +428,7 @@ function SidebarLayoutInner({
     <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
       {/* The open drawer is modal, so a router link that navigated in place came from it or a menu it opened. */}
       <div className={cn("min-h-screen bg-surface text-foreground", className)} onClick={(event) => { if (mobileNavOpen && event.defaultPrevented && (event.target as Element).closest("a[href]")) closeMobileNav() }}>
+        <SidebarSkipLink target={contentId} />
         {/* Wrap the fixed sidebar so the responsive-hide class lands on an
             element with no competing `display` utility. The rail itself carries
             `flex`; once the consumer's Tailwind redefines `.flex` (its stylesheet
@@ -476,7 +479,7 @@ function SidebarLayoutInner({
           </Sidebar>
         </div>
 
-        <SidebarContent className={contentClassName}>
+        <SidebarContent id={contentId} className={contentClassName}>
           {/* Below `hideBelow` the rail is display:none, so without this bar the
               app's sections have no entry point at all on a phone. It renders as
               the first child of <main> rather than a sibling so a consumer's

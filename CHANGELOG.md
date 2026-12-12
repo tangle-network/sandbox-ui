@@ -1,3 +1,7 @@
+## 11.0.22
+
+- The first Tab in SidebarLayout and DashboardLayout reveals Skip to main content. Press Enter to move past the sidebar without losing an open message, file or timeline link.
+
 ## 11.0.21
 
 - Download the selected file from the preview toolbar, including after reopening a run link. Its source and hashes stay under Provenance.

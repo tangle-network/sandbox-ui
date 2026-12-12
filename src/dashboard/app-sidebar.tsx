@@ -755,14 +755,45 @@ export function SidebarPanelContent({ children, className }: SidebarPanelContent
   return <div className={cn("flex-1 overflow-y-auto px-2 py-2", className)}>{children}</div>
 }
 
+// A workspace can already be deep-linked to a message, file or timeline event.
+// Move focus locally without replacing that fragment or adding a history entry.
+export function SidebarSkipLink({ target }: { target: string }) {
+  return (
+    <div className="fixed start-3 top-3 z-50 -translate-y-[calc(100%+1.5rem)] focus-within:translate-y-0">
+      <a
+        href={`#${target}`}
+        className={cn(buttonVariants({ variant: "default", size: "touch" }), "shadow-md")}
+        onClick={(event) => {
+          const main = event.currentTarget.ownerDocument.getElementById(target)
+          if (!main) return
+          event.preventDefault()
+          main.focus({ preventScroll: true })
+        }}
+      >
+        Skip to main content
+      </a>
+    </div>
+  )
+}
+
 export interface SidebarContentProps {
   children: React.ReactNode
   className?: string
+  id?: string
 }
 
-export function SidebarContent({ children, className }: SidebarContentProps) {
+export function SidebarContent({ children, className, id }: SidebarContentProps) {
   const { contentMargin } = useSidebar()
-  return <main className={cn("min-h-screen transition-none lg:ml-[var(--sb-content-margin,0px)]", className)} style={{ "--sb-content-margin": `${contentMargin}px` } as React.CSSProperties}>{children}</main>
+  return (
+    <main
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className={cn("min-h-screen transition-none lg:ml-[var(--sb-content-margin,0px)]", id && "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", className)}
+      style={{ "--sb-content-margin": `${contentMargin}px` } as React.CSSProperties}
+    >
+      {children}
+    </main>
+  )
 }
 
 export interface ProfileAvatarProps {

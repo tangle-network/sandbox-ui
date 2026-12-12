@@ -80,6 +80,32 @@ for (const theme of ['light', 'dark']) {
   })
 }
 
+for (const [story, width, theme] of [
+  ['dashboard-sidebarlayout--mobile-with-bar-actions', 1440, 'dark'],
+  ['dashboard-sidebarlayout--mobile-with-bar-actions', 390, 'light'],
+  ['dashboard-dashboardlayout--workspace-navigation', 1440, 'light'],
+]) {
+  test(`skip navigation retains the current location · ${story} · ${width}`, async ({ page, baseURL }, info) => {
+    await openStory(page, story, theme, { width, height: 844 }, baseURL)
+    const before = await page.evaluate(() => {
+      history.replaceState(history.state, '', '#selected-record')
+      return [location.href, history.length]
+    })
+    await page.keyboard.press('Tab')
+    const skip = page.getByRole('link', { name: 'Skip to main content' })
+    await expect(skip).toBeFocused({ timeout: 5000 })
+    await expect(skip).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: info.outputPath('skip.png'), animations: 'disabled' })
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('main')).toBeFocused()
+    expect(await page.evaluate(() => [location.href, history.length])).toEqual(before)
+    if (story.includes('sidebarlayout') && width >= 1024) {
+      await page.keyboard.press('Tab')
+      await expect(page.getByRole('button', { name: 'More for Weekly digest 1', exact: true })).toBeFocused()
+    }
+  })
+}
+
 test('desktop keeps its rail and account menu', async ({ page, baseURL }) => {
   await openStory(page, 'dashboard-sidebarlayout--desktop', 'light', { width: 1440, height: 900 }, baseURL)
   await expect(page.getByRole('button', { name: 'Open navigation', exact: true })).toBeHidden()

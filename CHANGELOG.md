@@ -1,3 +1,8 @@
+## 11.0.18
+
+- Open a tool call from a workflow conversation, move between calls and press Escape to return.
+- Reopen the selected step, tab, file or tool call from a run link. The local viewer remembers your place. Apps can enable links with `linkSteps` on `LiveRun`.
+
 ## 11.0.17
 
 - Expandable sidebar rows can show a short second line to distinguish destinations with similar titles. The link and its actions include that detail for screen readers.

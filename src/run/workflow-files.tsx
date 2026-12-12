@@ -58,20 +58,24 @@ function Preview({ file, api, fetcher = globalThis.fetch, back }: Reader & { fil
   </section>
 }
 
-export function StepFiles({ step, ...reader }: Reader & { step: Step }) {
-  const [selected, select] = useState<string>()
-  const file = step.files.find(f => f.path === selected && !!f.artifactId)
+type FileList = Reader & { step: Step; selected?: string; select: (id?: string) => void }
+
+// Distinguish two names for identical retained bytes without putting either path in a link.
+const fileKey = (file: CheckFile, index: number) => index + '.' + file.artifactId
+export function StepFiles({ step, selected, select, ...reader }: FileList) {
+  const file = step.files.find((f, index) => f.artifactId && fileKey(f, index) === selected)
   const missing = step.check?.outputs?.missing
   if (file) return <Preview {...reader} key={file.artifactId + ':' + file.artifact?.sha256} file={file} back={() => select(undefined)} />
   return <section className="wr-result">
+    {selected && <p role="alert">This file is no longer in this step. Choose a file below.</p>}
     {step.check?.outputs?.status === 'incomplete' && !missing?.length && <p role="alert">Some declared files could not be retained.</p>}
     {!!missing?.length && <p role="alert">{missing.length} required {missing.length === 1 ? 'file was' : 'files were'} not retained.</p>}
-    <ul className="wr-files">{step.files.map(item => {
+    <ul className="wr-files">{step.files.map((item, index) => {
       const name = title(item)
       const directory = item.path.slice(0, -name.length).replace(/\/$/, '')
       const Icon = /\.(json|patch|diff|js|ts|py)$/.test(name) ? FileCode2 : FileText
       return <li key={item.path}>
-        <button type="button" disabled={!item.artifactId} onClick={() => select(item.path)}>
+        <button type="button" disabled={!item.artifactId} onClick={() => select(fileKey(item, index))}>
           <Icon /><span>{name}{directory && <small>{directory}</small>}</span>
           <small>{size(item)}</small>{item.artifactId ? <ChevronRight /> : <small>Metadata only</small>}
         </button>

@@ -6,6 +6,7 @@ import { useEventStream, type AgentStreamOpener } from './event-stream'
 import { type AgentGraphNode } from '../workflows/AgentGraph'
 import { liveActivity } from './agent-stream'
 import { useLiveInspection } from './live-inspection'
+import { useRunLocation } from './workflow-location'
 import { WorkflowReview } from './workflow-review'
 import type { RunEvidence, WorkflowSnapshot } from './workflow-model'
 
@@ -26,7 +27,7 @@ const withNodes = (run: Snapshot['supervisors'][number], nodes: ReadonlyMap<stri
 // A missing or unknown spend is unknown, never zero, and never drops the agent.
 const cost = (...spends: (Spend | undefined)[]) => spends.every((spend) => spend && spend.usdKnown !== false && Number.isFinite(spend.usd) && spend.usd >= 0) ? spends.reduce((sum, spend) => sum + (spend?.usd ?? 0), 0) : undefined
 type Frame = RunEvidence & { sequence: number; observedAt: number; reset: boolean; snapshots: WorkflowSnapshot[] }
-type LiveRunProps = { api: string; transport?: LiveRunTransport; workflowTitle?: string }
+type LiveRunProps = { api: string; transport?: LiveRunTransport; workflowTitle?: string; linkSteps?: boolean }
 
 // A hosted frame describes exactly one supervisor. Multi-run servers attach each run's evidence to
 // that supervisor. Never broadcast the same check results to unrelated roots, even on a reset.
@@ -51,12 +52,13 @@ export function LiveRun(props: LiveRunProps) {
   return <LiveRunView key={scope.current.revision} {...props} />
 }
 
-function LiveRunView({ api, transport, workflowTitle }: LiveRunProps) {
+function LiveRunView({ api, transport, workflowTitle, linkSteps = false }: LiveRunProps) {
   const [snapshots, setSnapshots] = useState<WorkflowSnapshot[]>([])
   const [error, setError] = useState<string | null>(null)
   const [connected, setConnected] = useState(false)
   const [ended, setEnded] = useState(false)
   const [selected, setSelected] = useState('')
+  const { current, navigate } = useRunLocation(linkSteps)
   const [rendered, setRendered] = useState(0)
   const [agent, setAgent] = useState<string>()
   const [conversationOpen, setConversationOpen] = useState(true)
@@ -83,7 +85,8 @@ function LiveRunView({ api, transport, workflowTitle }: LiveRunProps) {
   })
 
   const runs = snapshots.flatMap((snapshot, root) => snapshot.supervisors.map((run) => ({ snapshot, root, run, key: JSON.stringify([snapshot.root, run.id]) })))
-  const active = runs.find((run) => run.key === selected) ?? runs[0]
+  const matches = current.run ? runs.filter(item => item.run.id === current.run) : []
+  const active = (matches.length === 1 ? matches[0] : undefined) ?? runs.find(item => item.key === selected) ?? runs[0]
   // One map for node facts and one memoized projection per snapshot: every SSE frame rebuilds the view once, not
   // cards, edges and lookups per render (the first draft did an O(agents^2) find per worker on every heartbeat).
   const nodeIndex = useMemo(() => { const index = new Map<string, Node>(); for (const node of active?.snapshot.pursuit?.nodes ?? []) if (node.runId === active.run.id) index.set(node.id, node); return index }, [active?.snapshot, active?.run.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -125,12 +128,14 @@ function LiveRunView({ api, transport, workflowTitle }: LiveRunProps) {
   const { workers, nodes, edges, agentCards } = view
   const workflow = workflowTitle !== undefined || !!run?.routes?.length || !!run?.checks?.length
   const inspection = useLiveInspection(!workflow && active && agent ? `${api}/agents/${active.root}/${encodeURIComponent(active.run.id)}/${encodeURIComponent(agent)}` : undefined, !!run && isOpen(run.status), transport?.fetch, run?.workers.find(worker => worker.id === agent)?.lastActivityAt)
-  const picker = <label>Run<select aria-label="Run" value={active?.key ?? ''} onChange={(event) => { setSelected(event.target.value); setAgent(undefined) }}>{runs.map((item) => <option key={item.key} value={item.key}>{item.run.id}</option>)}</select></label>
+  const picker = <label>Run<select aria-label="Run" value={active?.key ?? ''} onChange={(event) => { setSelected(event.target.value); setAgent(undefined); navigate({ run: runs.find(item => item.key === event.target.value)?.run.id }) }}>{runs.map((item) => <option key={item.key} value={item.key}>{item.run.id}</option>)}</select></label>
   const diagnostics = (active ? [active.snapshot] : snapshots).filter(snapshot => snapshot.completeness === 'partial')
     .map(snapshot => <p key={snapshot.root} role="alert">Partial capture: {snapshot.diagnostics.map(d => d.source + ': ' + d.reason).join(' · ')}</p>)
   if (workflow) return (
     <section className="wr-root" aria-label="Workflow run" data-api={api} data-top-sequence={rendered}>
       {active && run ? <WorkflowReview key={active.key} rootIndex={active.root} api={api} transport={transport} run={run}
+        location={current.run === run.id && (matches.length === 1 || selected === active.key) ? current : {}}
+        navigate={next => { setSelected(active.key); navigate({ ...next, run: run.id }) }}
         now={active.snapshot.generatedAt} title={workflowTitle} controls={runs.length > 1 ? picker : undefined}
         notice={<>
           {error && <p role="alert">{error}</p>}

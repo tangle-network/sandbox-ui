@@ -19,7 +19,9 @@ type GraphLayout = NonNullable<AgentGraphProps["layout"]>
 /** A moment on the run's event track: a release, a check verdict, a spawn, a crash or a steer. */
 export interface TraceEvent extends FlowMarker {}
 
-export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" | "markers" | "onSelect" | "onTimeChange" | "selectedId" | "onDeselect" | "graph" | "latestEvents"> {
+export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps,
+  "trace" | "markers" | "onSelect" | "onTimeChange" | "selectedId" | "onDeselect" | "graph" | "graphControls" | "latestEvents"
+> {
   trace: FlowTrace
   /** The selected agent's message stream (Server-Sent Events: rows, reset, end; reconnects with ?after=lastSeq). */
   streamUrl?: (agentId: string) => string
@@ -57,7 +59,9 @@ export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" |
    */
   agentCards?: Readonly<Record<string, Partial<AgentGraphNode>>>
   /** Existing graph layouts and recorded edges/tools; node identity and clock stay with this workspace. */
-  agentGraph?: Partial<Pick<AgentGraphProps, "edges" | "tools" | "calls" | "you" | "direction" | "title" | "className" | "wholeClaims" | "renderAgentMark">> & { defaultLayout?: AgentGraphProps["layout"] }
+  agentGraph?: Pick<AgentGraphProps,
+    "tools" | "calls" | "you" | "direction" | "title" | "className" | "wholeClaims" | "renderAgentMark"
+  > & { edges?: AgentGraphProps["edges"]; defaultLayout?: AgentGraphProps["layout"] }
   className?: string
 }
 
@@ -138,8 +142,11 @@ export function TraceWorkspace({
   const detail = showConversation && agentId ? renderAgentDrawer?.(agentId) : undefined
   const { defaultLayout = "tree", ...graphOptions } = agentGraph ?? {}
   const [graphLayout, setGraphLayout] = useState<GraphLayout>(defaultLayout)
-  const [cursor, setCursor] = useState<number | null>(null)
-  // As of the cursor: entries that began by then, measured on the trace clock (trace ms from the run's first span).
+  // The host can restore a point in time before the first clock event.
+  // Keep the graph and conversation on that position as well as the lanes.
+  const [localCursor, setCursor] = useState<number | null>(null)
+  const cursor = waterfall.position === undefined ? localCursor : waterfall.position
+  // Each result and message fragment joins the conversation at its recorded time.
   const conversation = useAgentConversation(selected && streamUrl ? streamUrl(selected) : undefined, openEventSource,
     { cursor, startedAt: waterfall.startedAt, agentStartMs: agent?.startMs, silent: agentId ? transcriptNote?.(agentId) : undefined })
   const { shown, items, live, note, silent } = conversation
@@ -169,10 +176,11 @@ export function TraceWorkspace({
       <TraceWaterfall {...waterfall} maxHeight={waterfall.maxHeight ?? "fill"} trace={trace} markers={events} selectedId={agentId} onDeselect={() => select(undefined)}
         onSelect={span => { const owner = agentOf(span, byId); if (owner?.id) select(owner.id) }}
         onTimeChange={time => { setCursor(time); onTimeChange?.(time) }}
+        graphControls={<SegmentedControl aria-label="Graph layout" value={graphLayout} onValueChange={setGraphLayout}
+          options={[{ value: "grid", label: "Grid" }, { value: "tree", label: "Tree" }, { value: "hub", label: "Hub" }]} />}
         graph={<section className="relative flex min-h-[320px] flex-1 flex-col" style={graphLayout !== "hub" && typeof waterfall.maxHeight === "number" ? { height: waterfall.maxHeight } : undefined} aria-label="Agent graph">
-          <SegmentedControl aria-label="Graph layout" value={graphLayout} onValueChange={setGraphLayout} className="absolute right-2 top-1 z-10"
-            options={[{ value: "grid", label: "Grid" }, { value: "tree", label: "Tree" }, { value: "hub", label: "Hub" }]} />
           <AgentGraph {...graphOptions} layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
+            externalAgentReader={conversationOpen === false && onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
             live={cursor === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
             className={cn("min-h-0 flex-1", graphOptions.className)} />

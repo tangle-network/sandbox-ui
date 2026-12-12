@@ -35,20 +35,17 @@ export interface AgentConversation {
 
 /** One agent's conversation as of a cursor: its stream, the entries said by then, and the sentence shown when none are. */
 export function useAgentConversation(url: string | undefined, openEventSource?: AgentStreamOpener, { cursor = null, startedAt, agentStartMs, silent: why }: AgentConversationOptions = {}): AgentConversation {
-  const stream = useAgentStream(url, openEventSource)
-  // The run's epoch comes from the page (`startedAt`); without it, the agent's first message anchors its own start.
-  const origin = useMemo(() => {
-    if (startedAt !== undefined) return startedAt
-    const first = stream.entries[0]?.at
-    return agentStartMs !== undefined && first !== undefined ? first - agentStartMs : undefined
-  }, [startedAt, agentStartMs, stream.entries])
-  const shown = cursor === null || origin === undefined ? stream.entries : stream.entries.filter((entry) => entry.at - origin <= cursor)
+  const replay = cursor === null ? undefined : startedAt !== undefined ? { through: startedAt + cursor }
+    : agentStartMs !== undefined ? { afterFirstMs: cursor - agentStartMs } : undefined
+  const stream = useAgentStream(url, openEventSource, undefined, replay)
+  const untimed = cursor !== null && (!replay || stream.untimed)
+  const shown = useMemo(() => untimed ? [] : stream.entries, [untimed, stream.entries])
   const live = stream.alive && !stream.error && cursor === null
   const ended = !stream.alive && !stream.error
   const items = useMemo(() => timelineItems(shown, live), [shown, live])
   const silent = why || NO_CONVERSATION
   // Without words to show, one sentence says why, at the top; never a centred void.
-  const note = !url ? silent : cursor !== null && origin === undefined ? "This conversation has no timestamps to replay at the cursor."
+  const note = !url ? silent : untimed ? "This conversation has no timestamps to replay at the cursor."
     : items.length > 0 || live ? undefined : stream.error ? (ended ? stream.error : `Reconnecting… ${stream.error}`) : ended ? silent : "No messages yet."
   return { stream, shown, items, live, ended, note, silent }
 }

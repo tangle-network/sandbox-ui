@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useEventStream, type AgentStreamOpener } from "./event-stream"
 export type { AgentStreamSource, AgentStreamOpener } from "./event-stream"
 import { formatSpanDuration } from "@tangle-network/ui/utils"
@@ -59,6 +59,8 @@ export interface AgentStreamHistory {
 export interface AgentStreamState {
   generation?: string | number
   entries: AgentTranscriptEntry[]
+  /** A replay was requested but its time cannot be located in this stream. */
+  untimed?: true
   lastSeq: number
   alive: boolean
   error?: string
@@ -351,8 +353,11 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
   return { state, current, update, beginning, begin, reload, pageReader }
 }
 
-/** Same named SSE lifecycle for every consumer; the actual history endpoint owns bounded bootstrap/pages. */
-export function useAgentStream(url: string | undefined, openEventSource?: AgentStreamOpener, history?: AgentStreamHistory): AgentStreamState {
+/** Selection is presentation only. Keep the full bounded window and producer
+ * cursor so returning to live never needs a reconnect. Use epoch milliseconds
+ * when available, or an offset from the first entry for an unanchored trace. */
+export function useAgentStream(url: string | undefined, openEventSource?: AgentStreamOpener, history?: AgentStreamHistory,
+  replay?: { through: number } | { afterFirstMs: number }): AgentStreamState {
   const { state, current, update, beginning, begin, reload, pageReader } = useAgentWindow(url, history)
   const streamUrl = useCallback(() => {
     const target = new URL(url!, location.href)
@@ -368,11 +373,22 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
       unavailable: () => update({ ...current.current, error: "Live updates are temporarily unavailable" }),
     },
   })
-  // A host projection rewrites rows before they fold, so it re-folds on change; the native window's entries are
-  // already folded incrementally in receive and return as-is — no per-render fold of a long turn.
-  let entries: AgentTranscriptEntry[] = state.entries, error = state.error
-  if (history?.projectRows) { try { entries = foldAgentRows([], history.projectRows(state.rows) ?? state.rows) } catch (cause) { error = cause instanceof Error ? cause.message : String(cause) } }
-  return { generation: state.generation, entries, lastSeq: state.lastSeq, alive: state.alive, error,
+  // A result updates its call in place. A delta extends an earlier message.
+  // Cut the producer rows first or both will appear before they were recorded.
+  const through = replay && ("through" in replay ? replay.through : (state.entries[0]?.at ?? NaN) + replay.afterFirstMs)
+  const project = history?.projectRows
+  const view = useMemo(() => {
+    if (!project && through === undefined) return { entries: state.entries }
+    if (through !== undefined && !Number.isFinite(through)) return { entries: [], untimed: true as const }
+    try {
+      const rows = through === undefined ? state.rows : state.rows.filter(row => Date.parse(row.at ?? "") <= through)
+      return { entries: foldAgentRows([], project ? project(rows) : rows) }
+    } catch (cause) {
+      // Raw entries may contain material excluded by the host projection.
+      return { entries: [], error: cause instanceof Error ? cause.message : String(cause) }
+    }
+  }, [project, state.rows, state.entries, through])
+  return { generation: state.generation, lastSeq: state.lastSeq, alive: state.alive, error: state.error, ...view,
     ...(history ? { history: { loading: state.loading, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
       older: () => { if (current.current.identity === state.identity) pageReader.current("before") }, newer: () => { if (current.current.identity === state.identity) pageReader.current("after") }, latest: () => { begin(undefined); reload(value => value + 1) }, beginningPage: () => begin(state.identity) } } : {}) }
 }

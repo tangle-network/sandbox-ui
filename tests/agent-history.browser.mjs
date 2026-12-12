@@ -14,7 +14,7 @@ const row = (seq, text, extra = {}) => ({ seq, at: new Date(Date.UTC(2026, 9, 30
 async function bundle(scratch) {
   const entry = resolve(scratch, 'history.jsx')
   await writeFile(entry, `import React,{useLayoutEffect,useState}from'react';import{createRoot}from'react-dom/client';import{useAgentStream}from'@tangle-network/sandbox-ui/run';
-function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent');const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive});useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
+function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent'),[replay,setReplay]=useState();const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive},replay);useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button><button onClick={()=>setReplay(undefined)}>Unfreeze</button><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
   const built = await build({ configFile: false, logLevel: 'silent', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: { write: false, lib: { entry, formats: ['es'], fileName: () => 'host.js' }, rollupOptions: { output: { chunkFileNames: 'host/[name]-[hash].js' } } } })
   return new Map((Array.isArray(built) ? built : [built]).flatMap(result => result.output).map(item => [item.fileName, item.type === 'chunk' ? item.code : item.source]))
 }
@@ -116,6 +116,16 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     assert.equal(observed[1].id, pair[1].id)
     assert.equal(observed[2].repeatOf.id, pair[0].id)
     assert.equal(new Set(observed.map(item => item.call.id)).size, 3)
+    // Selecting the earlier instant must restore the second in-flight
+    // observation, even though the later output is already in memory.
+    const requests = wire.requests.length
+    await page.getByRole('button', { name: 'Through 9' }).click()
+    const frozen = await state(page)
+    assert.equal(frozen.lastSeq, 12)
+    assert.deepEqual(frozen.entries.slice(-2), pair)
+    await page.getByRole('button', { name: 'Unfreeze' }).click()
+    assert.deepEqual((await state(page)).entries.slice(-3), observed)
+    assert.equal(wire.requests.length, requests)
     // Retained child streams have sparse full snapshots and reuse the *same* part ID
     // after a tool. Exercise them across native SSE frames, including a replayed cursor.
     const update = (seq, part, delta) => ({

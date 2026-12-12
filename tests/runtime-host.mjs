@@ -43,7 +43,8 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     path: 'package.json', sha256: manifestHash, byteLength: Buffer.byteLength(manifest),
     before: { sha256: createHash('sha256').update('').digest('hex'), byteLength: 0, source: { kind: 'git-diff', ref: baselineRef } },
   })
-  const report = JSON.stringify({ summary: installed.description, baselineRef, package: installed }, null, 2)
+  const summary = [installed.description, ...Object.keys(installed.exports)].join('\n')
+  const report = JSON.stringify({ summary, baselineRef, package: installed }, null, 2)
   const checkRun = account => {
     const id = 'check-' + account
     const file = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }

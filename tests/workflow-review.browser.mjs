@@ -13,6 +13,8 @@ test('a large check file scrolls inside the run and its download follows the acc
     await node.focus()
     await node.press('Enter')
     await page.getByRole('region', { name: 'Execution graph' }).waitFor({ state: 'hidden' })
+    const result = page.getByRole('region', { name: 'Result', exact: true })
+    assert.equal(await result.evaluate(view => view === document.activeElement), true)
     const canFocusClosedGraph = await node.evaluate(target => {
       target.focus()
       return target.contains(document.activeElement)

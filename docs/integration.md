@@ -502,7 +502,7 @@ Research reports retain source documents, exact citations, Markdown/math, print 
 
 ## Watch an existing terminal
 
-Pass a caller-owned `session` to `TerminalView` from `@tangle-network/sandbox-ui/terminal`.
+Pass an `ObservedTerminalSession` as the `session` prop of `TerminalView` from `@tangle-network/sandbox-ui/terminal`.
 Set `session.observedSize` to the source PTY's `{ cols, rows }` before sending output.
 Update both numbers on a remote resize. For replay across resizes, call the
 subscribed listener with the text and its original `{ cols, rows }`. The viewer

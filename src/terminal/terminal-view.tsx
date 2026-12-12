@@ -50,6 +50,11 @@ type Grid = { cols: number; rows: number };
 
 /** A caller-owned terminal connection, rendered without opening a shell. */
 export interface TerminalSession extends UsePtySessionReturn {
+  subscribeData(listener: (data: string) => void): () => void;
+}
+
+/** A read-only session carrying its source dimensions with each resize. */
+export interface ObservedTerminalSession extends TerminalSession {
   /** Supply the source grid with each observed chunk to replay resizes in order. */
   subscribeData(listener: (data: string, grid?: Grid) => void): () => void;
   /**
@@ -57,7 +62,11 @@ export interface TerminalSession extends UsePtySessionReturn {
    * resize the session. A narrow tile can scroll without wrapping TUI rows.
    * Update the size when the controlling window resizes the source.
    */
-  observedSize?: Grid;
+  observedSize: Grid;
+}
+
+function isObserved(session: TerminalSession): session is ObservedTerminalSession {
+  return "observedSize" in session && session.observedSize !== undefined;
 }
 
 export interface TerminalViewProps {
@@ -237,8 +246,9 @@ export default function TerminalView({
   const { isConnected, error, sendCommand, resizeTerminal, reconnect } =
     session ?? shellSession;
   const subscribeData = session?.subscribeData;
-  const observing = session?.observedSize !== undefined;
-  const { cols, rows } = session?.observedSize ?? {};
+  const grid = session && isObserved(session) ? session.observedSize : undefined;
+  const observing = grid !== undefined;
+  const { cols, rows } = grid ?? {};
   const viewport = useRef<HTMLDivElement>(null);
   const { following } = useFollowTail(viewport, {
     identity: observing ? subscribeData : undefined,
@@ -246,8 +256,8 @@ export default function TerminalView({
     requireScrollInput: true,
   });
   // Start at the source size even on synchronous replay. Resize in place after mount.
-  const source = useRef(session?.observedSize);
-  source.current = session?.observedSize;
+  const source = useRef(grid);
+  source.current = grid;
 
   // Mouse-tracking TUIs cancel wheel events inside xterm, even if its custom
   // handler declines them. Keep the browser's native pan on the outer viewport.

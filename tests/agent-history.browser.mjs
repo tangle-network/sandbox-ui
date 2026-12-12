@@ -113,6 +113,7 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 12)
     const observed = (await state(page)).entries.filter(item => item.name === 'observe_agent')
     assert.deepEqual(observed.map(item => item.call.output), ['waiting', 'ready', 'ready'])
+    assert.deepEqual(observed.map(item => item.seq), [7, 9, 11], 'workflow links use each start cursor')
     assert.equal(observed[1].id, pair[1].id)
     assert.equal(observed[2].repeatOf.id, pair[0].id)
     assert.equal(new Set(observed.map(item => item.call.id)).size, 3)

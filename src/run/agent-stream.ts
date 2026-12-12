@@ -266,7 +266,8 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
       const error = event.isError || (!event.nativeScope && failed(event.result))
       next[index] = {
-        ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq, name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
+        ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
+        name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
           status: !done ? "running" : error ? "error" : "success",
           ...(done ? { output: textOf(event.result), duration } : {}) },

@@ -1,3 +1,9 @@
+## 11.0.20
+
+- TraceWorkspace accepts an optional renderAgentMark alongside agentGraph. Existing graph settings retain their published type.
+
+- Records that retain event times without episodes now show an event log. Open a timeline marker or follow an event link to inspect the agent, timestamp and event ID. Filtering and zooming narrow the log to the same part of the run.
+
 ## 11.0.19
 
 - Workbench tabs expose a separate icon and label so a narrow header can keep accessible names in a single row.

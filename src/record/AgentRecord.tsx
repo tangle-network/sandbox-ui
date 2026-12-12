@@ -4,6 +4,7 @@ import { recordStory, span, utc, type RecordAgent, type RecordStory, type Record
 import { PointNumber, RecordSpine, SEP, type TimeWindow } from './RecordSpine.js'
 import { EpisodeList, Inline, readable, type Opened } from './RecordEpisodes.js'
 import { revealInScroller } from '../lib/reveal-in-scroller.js'
+import { eventTimes, RecordedEvents } from './RecordedEvents.js'
 import { useDownload } from './useDownload.js'
 
 export interface BehaviorVerdict {
@@ -55,6 +56,7 @@ const size = (bytes: number) => bytes >= 1_048_576 ? `JSON, ${(bytes / 1_048_576
 function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?: string; onChange: (selection: RecordSelection) => void }) {
   const story = useMemo(() => recordStory(record), [record])
   const { summary } = story
+  const log = useMemo(() => !story.episodes.length && record.events.length ? eventTimes(record) : undefined, [record, story])
   const [agent, setAgent] = useState<string>()
   const [range, setRange] = useState<TimeWindow>()
   const [opened, setOpened] = useState<Opened>({ episodes: new Set(), steps: new Set(), folds: new Set() })
@@ -99,7 +101,19 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
   const points = story.turningPoints.filter((point) => (!agent || point.node === agent) && inWindow(point.at, point.end))
   const episodes = story.episodes.filter((episode) => (!agent || episode.node === agent) && inWindow(episode.start, episode.end))
   const chosen = agent ? summary.agents.find((item) => item.id === agent) : undefined
-  const openPoint = (point: RecordTurningPoint) => reveal(point.episode, point.stepId ? { step: point.stepId } : undefined)
+  const selectEvent = (event?: RunRecord['events'][number]) => {
+    onChange(event ? { runId: record.runId, eventId: event.id, at: event.at } : { runId: record.runId })
+  }
+  const visible = log?.filter(({ event, at, end }) => (!agent || agent === event.node) && inWindow(at, end))
+  const pointEvent = (point: RecordTurningPoint) =>
+    visible?.find(({ event, at }) => event.node === point.node && at === point.at)?.event ??
+    visible?.find(({ event, end }) => event.node === point.node && end === point.at)?.event
+  const canOpen = (point: RecordTurningPoint) => Boolean(point.episode || pointEvent(point))
+  const openPoint = (point: RecordTurningPoint) => {
+    const event = pointEvent(point)
+    if (event) selectEvent(event)
+    else reveal(point.episode, point.stepId ? { step: point.stepId } : undefined)
+  }
   const allOpen = episodes.length > 0 && episodes.every((item) => opened.episodes.has(item.id))
   const toggleAll = () => setOpened((prev) => allOpen ? { ...prev, episodes: new Set(), folds: new Set() }
     : { ...prev, episodes: new Set(episodes.map((item) => item.id)), folds: new Set(episodes.map((item) => `fold-${item.id}`)) })
@@ -113,7 +127,7 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
     {summary.agents.length > 1 && <section className="rv-section"><div className="rv-section-head"><h4>Agents</h4></div><Cast summary={summary} colorOf={colorOf} agent={agent} onAgent={setAgent} /></section>}
     </div>
     <RecordSpine story={story} points={points} colorOf={colorOf} agent={agent} onAgent={setAgent} window={range} onWindow={setRange}
-      openEpisode={(id) => reveal(id)} openPoint={openPoint} />
+      openEpisode={(id) => reveal(id)} openPoint={openPoint} canOpen={canOpen} log={log} />
     {(chosen || range) && <p className="rv-filter">
       {chosen ? <>Showing only {chosen.label}{range ? `, ${utc(range[0], 'minute')}–${utc(range[1], 'minute')} UTC` : ''}</> : <>Showing {utc(range![0], 'minute')}–{utc(range![1], 'minute')} UTC</>}
       <button type="button" className="rv-text-button" onClick={() => { setAgent(undefined); setRange(undefined) }}>Show the whole run</button></p>}
@@ -121,19 +135,20 @@ function RecordView({ record, eventId, onChange }: { record: RunRecord; eventId?
     {points.length > 0 && <section className="rv-section rv-points" aria-labelledby="rv-points">
       <div className="rv-section-head"><h4 id="rv-points">Turning points</h4></div>
       <ol className="rv-moments">{points.map((point) => <li key={point.n}>
-        <button type="button" className="rv-moment" aria-current={point.episode && point.episode === focus?.episode && (!point.stepId || point.stepId === focus.step) ? 'step' : undefined} onClick={() => openPoint(point)} disabled={!point.episode}>
+        <button type="button" className="rv-moment" aria-current={point.episode && point.episode === focus?.episode && (!point.stepId || point.stepId === focus.step) ? 'step' : undefined} onClick={() => openPoint(point)} disabled={!canOpen(point)}>
           <time>{utc(point.at, 'minute')}</time><PointNumber point={point} />
           <span><Inline text={point.title} />{fresh(point.excerpt) && <small>{SEP}<Inline text={point.excerpt!} /></small>}</span>
         </button>
       </li>)}</ol>
     </section>}
-    <section className="rv-section rv-episodes" aria-labelledby="rv-episodes">
+    {visible ? <RecordedEvents entries={visible} summary={summary} eventId={eventId} colorOf={colorOf} select={selectEvent} />
+      : <section className="rv-section rv-episodes" aria-labelledby="rv-episodes">
       <div className="rv-section-head"><h4 id="rv-episodes">Episodes</h4>
         {episodes.length > 1 && <button type="button" className="rv-text-button" onClick={toggleAll}>{allOpen ? 'Close every episode' : 'Open every episode'}</button>}
       </div>
       <EpisodeList story={story} episodes={episodes} colorOf={colorOf} opened={opened} setOpened={setOpened} onStep={select} />
       {!episodes.length && <p className="rv-line">{story.episodes.length ? 'No episode falls in this stretch.' : 'This record keeps no steps.'}</p>}
-    </section>
+    </section>}
     </div>
     <Footer record={record} story={story} />
   </div>

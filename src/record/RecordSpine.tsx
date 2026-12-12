@@ -109,7 +109,7 @@ function useWidth(fallback: number) {
  * The run on one slim spine: a lane per agent with its steps marked by kind, failed steps as red ticks, its episodes as
  * bands, and the turning points numbered above. Dragging across the lanes zooms to that stretch.
  */
-export function RecordSpine({ story, points, colorOf, agent, onAgent, window, onWindow, openEpisode, openPoint }: {
+export function RecordSpine({ log, canOpen, story, points, colorOf, agent, onAgent, window, onWindow, openEpisode, openPoint }: {
   story: RecordStory
   points: RecordTurningPoint[]
   colorOf: (id: string) => string
@@ -119,6 +119,8 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
   onWindow: (window: TimeWindow | undefined) => void
   openEpisode: (id: string) => void
   openPoint: (point: RecordTurningPoint) => void
+  canOpen: (point: RecordTurningPoint) => boolean
+  log?: import('./RecordedEvents.js').TimedEvent[]
 }) {
   const [ref, W] = useWidth(1000)
   const [drag, setDrag] = useState<[number, number]>()
@@ -129,12 +131,13 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
     if (summary.start === undefined || summary.end === undefined) return undefined
     const narrow = W < 640, multi = summary.agents.length > 1, stacked = narrow && multi
     let longest = 0
-    for (const item of summary.agents) longest = Math.max(longest, textWidth(item.label) + item.depth * 10)
+    for (const item of summary.agents) longest = Math.max(longest, (log ? Math.max(textWidth(item.label), item.label.length * 8.2) : textWidth(item.label)) + item.depth * 10)
     const labelW = multi && !narrow ? Math.round(Math.min(200, Math.max(96, longest + 14))) : 0
     const x0 = labelW + 8, x1 = W - 10
     const t0 = window?.[0] ?? summary.start, t1 = window?.[1] ?? summary.end
     const intervals: Array<[number, number]> = []
     if (!window) {
+      if (log) for (const { at } of log) intervals.push([at, at])
       for (const step of steps) intervals.push([step.at, step.end])
       for (const episode of episodes) intervals.push([episode.start, episode.end])
       for (const point of story.turningPoints) intervals.push([point.at, point.end ?? point.at])
@@ -159,8 +162,19 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
       taken.push([cx - half, cx + half]); quiet.push({ x: cx, text })
     }
     return { narrow, multi, stacked, labelW, x0, x1, t0, t1, axis, R, xs, placed, top, laneH, labelH, laneY, axisY, ticks, quiet, H: axisY + 22 + (quiet.length ? 14 : 0) }
-  }, [W, window, summary, steps, episodes, story.turningPoints, points])
+  }, [W, window, summary, steps, episodes, story.turningPoints, points, log])
 
+  // Each mark represents a retained event start, never a fabricated episode.
+  const activity = useMemo(() => {
+    const lanes = new Map<string, Set<number>>()
+    if (geo && log) for (const { at, event } of log) {
+      if (at < geo.t0 || at > geo.t1) continue
+      const lane = lanes.get(event.node) ?? new Set<number>()
+      lane.add(Math.round(geo.axis.X(at)))
+      lanes.set(event.node, lane)
+    }
+    return lanes
+  }, [geo, log])
   const stepsBy = useMemo(() => {
     const map = new Map<string, RecordStep[]>()
     for (const step of steps) { const list = map.get(step.node); if (list) list.push(step); else map.set(step.node, [step]) }
@@ -211,6 +225,8 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
     const dim = agent !== undefined && agent !== item.id
     lanes.push(<g key={item.id} className={`rv-lane${dim ? ' dim' : ''}`} style={{ color }}>
       {first !== undefined && last !== undefined && inside(first, last) && <line className="rv-alive" x1={X(first)} x2={Math.max(X(last), X(first) + 1)} y1={y + laneH / 2} y2={y + laneH / 2} />}
+      {activity.has(item.id) && <path aria-hidden="true" stroke="currentColor" strokeWidth="2.5"
+        d={Array.from(activity.get(item.id)!, x => `M${x} ${y + 3}v${laneH - 6}`).join(' ')} />}
       {(episodesBy.get(item.id) ?? []).filter((episode) => inside(episode.start, episode.end)).map((episode, i) => {
         const a = X(episode.start), b = Math.max(X(episode.end), a + 3)
         const open = () => openEpisode(episode.id)
@@ -250,8 +266,8 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
         {geo.ticks.map((tick) => <g key={tick.t}><line className="rv-axis" x1={tick.x} x2={tick.x} y1={geo.axisY} y2={geo.axisY + 4} /><text className="rv-axis-label" x={tick.x} y={geo.axisY + 16} textAnchor="middle">{tick.text}</text></g>)}
         {geo.quiet.map((item) => <text key={item.x} className="rv-axis-label" x={item.x} y={geo.axisY + 30} textAnchor="middle">{item.text}</text>)}
         {points.map((point, i) => {
-          const open = () => openPoint(point)
-          return <g key={point.n} className={`rv-marker tone-${point.tone}`} role="button" tabIndex={0} aria-label={`Turning point ${point.n}, ${utc(point.at, 'minute')} UTC: ${point.title}`} onClick={click(open)} onKeyDown={key(open)}>
+          const open = canOpen(point) ? () => openPoint(point) : undefined
+          return <g key={point.n} className={`rv-marker tone-${point.tone}`} role={open ? "button" : "img"} tabIndex={open ? 0 : undefined} aria-label={`Turning point ${point.n}, ${utc(point.at, 'minute')} UTC: ${point.title}`} onClick={open ? click(open) : undefined} onKeyDown={open ? key(open) : undefined}>
             <path className="rv-leader" d={`M${geo.placed[i]} ${cy + geo.R}L${geo.xs[i]} ${geo.top - 3}`} />
             <circle cx={geo.placed[i]} cy={cy} r={geo.R} />
             <text x={geo.placed[i]} y={cy + 3.8} textAnchor="middle">{point.n}</text>
@@ -265,7 +281,7 @@ export function RecordSpine({ story, points, colorOf, agent, onAgent, window, on
         return <button key={item.id} type="button" className={`rv-lane-label${geo.stacked ? ' stacked' : ''}`} aria-pressed={agent === item.id} title={item.label}
           style={{ ['--rv-agent' as string]: colorOf(item.id), ...(geo.stacked
             ? { top: y - geo.labelH, left: x0, right: 0, height: geo.labelH }
-            : { top: y, left: item.depth * 10, width: geo.labelW - 8 - item.depth * 10, height: laneH }) }}
+            : { top: y, left: item.depth * 10, width: geo.labelW - item.depth * 10, height: laneH }) }}
           onClick={() => onAgent(agent === item.id ? undefined : item.id)}>{item.label}</button>
       })}
     </div></div>

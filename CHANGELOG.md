@@ -1,3 +1,8 @@
+## 11.0.21
+
+- Download the selected file from the preview toolbar, including after reopening a run link. Its source and hashes stay under Provenance.
+- Run details show formatted instructions. Show source reveals the exact task, including markup. Embedded images never load from the task.
+
 ## 11.0.20
 
 - TraceWorkspace accepts an optional renderAgentMark alongside agentGraph. Existing graph settings retain their published type.

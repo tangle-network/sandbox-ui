@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@tangle-network/ui/primitives'
+import { Download } from 'lucide-react'
 import { WorkspaceFilesPane } from '../workspace/workspace-files-pane'
 import { CodeView } from '../workbench/code-view'
 import { DiffView } from '../workbench/diff-view'
@@ -65,8 +67,32 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
     ) : entry ? (
       <section aria-label="Retained files" className="flex min-h-0 flex-1 flex-col" data-file-scope={inventory.data?.files?.scope} data-file-complete={inventory.data?.files?.complete} data-file={entry.path} data-file-hash={entry.sha256}>
         {valid ? <>
-          <WorkspaceFilesPane className="min-h-0 flex-1" paths={files.map(item => item.path)} selectedPath={entry.path} onSelect={choose} preview={{ path: entry.path, content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} />, ...(file.before ? { compare: { label: file.before.source.ref, content: <DiffView filename={entry.path} baseline={file.before.content} current={file.content} /> } } : {}) }} />
-          <details className="ws-status"><summary>Provenance</summary><code className="break-all">{entry.sha256}</code>{file.before && <p>Compared with {file.before.source.kind} <code className="break-all">{file.before.source.ref}</code>: <code className="break-all">{file.before.sha256}</code></p>}<p><a href={download && download.key === fileKey ? download.href : undefined} download={entry.path.split('/').at(-1)}>Download</a></p></details>
+          <WorkspaceFilesPane
+            className="min-h-0 flex-1"
+            paths={files.map(item => item.path)}
+            selectedPath={entry.path}
+            onSelect={choose}
+            preview={{
+              path: entry.path,
+              content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} />,
+              actions: download && download.key === fileKey && (
+                <Button asChild variant="ghost" size="icon-sm">
+                  <a href={download.href} download={entry.path.split('/').at(-1)} aria-label="Download" title={`Download ${entry.path}`}>
+                    <Download aria-hidden />
+                  </a>
+                </Button>
+              ),
+              compare: file.before && {
+                label: file.before.source.ref,
+                content: <DiffView filename={entry.path} baseline={file.before.content} current={file.content} />,
+              },
+            }}
+          />
+          <details className="ws-status">
+            <summary>Provenance</summary>
+            <code className="break-all">{entry.sha256}</code>
+            {file.before && <p>Compared with {file.before.source.kind} <code className="break-all">{file.before.source.ref}</code>: <code className="break-all">{file.before.sha256}</code></p>}
+          </details>
         </> : <p className="ws-status" role={content.loading ? 'status' : 'alert'}>{content.loading ? `Reading ${entry.path}…` : `This retained file is unavailable: ${content.error ?? 'its content identity did not match the inventory'}`}</p>}
       </section>
     ) : undefined,

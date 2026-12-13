@@ -2,6 +2,7 @@
 
 - The primitives entry now forwards ItemActions, DataTableNote and DataTableLoading from the shared UI package.
 - Tool summaries fit narrow conversation panels. Open a group to see its full title, then open a call to see its arguments and result. Knowledge tools show the same short names across harnesses. Open Original tool name to read the recorded name.
+- Long arguments wrap inside the tool panel. Open Original result to read the entire recorded output.
 - A delegated graph task opens with the request. Its full handoff stays in Context. Failed shell commands keep their output in the call so a line of normal output never appears as the failure reason.
 - Returning from a call shows New output only when the conversation changed while you were away.
 

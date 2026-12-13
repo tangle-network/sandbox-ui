@@ -90,7 +90,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         <ExpandedToolDetail part={item.part} />
         {entry.name && item.part.tool !== entry.name &&
           <RecordedText title="Original tool name" raw={entry.name} />}
-        {entry.call.output && entry.call.output !== item.part.state.output &&
+        {entry.call.output &&
           <RecordedText title="Original result" raw={entry.call.output} />}
       </div> : conversation.ended
         ? <p role="alert">This call is missing from the recorded conversation.</p>

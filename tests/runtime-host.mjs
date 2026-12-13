@@ -87,8 +87,10 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
         const at = new Date().toISOString()
         const events = [
           { seq: 0, at, event: handoff },
-          { seq: 1, at, event: { kind: 'text', text: installed.name + '\n\n```json\n' + report + '\n```' } },
-          { seq: 2, at, event: { kind: 'notice', provenance: 'recorded-result', text: report } },
+          { seq: 1, at, event: { kind: 'tool-call', toolCallId: 'inspect', toolName: 'inspect_package', args: { ref: baselineRef } } },
+          { seq: 2, at, event: { kind: 'tool-result', toolCallId: 'inspect', toolName: 'inspect_package', result: report } },
+          { seq: 3, at, event: { kind: 'text', text: installed.name + '\n\n```json\n' + report + '\n```' } },
+          { seq: 4, at, event: { kind: 'notice', provenance: 'recorded-result', text: report } },
         ]
         res.write('event: rows\ndata: ' + JSON.stringify({ alive: false, events }) + '\n\n')
       }

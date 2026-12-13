@@ -24,7 +24,7 @@
 .wr-root :where(button,select) { font-family: inherit; }
 .wr-root :where(button:disabled) { cursor: default; }
 .wr-root :where(button:not(:disabled),select,summary) { cursor: pointer; }
-.wr-root :where(button,a,summary,select,[tabindex]):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.wr-root :where(button,a,summary,select,[tabindex]:not(.wr-map)):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 .wr-root :where(button,a) { transition: color .12s, background-color .12s, border-color .12s; }
 .wr-frame, .wr-inspector, .wr-chat { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
 .wr-frame > p, .wr-problem, .wr-inspector > p { max-height: 20%; overflow: auto; padding: .625rem 1rem; margin: 0 0 .75rem; border-radius: .625rem; background: var(--surface-info-bg); color: var(--surface-info-text); font-size: .875rem; }
@@ -87,8 +87,8 @@
 .wr-map .wr-step-node { justify-content: center; padding: .875rem 1rem .75rem; }
 .wr-map .wr-step-node > div:first-child [title] { font-size: .875rem; }
 .wr-map .wr-step-node > div:first-child [title] + [title] { margin-top: .125rem; font-size: .75rem; }
-.wr-map .react-flow__node:hover [data-recorded] { outline: 2px solid var(--accent-text); outline-offset: 2px; }
-.wr-map .react-flow__node [data-current] { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.wr-map .react-flow__node:hover [data-recorded]:not([data-current]) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.wr-map .react-flow__node [data-current] { background-color: var(--wr-tint); }
 .wr-map .react-flow { --xy-background-color: transparent; }
 .wr-map .react-flow__controls-button { min-width: 2.25rem; min-height: 2.25rem; }
 .wr-map .react-flow__node { cursor: pointer; }
@@ -104,19 +104,19 @@
 .wr-inspector > p { border-radius: 0; margin: 0; padding-inline: var(--wr-pad); }
 @container run-review (max-width: 68rem) { .wr-path > footer { display: none; } }
 .wr-path, .wr-view, .wr-chat > [role="log"], .wr-inspector > header, .wr-empty { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.wr-path, .wr-empty { padding: 1.625rem clamp(.75rem, 1.5cqi, 1.5rem); border-right: 1px solid var(--wr-line); background: color-mix(in srgb, var(--wr-bg) 41%, var(--wr-card)); }
-.wr-path-heading { margin: 0 .5rem 1.5rem; font-size: .8125rem; color: var(--wr-muted); }
+.wr-path, .wr-empty { padding: 1rem clamp(.75rem, 1.5cqi, 1.5rem); border-right: 1px solid var(--wr-line); background: color-mix(in srgb, var(--wr-bg) 41%, var(--wr-card)); }
+.wr-path-heading { margin: 0 .5rem .75rem; font-size: .8125rem; color: var(--wr-muted); }
 .wr-path-heading h2 { font-weight: 600; font-size: 1rem; color: var(--wr-fg); letter-spacing: -.015em; }
 .wr-path ol, .wr-files { padding: 0; list-style: none; }
-.wr-path li { position: relative; }
-.wr-path li + li { margin-top: 1.75rem; }
-.wr-link { position: absolute; display: grid; place-items: end center; height: 1.75rem; bottom: 100%; left: 1.65rem; width: .75rem; color: var(--wr-muted); }
+.wr-path li { position: relative; --wr-gap: 1.25rem; }
+.wr-path li + li { margin-top: var(--wr-gap); }
+.wr-link { position: absolute; display: grid; place-items: end center; height: var(--wr-gap); bottom: 100%; left: 1.625rem; width: .875rem; color: var(--wr-muted); }
 .wr-link::before { content: ""; width: 1px; background: currentColor; position: absolute; top: 0; bottom: .67rem; opacity: .72; }
 .wr-link svg { width: .875rem; height: .875rem; margin-bottom: .0625rem; }
 .wr-path li > button {
   display: grid; align-items: center; grid-template-columns: 2rem minmax(0,1fr) auto; grid-template-rows: auto auto;
-  gap: .2rem .75rem; position: relative; color: var(--wr-fg); width: 100%; text-align: left;
-  background: var(--wr-card); border: 1px solid var(--wr-rule); border-radius: .875rem; padding: .875rem 1rem; box-shadow: var(--shadow-card);
+  gap: .0625rem .75rem; line-height: 1.35; position: relative; color: var(--wr-fg); width: 100%; text-align: left;
+  background: var(--wr-card); border: 1px solid var(--wr-rule); border-radius: .875rem; padding: .5rem 1rem; box-shadow: var(--shadow-card);
 }
 .wr-path li > button:hover { border-color: var(--accent-text); }
 .wr-path li > button[aria-current] { border-color: color-mix(in srgb, var(--accent-text) 65%, var(--wr-rule)); background: var(--wr-tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-text) 8%, transparent); }
@@ -146,6 +146,22 @@
 .wr-inspector nav button[aria-pressed=true] { color: var(--accent-text); border-color: currentColor; }
 .wr-inspector nav button > span { background: color-mix(in srgb, currentColor 8%, transparent); border-radius: .375rem; padding-inline: .375rem; font-size: .75rem; }
 .wr-view { flex: 1; display: flex; flex-direction: column; position: relative; }
+.wr-failure {
+  flex: none; max-height: min(13rem, 36%); overflow: auto; overscroll-behavior: contain;
+  border-bottom: 1px solid var(--wr-line); overflow-wrap: anywhere;
+}
+.wr-failure summary {
+  display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: var(--wr-pad);
+  font-size: .875rem; font-weight: 600; color: var(--surface-danger-text); cursor: pointer;
+}
+.wr-failure summary::-webkit-details-marker { display: none; }
+.wr-failure svg { flex: none; width: 1rem; height: 1rem; }
+.wr-failure summary > svg:last-child { margin-left: auto; color: var(--wr-muted); }
+.wr-failure details:not([open]) summary > svg:last-child { transform: rotate(-90deg); }
+.wr-failure p { padding: 0 var(--wr-pad) .875rem; font-size: .875rem; line-height: 1.5; white-space: pre-wrap; }
+.wr-chat-empty { color: var(--wr-muted); font-size: .875rem; }
+.wr-chat-empty button { display: block; min-height: 2.75rem; color: var(--accent-text); font-weight: 500; }
+.wr-chat-empty button:hover { text-decoration: underline; }
 .wr-chat > [role=log][hidden] { display: none; }
 .wr-call { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; outline: none; }
 .wr-call-bar, .wr-call-body > header { display: flex; align-items: center; gap: .5rem; font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--wr-muted); }
@@ -213,9 +229,22 @@
   .wr-heading[data-notes] > div:first-child { display: contents; }
   .wr-heading[data-notes] .wr-meta { grid-column: 1 / -1; grid-row: 2; }
   .wr-notes-link button { min-height: 2.5rem; }
-  .wr-map .react-flow__controls { display: flex; flex-direction: row; }
-  .wr-map .react-flow__controls-button { min-width: 2.75rem; min-height: 2.75rem; border: 0; }
-  .wr-map .react-flow__panel.top.left button { min-height: 2.5rem; }
+  /* Reserve a row for the controls so panning the map never puts a step underneath
+     them. Clip the renderer instead of the outer React Flow wrapper, which also
+     contains its absolutely positioned panels. */
+  .wr-map .wf-graph { display: grid; grid-template-rows: minmax(0, 1fr) 3.25rem; }
+  .wr-map .react-flow { overflow: visible !important; }
+  .wr-map .react-flow__renderer { overflow: hidden; }
+  .wr-map .react-flow__panel.top.left, .wr-map .react-flow__controls {
+    display: flex; flex-direction: row; top: 100%; bottom: auto; align-items: center;
+    height: 3.25rem; margin: 0; padding: 0 .375rem; box-shadow: none; border-radius: 0;
+    border: 0; border-top: 1px solid var(--wr-line); background: var(--wr-card);
+  }
+  .wr-map .react-flow__panel.top.left { right: 9rem; }
+  .wr-map .react-flow__controls { width: 9rem; }
+  .wr-map .react-flow__controls-button, .wr-map .react-flow__panel.top.left button {
+    min-width: 2.75rem; min-height: 2.75rem; justify-content: center; border: 0; border-radius: .5rem;
+  }
   .wr-actions > button { min-height: 2.75rem; padding-inline: .625rem; font-size: .8125rem; }
   .wr-workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); border-radius: .875rem; }
   .wr-workspace > :is(.wr-inspector,.wr-map) { grid-area: 2 / 1; }
@@ -237,6 +266,9 @@
   .wr-title { gap: .375rem; }
 }
 @container run-review (max-width: 31rem) {
+  .wr-map .react-flow__panel.top.left button { padding: 0; gap: 0; }
+  .wr-map .react-flow__panel.top.left button span { display: none; }
+  .wr-map .react-flow__panel.top.left button svg { width: 1rem; height: 1rem; }
   .wr-actions > button span, .wr-inspector > .wr-step-header .wr-step-heading { display: none; }
   .wr-actions > button { min-width: 2.75rem; padding: 0; }
   .wr-call-bar button { min-height: 2.75rem; min-width: 2.75rem; }

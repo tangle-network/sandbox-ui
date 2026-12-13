@@ -45,13 +45,14 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   })
   const summary = [installed.description, ...Object.keys(installed.exports)].join('\n')
   const report = JSON.stringify({ summary, baselineRef, package: installed }, null, 2)
+  let review
   const checkRun = account => {
     const id = 'check-' + account
     const file = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }
     const checks = agentFiles ? [] : [{ nodeId: id, pass: true, status: 'done', outputs: { files: [file], status: 'retained' } }]
     const workers = [{ id, label: 'Review build', runtime: agentFiles ? 'cli' : 'graph-check', status: 'done' }]
     const routes = agentFiles ? [{ id, from: 'entry', to: workers[0].label, sources: [] }] : undefined
-    const supervisors = [{ id: 'run-' + account, status: 'succeeded', workers, routes }]
+    const supervisors = [review ?? { id: 'run-' + account, status: 'succeeded', workers, routes }]
     const snapshots = [{ root: account, generatedAt: Date.now(), completeness: 'complete', diagnostics: [], supervisors }]
     return 'event: snapshot\ndata: ' + JSON.stringify({ sequence: 1, reset: true, snapshots, checks }) + '\n\nevent: end\ndata: {}\n\n'
   }
@@ -126,6 +127,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   }
   return {
     page, requests, content, aRefresh, baselineRef, report,
+    review: run => { review = run },
     refuse: (target, status) => { if (target === 'file') fileStatus = status; else inventoryStatus = status },
     releaseB: () => { delayedProbe.writeHead(403, { 'content-type': 'application/json' }); delayedProbe.end('{"reason":"B refused"}'); delayedEvents.end(frame('B')); delayedAProbe?.end('{"owner":"Late private A document"}') },
     capture: async name => { if (evidence) { await mkdir(evidence, { recursive: true }); await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }) } },

@@ -6,6 +6,11 @@ import { openHost } from './runtime-host.mjs'
 test('a narrow agent preview returns to the other files, even after a read fails', { timeout: 90_000 }, async () => {
   const host = await openHost({ workflow: true, agentFiles: true }), { page } = host
   try {
+    const requests = []
+    page.on('response', response => {
+      const path = new URL(response.url()).pathname
+      if (path.startsWith('/api/agents/')) requests.push({ path, status: response.status() })
+    })
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /^Files/ }).click()
     const files = page.getByRole('region', { name: 'Retained files', exact: true })
@@ -46,9 +51,11 @@ test('a narrow agent preview returns to the other files, even after a read fails
     const other = files.getByText('package.json', { exact: true })
     await other.waitFor()
     assert.equal(page.url(), list)
+    const denied = page.waitForResponse(res => res.status() === 403 && new URL(res.url()).pathname.endsWith('/file'))
     host.refuse('file', 403)
     await other.click()
     await files.getByRole('alert').filter({ hasText: /403/ }).waitFor()
+    const { reason } = await (await denied).json()
     assert.equal(await download.count(), 0)
     await back.press('Enter')
     host.refuse('file', 200)
@@ -90,6 +97,37 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
     await result.getByRole('button', { name: 'Copy result JSON' }).click()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), host.report)
+
+    // Replay the requests leading up to the denied file as a recorded workflow.
+    const denial = requests.findIndex(({ status }) => status === 403)
+    assert.ok(denial >= 3)
+    const workers = requests.slice(0, denial + 1).map(({ path }, i) => ({
+      id: 'request-' + i, label: path.split('/').at(-1), status: i === denial ? 'down' : 'done', runtime: 'cli',
+    }))
+    const failed = workers.at(-1)
+    failed.reason = reason
+    const routes = workers.map(({ id, label }, i) => ({
+      id, from: workers[i - 1]?.label ?? 'entry', to: label, sources: i ? [workers[i - 1].id] : [],
+    }))
+    host.review({ id: 'history', status: 'failed', workers, routes })
+    await page.goto(new URL('/?review#run=history&step=' + failed.id + '&mode=map', page.url()).href)
+    const current = page.locator('[data-layout="ready"] .react-flow__node [data-current]')
+    await current.waitFor()
+    await page.waitForFunction(el => {
+      const box = el.getBoundingClientRect()
+      return [box.top + 8, box.bottom - 8].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)))
+    }, await current.elementHandle())
+    const toolbar = await page.locator('.wr-map .react-flow').evaluate(map => {
+      const bottom = map.querySelector('.react-flow__renderer').getBoundingClientRect().bottom
+      return Array.from(map.querySelectorAll('.react-flow__panel button'), button => {
+        const box = button.getBoundingClientRect()
+        return box.top >= bottom && box.width >= 44 && box.height >= 44 &&
+          button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+      })
+    })
+    assert.deepEqual(toolbar, [true, true, true, true, true])
+    await current.click()
+    await page.getByRole('region', { name: 'Step failure' }).getByText(reason, { exact: true }).waitFor()
   } finally { await host.close() }
 })
 

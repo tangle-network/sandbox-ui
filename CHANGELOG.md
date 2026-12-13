@@ -1,3 +1,10 @@
+## 11.0.30
+
+- Fit View keeps arrows visible when a recorded workflow wraps to the next row.
+- A failed workflow shows the reason above the selected conversation. Open Timeline to compare step durations or Graph to follow a dependency.
+- Opening a group of tools keeps the heading in view while new messages arrive. Choose New output to follow the conversation again.
+- Keyboard focus marks the tool icon. Tool names match across the conversation and call details. The original name remains available in the call.
+
 ## 11.0.29
 
 - The primitives entry now forwards ItemActions, DataTableNote and DataTableLoading from the shared UI package.

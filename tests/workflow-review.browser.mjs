@@ -168,6 +168,28 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.getByRole('region', { name: 'Timeline' }).waitFor()
     await page.getByRole('button', { name: 'Close run details' }).click()
     await cause.waitFor()
+
+    // The last three requests fold into two rows on a desktop. The turn
+    // between them extends beyond the rightmost card.
+    host.review({
+      id: 'history', status: 'failed', workers: workers.slice(-3),
+      routes: [{ ...routes.at(-3), from: 'entry', sources: [] }, ...routes.slice(-2)],
+      outcome: { kind: 'failed', reason },
+    })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.getByRole('button', { name: 'Graph', exact: true }).click()
+    await current.waitFor()
+    await page.getByRole('button', { name: 'Zoom In' }).click()
+    await page.getByRole('button', { name: 'Fit View', exact: true }).click()
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('.wr-map .react-flow__renderer').getBoundingClientRect()
+      const paths = document.querySelectorAll('.wr-map .react-flow__edge-path')
+      return paths.length === 2 && Array.from(paths).every(path => {
+        const box = path.getBoundingClientRect()
+        return box.left > frame.left && box.right < frame.right && box.top > frame.top && box.bottom < frame.bottom
+      })
+    })
   } finally { await host.close() }
 })
 

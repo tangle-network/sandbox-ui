@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Button } from '@tangle-network/ui/primitives'
+import { delegatedRequest } from './record/prompt-text.js'
+import { RecordedText } from './record/recorded-result.js'
+import { Button, CopyButton } from '@tangle-network/ui/primitives'
 import { Download } from 'lucide-react'
 import { WorkspaceFilesPane } from '../workspace/workspace-files-pane'
 import { CodeView } from '../workbench/code-view'
@@ -58,10 +60,16 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
     transcriptNote: metadata?.coverage?.status === 'missing' ? 'This worker did not record a transcript.' : undefined,
     context: partial || context.length > 0 ? <div className="space-y-3 py-2 text-sm">
       {partial && <p className="m-0 text-muted-foreground">Only part of this conversation was recorded.</p>}
-      {context.map((row, index) => <section key={`${row.at}:${index}`}>
-        <h4 className="mb-1 text-xs font-medium text-muted-foreground">{row.event.provenance === 'system-instructions' ? 'System instructions' : row.event.provenance === 'delegated-input' ? 'Task instructions' : 'Recorded context'}</h4>
-        <p className="m-0 whitespace-pre-wrap break-words">{row.event.text}</p>
-      </section>)}
+      {context.map(({ at, event: { provenance, text = '' } }, index) => {
+        const handoff = provenance === 'delegated-input' && delegatedRequest(text)
+        return <section key={`${at}:${index}`}>
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="mb-1 text-xs font-medium text-muted-foreground">{provenance === 'system-instructions' ? 'System instructions' : provenance === 'delegated-input' ? 'Task instructions' : 'Recorded context'}</h4>
+            {handoff && <CopyButton text={text} label="Copy handoff" aria-label="Copy original handoff" />}
+          </div>
+          {handoff ? <RecordedText title="Original handoff" raw={text} /> : <p className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>}
+        </section>
+      })}
     </div> : undefined,
     files: !entry && selected && !listing && metadata?.files ? (
       <div className="wr-result">

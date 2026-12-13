@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react
 import { AgentConversationView, NewOutputPill, useAgentConversation } from './agent-conversation'
 import type { AgentTranscriptEntry } from './agent-stream'
 import type { LiveRunTransport } from './live'
+import { RecordedText } from './record/recorded-result'
 import { timelineItems } from './record/timeline-items'
 import { useFollowTail } from './use-follow-tail'
 
@@ -83,6 +84,8 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         </header>
         {entry.call.status === 'running' && <p role="status">{conversation.ended ? 'Result not captured' : 'Waiting for the result…'}</p>}
         <ExpandedToolDetail part={item.part} />
+        {entry.call.output && entry.call.output !== item.part.state.output &&
+          <RecordedText title="Original result" raw={entry.call.output} />}
       </div> : conversation.ended
         ? <p role="alert">This call is missing from the recorded conversation.</p>
         : <p role="status">{conversation.stream.error ? 'Reconnecting…' : 'Loading the recorded call…'}</p>}

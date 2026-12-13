@@ -27,12 +27,16 @@ export function RecordedResult({ result }: { result: RecordedJson }) {
     </p>}
     {long && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
       className="link-button mr-4 min-h-9 text-sm">{expanded ? 'Shorter' : 'Full summary'}</button>}
-    <details className="mt-1 min-w-0">
-      <summary className="cursor-pointer py-2 text-muted-foreground hover:text-foreground">Result JSON</summary>
-      <pre tabIndex={0} aria-label="Result JSON"
-        className="m-0 max-h-[min(22rem,40dvh)] overflow-auto overscroll-contain whitespace-pre-wrap rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">
-        {raw}
-      </pre>
-    </details>
+    <RecordedText title="Result JSON" raw={raw} />
   </section>
+}
+
+export function RecordedText({ title, raw }: { title: string; raw: string }) {
+  return <details className="mt-1 min-w-0">
+    <summary className="cursor-pointer py-2 text-muted-foreground hover:text-foreground">{title}</summary>
+    <pre tabIndex={0} aria-label={title}
+      className="m-0 max-h-[min(22rem,40dvh)] overflow-auto overscroll-contain whitespace-pre-wrap rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">
+      {raw}
+    </pre>
+  </details>
 }

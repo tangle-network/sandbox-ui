@@ -45,6 +45,10 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   })
   const summary = [installed.description, ...Object.keys(installed.exports)].join('\n')
   const report = JSON.stringify({ summary, baselineRef, package: installed }, null, 2)
+  const request = 'Review the package and its public exports.'
+  const intake = { json: { request, baselineRef } }
+  const handoff = { kind: 'notice', provenance: 'delegated-input',
+    text: 'Request from intake\n' + JSON.stringify({ from: { node: 'intake', result: intake }, evidence: { intake } }, null, 2) }
   let review
   const checkRun = account => {
     const id = 'check-' + account
@@ -82,6 +86,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
       if (agentFiles && account === 'A') {
         const at = new Date().toISOString()
         const events = [
+          { seq: 0, at, event: handoff },
           { seq: 1, at, event: { kind: 'text', text: installed.name + '\n\n```json\n' + report + '\n```' } },
           { seq: 2, at, event: { kind: 'notice', provenance: 'recorded-result', text: report } },
         ]
@@ -97,7 +102,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
       const entry = entries.find(item => item.path === url.searchParams.get('path'))
       const file = entry && { ...entry, content: entry.path === 'package.json' ? manifest : content }
       if (file?.before) file.before = { ...file.before, content: '' }
-      return json({ coverage: { status: 'complete', source: 'actual-http' }, files: { scope: 'workspace', complete: true, entries }, file }, 200, etag)
+      return json({ coverage: { status: 'complete', source: 'actual-http' }, context: agentFiles ? [{ event: handoff }] : [], files: { scope: 'workspace', complete: true, entries }, file }, 200, etag)
     }
     if (path === '/styles.css') { res.setHeader('content-type', 'text/css'); return res.end(await readFile(resolve(assets, 'styles.css'))) }
     const chunk = chunks.get(path.slice(1)); if (chunk !== undefined) { res.setHeader('content-type', path.endsWith('.css') ? 'text/css' : 'text/javascript'); return res.end(chunk) }
@@ -126,7 +131,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     await page.getByRole('link', { name: 'Download', exact: true }).waitFor()
   }
   return {
-    page, requests, content, aRefresh, baselineRef, report,
+    page, requests, content, aRefresh, baselineRef, report, request, handoff,
     review: run => { review = run },
     refuse: (target, status) => { if (target === 'file') fileStatus = status; else inventoryStatus = status },
     releaseB: () => { delayedProbe.writeHead(403, { 'content-type': 'application/json' }); delayedProbe.end('{"reason":"B refused"}'); delayedEvents.end(frame('B')); delayedAProbe?.end('{"owner":"Late private A document"}') },

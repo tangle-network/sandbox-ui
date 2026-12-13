@@ -6,7 +6,7 @@ import { InlineThinkingItem } from '@tangle-network/ui/run/inline-thinking-item'
 import type { ToolCallType } from '@tangle-network/ui/run'
 import type { ToolPart } from '@tangle-network/ui/types'
 import { getToolCategory, getToolDisplayMetadata } from '@tangle-network/ui/utils'
-import { promptText } from './prompt-text.js'
+import { delegatedRequest, promptText } from './prompt-text.js'
 import { precedingProse, RecordedResult } from './recorded-result.js'
 import type { AgentTranscriptEntry } from '../agent-stream.js'
 
@@ -41,17 +41,22 @@ const inputOf = (raw: string | undefined): unknown => {
     return raw
   }
 }
-/** A failure reads as its message: `{"error":"File not found: x"}` is `File not found: x`. */
-const failureText = (text: string) => {
-  let body = text
+/** A shell failure can start with ordinary output. Keep it in the command, never as a diagnosis. */
+function toolResult(output: string | undefined, status: ToolPart['state']['status'], name: string) {
+  if (status !== 'error') return output === undefined ? {} : { output }
+  const shell = getToolCategory(name) === 'command'
+  let body = output ?? ''
   try {
-    const value = JSON.parse(text) as { error?: unknown; message?: unknown }
+    const value = JSON.parse(body) as { error?: unknown; message?: unknown }
+    if (shell && typeof value?.error === 'string' && Object.keys(value).length === 1) return { output: value.error }
     const said = typeof value?.error === 'string' ? value.error : typeof value?.message === 'string' ? value.message : undefined
     if (said) body = said
   } catch {
     /* Plain text. */
   }
-  return (body.split('\n').find((line) => line.trim()) ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+  if (shell) return { output }
+  const first = (body.split('\n').find((line) => line.trim()) ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+  return { output, error: first || 'The call failed.' }
 }
 /** The argument text shown on a collapsed call row, or the absence of it. */
 const argsLabel = (input: string | undefined) => input === undefined ? 'args not captured' : /^\s*(\{\s*\}|null)?\s*$/.test(input) ? 'empty args' : null
@@ -62,8 +67,7 @@ function toolItem(id: string, call: ToolCall, output: string | undefined, state:
   const note = state === 'missing' && !live ? 'Result not captured' : undefined
   const duration = durationMs !== null && durationMs >= 0 ? durationMs : undefined
   const part: ToolPart = { type: 'tool', id, tool: name, state: {
-    status, input: inputOf(call.input), ...(output !== undefined ? { output } : {}),
-    ...(status === 'error' ? { error: failureText(output ?? '') || 'The call failed.' } : {}),
+    status, input: inputOf(call.input), ...toolResult(output, status, name),
     ...(duration !== undefined ? { time: { start: 0, end: duration } } : {}),
     metadata: { ...(note ? { note } : {}), ...(cost !== undefined ? { costUsd: cost } : {}) },
   } }
@@ -108,7 +112,8 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
     if (idle) return idleItem(entry.id, idle.map((event) => ({ id: event.id, ...(Number.isFinite(event.at) ? { at: new Date(event.at).toISOString() } : {}), text: (event as Extract<AgentTranscriptEntry, { kind: 'message' }>).content })))
     if (entry.kind === 'message') {
       if (entry.result) return { id: entry.id, kind: 'custom', content: <RecordedResult result={entry.result} /> }
-      const body = entry.role === 'user' ? promptText(entry.content) : entry.content
+      const request = entry.provenance === 'delegated-input' ? delegatedRequest(entry.content) : undefined
+      const body = entry.role === 'user' ? request ?? promptText(entry.content) : entry.content
       const short = entry.role === 'user' && opened && !opened.has(`prompt:${entry.id}`) && body.length > 280
       return { id: entry.id, kind: 'message', role: entry.role, content: short ? `${body.slice(0, 280).trimEnd()}…` : body, isStreaming: streaming && index === rows.length - 1, ...(entry.role === 'user' ? { ...(opened ? {} : { collapsedLines: 6 }), ...(Number.isFinite(entry.at) ? { timestamp: new Date(entry.at) } : {}) } : {}) }
     }

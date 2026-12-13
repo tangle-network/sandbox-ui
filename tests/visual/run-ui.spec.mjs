@@ -149,6 +149,12 @@ for (const theme of ['dark', 'light']) for (const width of [1280, 390]) test(`se
     expect(await fold.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
   }
   await expect(first).toContainText('knowledge read')
+  await expect(inspector.getByText('1 failed', { exact: true })).toBeVisible()
+  await expect(inspector.getByText(/running 14 tests/)).not.toBeVisible()
+  await first.click()
+  await inspector.getByRole('button', { name: /^Shell/ }).click()
+  await expect(inspector.getByText(/checkout_boundary \.\.\. FAILED/).first()).toBeVisible()
+  await first.click()
   await expect(inspector.getByText(/mcp__|agent[-_]runtime[-_]coordination|"result"/)).toHaveCount(0)
   await last.click()
   await inspector.getByRole('button', { name: /^knowledge record/ }).click()

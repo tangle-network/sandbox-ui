@@ -98,6 +98,18 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await result.getByRole('button', { name: 'Copy result JSON' }).click()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), host.report)
 
+    await log.getByText(host.request, { exact: true }).waitFor()
+    assert.ok(!(await log.innerText()).includes('Request from intake'))
+    await page.getByRole('button', { name: 'Context', exact: true }).click()
+    const context = page.getByRole('region', { name: 'Context', exact: true })
+    await context.getByText('Original handoff', { exact: true }).click()
+    const original = context.getByLabel('Original handoff', { exact: true })
+    assert.equal(await original.textContent(), host.handoff.text)
+    assert.ok(await original.evaluate(el => el.clientHeight > 0 && el.clientHeight <= innerHeight / 2 &&
+      el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth))
+    await context.getByRole('button', { name: 'Copy original handoff' }).click()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), host.handoff.text)
+
     // Replay the requests leading up to the denied file as a recorded workflow.
     const denial = requests.findIndex(({ status }) => status === 403)
     assert.ok(denial >= 3)

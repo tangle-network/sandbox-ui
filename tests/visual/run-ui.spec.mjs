@@ -142,17 +142,18 @@ for (const theme of ['dark', 'light']) for (const width of [1280, 390]) test(`se
   // The conversation is the body; the recorded facts wait, closed, in Details, without the header's tokens.
   await expect(inspector.getByText('I could not finish the fix inside the budget.', { exact: false })).toBeVisible()
   // Back-to-back calls fold into one named row; no raw server-prefixed tool name or argument JSON reads inline.
-  const first = inspector.getByRole('button', { name: /^Ran 5 tools · / })
-  const last = inspector.getByRole('button', { name: /^Ran 2 tools · knowledge record, submit result/ })
+  const first = inspector.getByRole('button', { name: /^5 calls · / })
+  const last = inspector.getByRole('button', { name: /^2 calls · knowledge record, submit result/ })
   for (const fold of [first, last]) {
     await expect(fold).toBeVisible()
     expect(await fold.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
   }
   await expect(first).toContainText('knowledge read')
+  await expect(first).not.toContainText('cargo test')
   await expect(inspector.getByText('1 failed', { exact: true })).toBeVisible()
   await expect(inspector.getByText(/running 14 tests/)).not.toBeVisible()
   await first.click()
-  await inspector.getByRole('button', { name: /^Shell/ }).click()
+  await inspector.getByRole('button', { name: /^Shell.*cargo test/ }).click()
   await expect(inspector.getByText(/checkout_boundary \.\.\. FAILED/).first()).toBeVisible()
   await first.click()
   await expect(inspector.getByText(/mcp__|agent[-_]runtime[-_]coordination|"result"/)).toHaveCount(0)

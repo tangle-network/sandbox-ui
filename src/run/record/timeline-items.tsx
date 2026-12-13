@@ -72,8 +72,8 @@ function toolItem(id: string, call: ToolCall, output: string | undefined, state:
     metadata: { ...(note ? { note } : {}), ...(cost !== undefined ? { costUsd: cost } : {}) },
   } }
   const known = KIT_TOOLS.has(name.toLowerCase()), meta = getToolDisplayMetadata(part)
-  // A kit tool's subject (a path, a command) and absent arguments read inline; another tool's arguments wait in its opened row.
-  const detail = argsLabel(call.input) ?? (known && meta.description || undefined)
+  // Each tool row already derives its subject from the captured input. Keep commands and paths out of the group heading.
+  const detail = argsLabel(call.input)
   return { id, kind: 'tool', part, call: { id, type: TYPES[name.toLowerCase()] ?? 'unknown', label: known ? meta.title : toolLabel(name), status: status === 'error' ? 'error' : status === 'running' ? 'running' : 'success', ...(detail ? { detail } : {}), ...(duration !== undefined ? { duration } : {}) } }
 }
 
@@ -128,7 +128,7 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
   }), streaming)
 }
 
-/** Back-to-back tool calls (and the reasoning between them) fold into one row that names them, "Ran 6 tools · Read ×3,
+/** Back-to-back tool calls (and the reasoning between them) fold into one row that names them, "6 calls · Read ×3,
  *  knowledge record"; their arguments and results open with it, so the agent's own words stay the conversation. A live
  *  agent's newest call stays its own row so the reader sees what is running now. */
 function foldTools(items: AgentTimelineItem[], streaming: boolean): AgentTimelineItem[] {
@@ -140,8 +140,8 @@ function foldTools(items: AgentTimelineItem[], streaming: boolean): AgentTimelin
     if (tools.length > 1) {
       const counts = new Map<string, number>()
       for (const tool of tools) counts.set(tool.call.label, (counts.get(tool.call.label) ?? 0) + 1)
-      const names = [...counts].map(([name, n]) => n > 1 ? `${name} ×${n}` : name), more = names.length - 3
-      out.push({ id: `fold:${run[0]!.id}`, kind: 'fold', items: run, summary: `Ran ${tools.length} tools · ${names.slice(0, 3).join(', ')}${more > 0 ? ` +${more} more` : ''}` })
+      const names = [...counts].map(([name, n]) => n > 1 && counts.size > 1 ? `${name} ×${n}` : name), more = names.length - 3
+      out.push({ id: `fold:${run[0]!.id}`, kind: 'fold', items: run, summary: `${tools.length} calls · ${names.slice(0, 3).join(', ')}${more > 0 ? ` +${more} more` : ''}` })
     } else out.push(...run)
     out.push(...open)
     run = []

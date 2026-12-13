@@ -20,6 +20,8 @@ export interface AgentStreamRow {
     toolName?: string
     args?: unknown
     result?: unknown
+    status?: "ok" | "error"
+    error?: { type: string; message: string }
     isError?: boolean
     atBasis?: string
     durationMs?: number
@@ -278,13 +280,14 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       // measures duration and must not backdate output to before it was available.
       const started = existing?.at ?? at
       const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
-      const error = event.isError || (!event.nativeScope && failed(event.result))
+      const error = event.isError || (!event.nativeScope && (event.status === "error" || (event.status === undefined && failed(event.result))))
+      const output = event.result === null ? "null" : textOf(event.result ?? event.error)
       next[index] = {
         ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
         name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
           status: !done ? "running" : error ? "error" : "success",
-          ...(done ? { output: textOf(event.result), duration } : {}) },
+          ...(done ? { output, duration } : {}) },
       }
       byId().set(sourceId, index)
     } else if (event.text) next.push({ ...base, kind: "notice", text: event.text })

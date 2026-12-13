@@ -24,7 +24,7 @@
 .wr-root :where(button,select) { font-family: inherit; }
 .wr-root :where(button:disabled) { cursor: default; }
 .wr-root :where(button:not(:disabled),select,summary) { cursor: pointer; }
-.wr-root :where(button,a,summary,select,[tabindex]:not(.wr-map)):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.wr-root :where(button,a,summary,select,[tabindex]:not(.wr-map)):not(:where([data-run-row-trigger])):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 .wr-root :where(button,a) { transition: color .12s, background-color .12s, border-color .12s; }
 .wr-frame, .wr-inspector, .wr-chat { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
 .wr-frame > p, .wr-problem, .wr-inspector > p { max-height: 20%; overflow: auto; padding: .625rem 1rem; margin: 0 0 .75rem; border-radius: .625rem; background: var(--surface-info-bg); color: var(--surface-info-text); font-size: .875rem; }
@@ -151,13 +151,6 @@
 .wr-failure button { min-height: 2rem; color: var(--accent-text); }
 .wr-timeline-link { color: var(--accent-text); min-height: 2rem; }
 .wr-timeline-link:hover { text-decoration: underline; text-underline-offset: .1875rem; }
-/* Keep the keyboard indicator on the activity glyph, inside its clipped row. */
-.wr-chat [data-run-row] button:focus-visible:has([data-run-row-glyph]) {
-  outline: none; box-shadow: none; background: var(--wr-tint);
-}
-.wr-chat [data-run-row] button:focus-visible > span:has([data-run-row-glyph]) {
-  outline: 2px solid var(--accent-text); border-radius: .375rem; color: var(--accent-text);
-}
 .wr-chat-empty { color: var(--wr-muted); font-size: .875rem; }
 .wr-chat-empty button { display: block; min-height: 2.75rem; color: var(--accent-text); font-weight: 500; }
 .wr-chat-empty button:hover { text-decoration: underline; }

@@ -117,6 +117,15 @@ test('a narrow agent preview returns to the other files, even after a read fails
       const box = el.getBoundingClientRect()
       return [box.top + 8, box.bottom - 8].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)))
     }, await current.elementHandle())
+    const toolbar = await page.locator('.wr-map .react-flow').evaluate(map => {
+      const bottom = map.querySelector('.react-flow__renderer').getBoundingClientRect().bottom
+      return Array.from(map.querySelectorAll('.react-flow__panel button'), button => {
+        const box = button.getBoundingClientRect()
+        return box.top >= bottom && box.width >= 44 && box.height >= 44 &&
+          button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+      })
+    })
+    assert.deepEqual(toolbar, [true, true, true, true, true])
     await current.click()
     await page.getByRole('region', { name: 'Step failure' }).getByText(reason, { exact: true }).waitFor()
   } finally { await host.close() }

@@ -133,7 +133,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
       {selected === 'Result' && <StepResult step={step} />}
       {selected === 'Files' && (inspection.files ?? <StepFiles step={step} selected={file} select={id => select('Files', id)} api={api} fetcher={transport?.fetch} />)}
       {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote}
-        call={call} onCall={position => navigate({ step: step.id, tab: 'Conversation', file, call: position })} />}
+        call={call} onData={() => select('Data')} onCall={position => navigate({ step: step.id, tab: 'Conversation', file, call: position })} />}
       {selected === 'Context' && <div className="wr-result">{inspection.context}</div>}
       {selected === 'Log' && <section className="wr-result">{check?.truncated && <p>Showing the end of the log.</p>}<pre className="wr-plain">{check?.tail}</pre></section>}
       {selected === 'Data' && <RawResult step={step} />}

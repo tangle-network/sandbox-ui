@@ -2708,10 +2708,11 @@ export function WorkflowCanvas({
                 }}
                 aria-pressed={userCompact}
                 title={userCompact ? "Expand nodes" : "Collapse nodes"}
+                aria-label={userCompact ? "Expand" : "Compact"}
                 className="flex items-center gap-1 rounded-md border border-border bg-card/80 px-2 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur transition hover:text-foreground"
               >
                 {userCompact ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
-                {userCompact ? "Expand" : "Compact"}
+                <span>{userCompact ? "Expand" : "Compact"}</span>
               </button>
               <button
                 type="button"
@@ -2723,7 +2724,7 @@ export function WorkflowCanvas({
                 className="flex items-center gap-1 rounded-md border border-border bg-card/80 px-2 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur transition hover:text-foreground"
               >
                 {fullscreen ? <Shrink size={12} /> : <Expand size={12} />}
-                {fullscreen ? "Exit" : "Full screen"}
+                <span>{fullscreen ? "Exit" : "Full screen"}</span>
               </button>
             </Panel>
           </>

@@ -15,6 +15,7 @@ type Props = {
   silent?: string
   call?: string
   onCall?: (position?: string) => void
+  onData?: () => void
 }
 
 // Sequence and time identify a call in this worker without putting arguments or provider IDs into a link.
@@ -22,7 +23,7 @@ function position(entry: Call) {
   return Number.isSafeInteger(entry.seq) && Number.isFinite(new Date(entry.at).getTime()) ? `${entry.seq}.${entry.at}` : undefined
 }
 
-export function Conversation({ url, transport, silent, call, onCall }: Props) {
+export function Conversation({ url, transport, silent, call, onCall, onData }: Props) {
   const conversation = useAgentConversation(url + '/stream', transport?.openEventSource, { silent })
   const calls = useMemo(() => conversation.shown.filter((entry): entry is Call => entry.kind === 'tool' && !!position(entry)), [conversation.shown])
   const indices = useMemo(() => new Map(calls.map((entry, index) => [entry.id, index])), [calls])
@@ -45,9 +46,13 @@ export function Conversation({ url, transport, silent, call, onCall }: Props) {
     opened.current = !!call
   }, [call])
 
+  const only = conversation.shown.length === 1 ? conversation.shown[0] : undefined
+  const missing = conversation.ended && only?.kind === 'notice' && !only.isError && only.provenance === 'capture-unavailable'
   return <div className="wr-chat">
     <div role="log" aria-label="Conversation" ref={scroller} tabIndex={-1} hidden={!!call}>
-      <AgentConversationView conversation={conversation} renderToolActions={onCall && (part => {
+      {missing ? <p className="wr-chat-empty">No messages are available in this conversation.
+        {onData && <button type="button" onClick={onData}>View step data</button>}
+      </p> : <AgentConversationView conversation={conversation} renderToolActions={onCall && (part => {
         const index = indices.get(part.id)
         if (index === undefined) return null
         const target = calls[index]!
@@ -56,7 +61,7 @@ export function Conversation({ url, transport, silent, call, onCall }: Props) {
           onClick={e => { e.stopPropagation(); returnTo.current = e.currentTarget; onCall(position(target)) }}>
           <ArrowUpRight aria-hidden="true" />
         </button>
-      })} />
+      })} />}
     </div>
     {!call && <NewOutputPill unseen={unseen} onJump={jump} />}
     {call && onCall && <div className="wr-call" role="region" aria-label="Tool call"

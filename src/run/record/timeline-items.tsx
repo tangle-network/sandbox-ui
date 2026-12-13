@@ -111,7 +111,11 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
     }
     if (entry.kind === 'tool') return toolItem(entry.id, { id: entry.id, name: entry.name ?? entry.call.label, input: entry.input === undefined ? entry.call.detail : typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input) }, entry.call.output, entry.call.status === 'error' ? 'error' : entry.call.status === 'running' ? streaming ? 'pending' : 'missing' : 'returned', entry.call.duration ?? null, streaming, entry.costUsd)
     if (entry.kind === 'notice' && entry.isError) return { id: entry.id, kind: 'status', tone: 'error', label: 'Execution error', detail: entry.text }
-    if (entry.kind === 'notice') return { id: entry.id, kind: 'custom', content: <p className="text-xs text-muted-foreground">{entry.text}</p> }
+    if (entry.kind === 'notice') {
+      const text = entry.provenance === 'capture-unavailable' && entry.text === 'Full conversation capture has not been verified in this progress tail.'
+        ? 'This conversation may be incomplete.' : entry.text
+      return { id: entry.id, kind: 'custom', content: <p className="text-xs text-muted-foreground">{text}</p> }
+    }
     return { id: `reasoning:${entry.id}`, kind: 'custom', content: <InlineThinkingItem part={{ type: 'reasoning', text: entry.text }} defaultOpen={false} openWhileActive={false} /> }
   }), streaming)
 }

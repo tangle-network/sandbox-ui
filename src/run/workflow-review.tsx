@@ -6,6 +6,7 @@ import { Markdown } from '@tangle-network/ui/markdown'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
 import { shortModel } from '../workflows/naming'
+import { Clamped } from './clamped-text'
 import { Conversation } from './workflow-conversation'
 import { useLiveInspection } from './live-inspection'
 import type { LiveRunTransport } from './live'
@@ -24,7 +25,6 @@ const date = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : undefined
 
 function Summary({ step }: { step: Step }) {
-  if (step.status === 'failed') return <>{step.check?.reason || step.worker.reason || 'Failed'}</>
   if (step.patch) return <>{step.patch.name}</>
   if (step.suites.length) {
     const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
@@ -38,7 +38,7 @@ function Summary({ step }: { step: Step }) {
 }
 
 type Navigation = { steps: Step[]; selected: Step; choose: (id: string) => void; now: number }
-function Navigation({ steps, selected, choose, now, run }: Navigation & { run: Supervisor }) {
+function Navigation({ steps, selected, choose, now }: Navigation) {
   const index = steps.indexOf(selected)
   const path = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -64,6 +64,7 @@ function Navigation({ steps, selected, choose, now, run }: Navigation & { run: S
           <button type="button" data-step={step.id} aria-current={selected === step ? 'step' : undefined} onClick={() => choose(step.id)}>
             <span className="wr-point" data-status={step.status}><RunStatusIcon status={step.status} /></span>
             <span className="wr-step-name">{step.label}</span>
+            {step.status === 'failed' && <span className="sr-only">Failed</span>}
             <span className="wr-time">{elapsed(took)}</span>
             <span className={step.patch ? "wr-summary" : "wr-summary wr-summary-wide"}><Summary step={step} /></span>
             {step.patch && <span className="wr-stat"><b>+{step.patch.added}</b> <b>−{step.patch.removed}</b></span>}
@@ -71,7 +72,6 @@ function Navigation({ steps, selected, choose, now, run }: Navigation & { run: S
           </button>
         </li>
       })}</ol>
-      {steps.length > 1 && steps.length <= 4 && <footer><Timing {...{ run, steps, choose, now }} /></footer>}
     </nav>
     <nav className="wr-compact" aria-label="Choose step">
       <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
@@ -109,9 +109,9 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
     <header className="wr-step-header">
       <div className="wr-step-heading">
         <h2>{step.label}</h2>
-        <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
+        {step.status !== runStatus(run.status) && <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
           {step.status === 'failed' ? 'Failed' : check?.pass === true ? 'Passed' : workflowLabel(worker.status)}
-        </span>
+        </span>}
       </div>
       {parents.length > 0 && <div className="wr-parents">
         {step.delegatedBy ? 'Delegated by' : patch && parents.length === 1 ? 'View patch' : 'From'}
@@ -124,12 +124,11 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
     </header>
     {inspection.status}
     <div className="wr-view" key={selected} tabIndex={0} role="region" aria-label={selected}>
-      {selected === 'Conversation' && step.status === 'failed' && <section className="wr-failure" aria-label="Step failure">
-        <details open>
-          <summary><RunStatusIcon status="failed" />Failure details<ChevronDown aria-hidden="true" /></summary>
-          <p>{worker.reason?.trim() ? worker.reason : 'No failure reason was recorded for this step.'}</p>
-        </details>
-      </section>}
+      {selected === 'Conversation' && !call && step.status === 'failed' &&
+        <section className="wr-failure" aria-label="Step failure">
+          <RunStatusIcon status="failed" />
+          <Clamped text={worker.reason?.trim() || 'No failure reason was recorded for this step.'} lines={2} />
+        </section>}
       {selected === 'Result' && <StepResult step={step} />}
       {selected === 'Files' && (inspection.files ?? <StepFiles step={step} selected={file} select={id => select('Files', id)} api={api} fetcher={transport?.fetch} />)}
       {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote}
@@ -146,15 +145,18 @@ const colors = {
   waiting: 'var(--surface-warning-text)', 'needs-you': 'var(--surface-warning-text)', unknown: 'var(--wr-muted)',
 }
 
-function Timing({ run, steps, now, choose }: Pick<Navigation, 'steps' | 'now' | 'choose'> & { run: Supervisor }) {
-  const lanes = steps.flatMap(({ id, label, worker, status, active }) => {
+function timeline(run: Supervisor, steps: Step[], now: number) {
+  return steps.flatMap(({ id, label, worker, status, active }) => {
     const start = duration(run.startedAt, worker.startedAt)
     const end = duration(run.startedAt, worker.endedAt, active ? now : undefined)
     if (start === undefined || end === undefined || end <= start) return []
     return [{ id, label, spans: [{ start, end, state: status }], detail: [workflowLabel(worker.status)] }]
   })
+}
+
+function Timing({ lanes, choose }: { lanes: ReturnType<typeof timeline>; choose: Navigation['choose'] }) {
   if (!lanes.length) return null
-  return <section className="wr-timing">
+  return <section className="wr-timing" aria-label="Timeline">
     <div className="wr-title"><h3>Timeline</h3></div>
     <Gantt lanes={lanes} onSelect={choose} colors={colors} maxHeight={280} axis={ms => formatSpanDuration(ms)} span={(a, b) => formatSpanDuration(b - a)} />
   </section>
@@ -193,8 +195,8 @@ function RunNotes({ run: { outcome, lastRoute, reason }, partialHistory, steps, 
   </section>
 }
 
-function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, choose, now, close }:
-  Host & Pick<Navigation, 'steps' | 'now' | 'choose'> & { close?: () => void }) {
+function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, choose, lanes, close }:
+  Host & Pick<Navigation, 'steps' | 'choose'> & { lanes: ReturnType<typeof timeline>; close?: () => void }) {
   const [supervisor, setSupervisor] = useState(false)
   const [source, setSource] = useState(false)
   const root = encodeURIComponent(run.id)
@@ -212,8 +214,8 @@ function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, cho
     {supervisor && inspection.status}
     <div className="wr-view" key={String(supervisor)} tabIndex={0}>
       {supervisor ? <Conversation url={url} transport={transport} silent={inspection.transcriptNote} /> : <div className="wr-result">
+        <Timing {...{ lanes, choose }} />
         <RunNotes {...{ run, partialHistory, steps, choose }} />
-        <Timing {...{ run, steps, choose, now }} />
         {run.task && run.task !== run.id && <section>
           <div className="wr-title">
             <h3>Instructions</h3>
@@ -251,7 +253,10 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
   const outcome = run.outcome?.kind
   const statusLabel = run.status === 'no-winner' ? 'No result selected' : workflowLabel(run.status)
   const stopped = outcome === 'no-winner' || outcome === 'failed'
-  const notes = partialHistory ? 'Partial history' : stopped ? 'Why it stopped' : run.lastRoute || run.reason ? 'Run notes' : undefined
+  const lanes = timeline(run, steps, now)
+  const notes = partialHistory ? 'Partial history'
+    : stopped ? selected?.status === 'failed' ? undefined : 'Why it stopped'
+    : run.lastRoute || run.reason ? 'Run notes' : undefined
   const frame = useRef<HTMLDivElement>(null)
   const priorMode = useRef(mode)
   const returnMode = useRef<'map' | 'step'>('step')
@@ -280,7 +285,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
     if (details) closeDetails()
     else show('step')
   }}>
-    <header className="wr-heading" data-notes={notes ? true : undefined}>
+    <header className="wr-heading" data-notes={notes || lanes.length ? true : undefined}>
       <div>
         <h1>{title || 'Workflow run'}</h1>
         <div className="wr-meta">
@@ -294,7 +299,9 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
               {notes}{details ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
             </button> : notes}
           </span>}
-          {total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
+          {!details && selected && lanes.length ? <button type="button" className="wr-timeline-link"
+            onClick={() => show('details')}><Clock3 />Timeline{total !== undefined && <> · {elapsed(total)}</>}</button>
+            : total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
           {started && <time dateTime={run.startedAt}>{started}</time>}
         </div>
       </div>
@@ -310,7 +317,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
     {notice}
     {picked && picked !== selected?.id && !isOpen(run.status) && <p role="alert">The linked step isn’t in this run.</p>}
     <div className="wr-workspace" data-view={selected ? mode : 'details'}>
-      {selected ? <Navigation {...{ steps, selected, choose, now, run }} /> : <div className="wr-empty"><ListTree />No steps recorded yet.</div>}
+      {selected ? <Navigation {...{ steps, selected, choose, now }} /> : <div className="wr-empty"><ListTree />No steps recorded yet.</div>}
       {selected && <Inspector {...host} {...{ location, navigate }} hidden={mode !== 'step'} key={selected.id} {...{ steps, selected, choose }} />}
       {(mapLoaded || graph) && selected && <section className="wr-map" inert={!graph} tabIndex={-1} aria-label="Execution graph">
         <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. Select a step to inspect its result.</p>}>
@@ -319,7 +326,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
           </Suspense>
         </GraphErrorBoundary>
       </section>}
-      {(details || !selected) && <RunDetails {...host} {...{ steps, choose, now }} close={selected ? closeDetails : undefined} />}
+      {(details || !selected) && <RunDetails {...host} {...{ steps, choose, lanes }} close={selected ? closeDetails : undefined} />}
     </div>
   </div>
 }

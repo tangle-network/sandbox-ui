@@ -9,7 +9,10 @@ test('a narrow agent preview returns to the other files, even after a read fails
     const requests = []
     page.on('response', response => {
       const path = new URL(response.url()).pathname
-      if (path.startsWith('/api/agents/')) requests.push({ path, status: response.status() })
+      if (path.startsWith('/api/agents/')) requests.push({
+        path, status: response.status(), startedAt: new Date(response.request().timing().startTime).toISOString(),
+        endedAt: new Date().toISOString(),
+      })
     })
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /^Files/ }).click()
@@ -126,15 +129,19 @@ test('a narrow agent preview returns to the other files, even after a read fails
     // Replay the requests leading up to the denied file as a recorded workflow.
     const denial = requests.findIndex(({ status }) => status === 403)
     assert.ok(denial >= 3)
-    const workers = requests.slice(0, denial + 1).map(({ path }, i) => ({
+    const workers = requests.slice(0, denial + 1).map(({ path, startedAt, endedAt }, i) => ({
       id: 'request-' + i, label: path.split('/').at(-1), status: i === denial ? 'down' : 'done', runtime: 'cli',
+      startedAt, endedAt,
     }))
     const failed = workers.at(-1)
     failed.reason = reason
     const routes = workers.map(({ id, label }, i) => ({
       id, from: workers[i - 1]?.label ?? 'entry', to: label, sources: i ? [workers[i - 1].id] : [],
     }))
-    host.review({ id: 'history', status: 'failed', workers, routes })
+    host.review({
+      id: 'history', status: 'failed', workers, routes, outcome: { kind: 'failed', reason },
+      startedAt: workers[0].startedAt, completedAt: failed.endedAt,
+    })
     await page.goto(new URL('/?review#run=history&step=' + failed.id + '&mode=map', page.url()).href)
     const current = page.locator('[data-layout="ready"] .react-flow__node [data-current]')
     await current.waitFor()
@@ -152,7 +159,37 @@ test('a narrow agent preview returns to the other files, even after a read fails
     })
     assert.deepEqual(toolbar, [true, true, true, true, true])
     await current.click()
-    await page.getByRole('region', { name: 'Step failure' }).getByText(reason, { exact: true }).waitFor()
+    const cause = page.getByRole('region', { name: 'Step failure' }).getByText(reason, { exact: true })
+    await cause.waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Why it stopped' }).count(), 0)
+    assert.equal(await page.locator('.wr-step-heading .wr-status').count(), 0)
+    assert.equal(await page.getByRole('region', { name: 'Timeline' }).count(), 0)
+    await page.getByRole('button', { name: /^Timeline/ }).click()
+    await page.getByRole('region', { name: 'Timeline' }).waitFor()
+    await page.getByRole('button', { name: 'Close run details' }).click()
+    await cause.waitFor()
+
+    // The last three requests fold into two rows on a desktop. The turn
+    // between them extends beyond the rightmost card.
+    host.review({
+      id: 'history', status: 'failed', workers: workers.slice(-3),
+      routes: [{ ...routes.at(-3), from: 'entry', sources: [] }, ...routes.slice(-2)],
+      outcome: { kind: 'failed', reason },
+    })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.getByRole('button', { name: 'Graph', exact: true }).click()
+    await current.waitFor()
+    await page.getByRole('button', { name: 'Zoom In' }).click()
+    await page.getByRole('button', { name: 'Fit View', exact: true }).click()
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('.wr-map .react-flow__renderer').getBoundingClientRect()
+      const paths = document.querySelectorAll('.wr-map .react-flow__edge-path')
+      return paths.length === 2 && Array.from(paths).every(path => {
+        const box = path.getBoundingClientRect()
+        return box.left > frame.left && box.right < frame.right && box.top > frame.top && box.bottom < frame.bottom
+      })
+    })
   } finally { await host.close() }
 })
 

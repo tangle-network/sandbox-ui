@@ -143,12 +143,12 @@ for (const theme of ['dark', 'light']) for (const width of [1280, 390]) test(`se
   await expect(inspector.getByText('I could not finish the fix inside the budget.', { exact: false })).toBeVisible()
   // Back-to-back calls fold into one named row; no raw server-prefixed tool name or argument JSON reads inline.
   const first = inspector.getByRole('button', { name: /^5 calls · / })
-  const last = inspector.getByRole('button', { name: /^2 calls · knowledge record, submit result/ })
+  const last = inspector.getByRole('button', { name: /^2 calls · Knowledge record, Submit result/ })
   for (const fold of [first, last]) {
     await expect(fold).toBeVisible()
     expect(await fold.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
   }
-  await expect(first).toContainText('knowledge read')
+  await expect(first).toContainText('Knowledge read')
   await expect(first).not.toContainText('cargo test')
   await expect(inspector.getByText('1 failed', { exact: true })).toBeVisible()
   await expect(inspector.getByText(/running 14 tests/)).not.toBeVisible()
@@ -158,7 +158,7 @@ for (const theme of ['dark', 'light']) for (const width of [1280, 390]) test(`se
   await first.click()
   await expect(inspector.getByText(/mcp__|agent[-_]runtime[-_]coordination|"result"/)).toHaveCount(0)
   await last.click()
-  await inspector.getByRole('button', { name: /^knowledge record/ }).click()
+  await inspector.getByRole('button', { name: /^Knowledge record/ }).click()
   await expect(inspector.getByText(/sumcheck-absorb-order/).first()).toBeVisible()
   await last.click()
   const details = inspector.getByRole('region', { name: 'Recorded agent details' })

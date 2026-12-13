@@ -1,6 +1,6 @@
 "use client"
 
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import type { FlowSpan } from "@tangle-network/charts"
 import { AgentFacts } from "@tangle-network/charts/react"
 import { RunStatusIcon, type RunStatus } from "@tangle-network/ui/run"
@@ -8,6 +8,7 @@ import { formatCost, formatCount, formatSpanDuration } from "@tangle-network/ui/
 import { ArrowLeft, ChevronRight, X } from "lucide-react"
 import { Button } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
+import { Clamped } from "./clamped-text"
 import { ModelBrandStack, modelBrandFor } from "../lib/model-brand"
 
 export { usePhone } from "@tangle-network/ui/hooks"
@@ -53,25 +54,6 @@ export function useSplit(root: RefObject<HTMLElement | null>) {
     },
   }
   return { width, separator }
-}
-
-/** Text held to a few lines with a control to read the rest; the control appears only when lines are hidden. */
-function Clamped({ text, lines, className }: { text: string; lines: 2 | 3; className?: string }) {
-  const [open, setOpen] = useState(false), [over, setOver] = useState(false), ref = useRef<HTMLParagraphElement>(null)
-  useLayoutEffect(() => {
-    const element = ref.current
-    if (!element || open) return
-    const measure = () => setOver(element.scrollHeight > element.clientHeight + 1)
-    measure()
-    const observer = new ResizeObserver(() => requestAnimationFrame(measure))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [text, open, lines])
-  return (<div className="min-w-0">
-    <p ref={ref} className={cn("m-0 whitespace-pre-wrap break-words", !open && (lines === 2 ? "line-clamp-2" : "line-clamp-3"), className)}>{text}</p>
-    {(over || open) && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
-      className="mt-0.5 rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--ring))]">{open ? "Show less" : "Show all"}</button>}
-  </div>)
 }
 
 /** Fresh input, cached input and output as one stacked bar, so the split reads at a glance and its numbers stay in the line. */

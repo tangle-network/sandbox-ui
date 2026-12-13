@@ -8,6 +8,7 @@
 import {
   Background,
   BaseEdge,
+  ControlButton,
   Controls,
   EdgeLabelRenderer,
   type EdgeProps,
@@ -32,7 +33,7 @@ import {
   ViewportPortal,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Expand, Maximize2, Minimize2, Plus, Shrink, X } from "lucide-react";
+import { Expand, Maximize, Maximize2, Minimize2, Plus, Shrink, X } from "lucide-react";
 import {
   createContext,
   type CSSProperties,
@@ -110,6 +111,7 @@ import {
  * that fitted).
  */
 export const FIT_VIEW = { padding: "12px" } as const;
+const CANVAS_ZOOM = { minZoom: 0.2, maxZoom: 1.5 };
 
 /**
  * Zoom CEILING for a fit at the given density. Full cards at 1 are already
@@ -119,7 +121,7 @@ export const FIT_VIEW = { padding: "12px" } as const;
  * short compact graph as specks in empty space.
  */
 export function fitZoomCeiling(compact: boolean): number {
-  return compact ? 1.5 : 1;
+  return compact ? CANVAS_ZOOM.maxZoom : 1;
 }
 
 /**
@@ -233,6 +235,7 @@ export function openingViewport(
   direction: WfDirection,
   fitHeight?: number,
   selected?: string,
+  zoom?: typeof CANVAS_ZOOM,
 ): Viewport {
   const content = fitHeight ? contentFrame(graph, width, fitHeight, compact, direction) : null;
   if (content) return content.viewport;
@@ -241,7 +244,10 @@ export function openingViewport(
     // Leave both controls and the outer turns of a folded path clear of the cards.
     const top = recordedInset(height);
     const side = direction === "LR" ? Math.min(40, width / 12) : 0;
-    const view = framingViewport(bounds, width - 2 * side, height - 2 * top, compact, 0.8);
+    const frame = [bounds, width - 2 * side, height - 2 * top] as const;
+    const view = zoom
+      ? getViewportForBounds(...frame, zoom.minZoom, zoom.maxZoom, FIT_VIEW.padding)
+      : framingViewport(...frame, compact, 0.8);
     return revealAttempt(graph, selected, { ...view, x: view.x + side, y: view.y + top }, width, height);
   }
   const view = framingViewport(
@@ -2168,6 +2174,7 @@ export function WorkflowCanvas({
   // What is ON SCREEN, which trails the props while ELK works: the node
   // content, the handle anchors and the camera must match the drawn layout,
   // not the one being computed.
+  const recorded = isRecordedAttempt(structural.nodes[0]?.data);
   const shownCompact = structural.compact ?? compact;
   const shownDirection = structural.direction ?? direction;
   const canvasHeight = useMemo(
@@ -2382,7 +2389,7 @@ export function WorkflowCanvas({
   compactRef.current = shownCompact;
   const directionRef = useRef(shownDirection);
   directionRef.current = shownDirection;
-  const reframe = useCallback(() => {
+  const reframe = useCallback((zoom?: typeof CANVAS_ZOOM) => {
     // After the browser has applied the new canvas size.
     requestAnimationFrame(() => {
       const inst = rfRef.current;
@@ -2390,7 +2397,7 @@ export function WorkflowCanvas({
       if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
       const graph = structuralRef.current;
       inst.setViewport(
-        openingViewport(graph, frame.width, frame.height, compactRef.current, directionRef.current, fitRef.current, selectionRef.current),
+        openingViewport(graph, frame.width, frame.height, compactRef.current, directionRef.current, fitRef.current, selectionRef.current, zoom),
       );
     });
   }, []);
@@ -2650,8 +2657,7 @@ export function WorkflowCanvas({
         zoomOnDoubleClick={!isPreview}
         panOnDrag
         preventScrolling={false}
-        minZoom={0.2}
-        maxZoom={1.5}
+        {...CANVAS_ZOOM}
       >
         <Background
           gap={18}
@@ -2676,14 +2682,25 @@ export function WorkflowCanvas({
             pinch-zooms and is always compact). */}
         {!isPreview && (
           <>
-            {/* The fit button asks for the whole graph, so it runs against
-                the canvas minZoom rather than the framing floor, with the
-                same gutter (React Flow's default 0.1 stops 9% short). */}
+            {/* Fit the static run's routes as well as its cards. Editable nodes
+                can move, so their fit still uses React Flow's live positions. */}
             <Controls
               showInteractive={false}
               position="bottom-right"
-              fitViewOptions={{ padding: FIT_VIEW.padding }}
-            />
+              showFitView={!recorded}
+              fitViewOptions={FIT_VIEW}
+            >
+              {recorded && (
+                <ControlButton
+                  className="react-flow__controls-fitview"
+                  title="Fit View"
+                  aria-label="Fit View"
+                  onClick={() => reframe(CANVAS_ZOOM)}
+                >
+                  <Maximize size={12} aria-hidden />
+                </ControlButton>
+              )}
+            </Controls>
             <Panel position="top-left" className="flex items-center gap-1">
               {addTrigger && (
                 <button

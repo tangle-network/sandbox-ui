@@ -11,7 +11,7 @@ export {
   ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, Popover, PopoverAnchor,
   PopoverClose, PopoverContent, PopoverTrigger, Slider, Input, Textarea, HelpText, Calendar,
   formatCalendarDate, localToday, parseCalendarDate, DatePicker, TimeSelect, Badge, badgeVariants,
-  Avatar, AvatarImage, AvatarFallback, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
+  Avatar, AvatarImage, AvatarFallback, ItemActions, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuGroup, DropdownMenuPortal, DropdownMenuSub,
   DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuRadioGroup, Select, SelectContent,
@@ -32,11 +32,11 @@ export {
   toneFor, MetricStrip, Metric, SeriesSparkline, MetricChart, normalizeSeries, periodDelta,
   seriesAreaPath, seriesExtent, seriesLinePath, seriesMean, seriesScale, Toolbar, FilterField, ExpandablePanel,
   Command, defaultFilter, VirtualList, collectionTarget, VirtualCommand, UploadProgressDialog,
-  DataTable, DataTableFrame, DataTableStatus, DataTableBar, DataTableMoney, DataTableEmpty,
+  DataTable, DataTableFrame, DataTableStatus, DataTableNote, DataTableBar, DataTableMoney, DataTableEmpty, DataTableLoading,
 } from "@tangle-network/ui/primitives";
 export type {
   ButtonProps, CardTitleProps, InputProps, TextareaProps, HelpTextProps, CalendarDate, CalendarProps,
-  DatePickerProps, TimeSelectProps, BadgeProps, AvatarProps, TableProps, TableHeadProps, ThemeControllerOptions, SegmentedControlOption,
+  DatePickerProps, TimeSelectProps, BadgeProps, AvatarProps, ItemActionsProps, TableProps, TableHeadProps, ThemeControllerOptions, SegmentedControlOption,
   SegmentedControlProps, TextShimmerProps, Toast, EmptyStateProps, StatCardProps, DropZoneProps,
   UploadProgressProps, UploadFile, SidebarDropZoneProps, ArtifactPaneProps, CodeBlockProps,
   InlineCodeProps, HeadingVariant, PageShellProps, FieldProps, SettingsListAction,
@@ -48,7 +48,8 @@ export type {
   MetricChartProps, PeriodDelta, SeriesExtent, SeriesPoint, SeriesPointInput, SeriesScale,
   ToolbarProps, FilterFieldProps, ExpandablePanelProps, VirtualListProps, VirtualCommandItem, VirtualCommandProps,
   UploadProgressDialogProps, DataTableProps, DataTableColumn, DataTableDensity, DataTableLayout, DataTableElementProps,
-  DataTableFrameProps, DataTableStatusProps, DataTableBarProps, DataTableMoneyProps, DataTableEmptyProps,
+  DataTableFrameProps, DataTableStatusProps, DataTableNoteProps, DataTableBarProps, DataTableMoneyProps, DataTableEmptyProps,
+  DataTableLoadingProps, DataTableLoadingColumn,
 } from "@tangle-network/ui/primitives";
 
 export { Logo, TangleKnot, type LogoProps } from "./logo";

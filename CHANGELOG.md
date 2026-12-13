@@ -1,3 +1,8 @@
+## 11.0.27
+
+- Open Partial history or Why it stopped beside the run status to inspect missing events and stop reasons. Close Run details to return to the same step or graph.
+- Long summaries open with a short preview so the result heading and copy action stay visible on a phone. Use Full summary to read the rest.
+
 ## 11.0.26
 
 - Watch an existing interactive terminal at the source window's rows and columns with `ObservedTerminalSession.observedSize`. A viewer can scroll or change font size without rewrapping the screen, sending keys or resizing the remote terminal. Pass the dimensions with each output chunk to replay a session that changed size.

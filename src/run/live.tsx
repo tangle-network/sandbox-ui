@@ -137,13 +137,10 @@ function LiveRunView({ api, transport, workflowTitle, linkSteps = false }: LiveR
         location={current.run === run.id && (matches.length === 1 || selected === active.key) ? current : {}}
         navigate={next => { setSelected(active.key); navigate({ ...next, run: run.id }) }}
         now={active.snapshot.generatedAt} title={workflowTitle} controls={runs.length > 1 ? picker : undefined}
+        partialHistory={active.snapshot.completeness === 'partial' ? active.snapshot.diagnostics : undefined}
         notice={<>
           {error && <p role="alert">{error}</p>}
           {!error && !ended && !connected && isOpen(run.status) && <p role="status">Reconnecting…</p>}
-          {diagnostics}
-          {outcomeText && outcome?.kind !== 'winner' && <p role="status" data-run-outcome={outcome!.kind}>{outcomeText}</p>}
-          {run.lastRoute && <p data-recorded-route={run.lastRoute.kind}>{run.lastRoute.kind === 'stopped' ? 'Stopped: ' + run.lastRoute.reason : 'Unrouted: ' + run.lastRoute.detail}</p>}
-          {run.reason && !(outcome && outcome.kind !== 'winner' && outcome.reason === run.reason) && <p role="status">{run.reason}</p>}
         </>} /> : <>
           {diagnostics}
           <p role={error ? 'alert' : 'status'}>{error || (ended || connected ? 'No recorded steps.' : 'Loading run…')}</p>

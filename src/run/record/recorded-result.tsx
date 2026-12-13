@@ -16,13 +16,14 @@ export function RecordedResult({ result }: { result: RecordedJson }) {
   const { raw, summary, list, count } = result
   const unit = list ? 'item' : 'field'
   const long = summary && summary.length > 280
+  const preview = long && !expanded
   return <section aria-label="Recorded result" className="min-w-0 text-sm [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-2">
       <h4 className="m-0 font-medium text-foreground">Result <span className="ml-1 font-normal text-muted-foreground">{count} {unit}{count === 1 ? '' : 's'}</span></h4>
       <CopyButton text={raw} label="Copy JSON" aria-label="Copy result JSON" />
     </div>
-    {summary && <p className="my-2 max-h-[36dvh] overflow-auto overscroll-contain whitespace-pre-wrap leading-relaxed text-foreground">
-      {long && !expanded ? summary.slice(0, 280).trimEnd() + '…' : summary}
+    {summary && <p className={`my-2 max-h-[36dvh] overscroll-contain whitespace-pre-wrap leading-relaxed text-foreground ${preview ? 'line-clamp-6' : 'overflow-auto'}`}>
+      {preview ? summary.slice(0, 280).trimEnd() + '…' : summary}
     </p>}
     {long && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
       className="link-button mr-4 min-h-9 text-sm">{expanded ? 'Shorter' : 'Full summary'}</button>}

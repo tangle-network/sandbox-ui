@@ -36,9 +36,13 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
   const back = useRef<HTMLButtonElement>(null)
   const opened = useRef(false)
   const returnTo = useRef<HTMLButtonElement | null>(null)
-  const { unseen, jump } = useFollowTail(scroller, { identity: url, content: conversation.items, target: call, follow: !call })
+  const { following, unseen, jump } = useFollowTail(scroller, { identity: url, content: conversation.items, target: call })
   useLayoutEffect(() => {
-    if (call && !opened.current) back.current?.focus({ preventScroll: true })
+    if (call && !opened.current) {
+      // Inspecting a call pauses scrolling without announcing new conversation content.
+      following.current = false
+      back.current?.focus({ preventScroll: true })
+    }
     if (!call && opened.current) {
       const source = returnTo.current
       if (source?.isConnected) source.focus({ preventScroll: true })
@@ -46,7 +50,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
       returnTo.current = null
     }
     opened.current = !!call
-  }, [call])
+  }, [call, following])
 
   const only = conversation.shown.length === 1 ? conversation.shown[0] : undefined
   const missing = conversation.ended && only?.kind === 'notice' && !only.isError && only.provenance === 'capture-unavailable'
@@ -65,7 +69,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         </button>
       })} />}
     </div>
-    {!call && <NewOutputPill unseen={unseen} onJump={jump} />}
+    {!call && <NewOutputPill unseen={unseen} onJump={() => jump()} />}
     {call && onCall && <div className="wr-call" role="region" aria-label="Tool call"
       onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); onCall() } }}>
       <div className="wr-call-bar">
@@ -84,6 +88,8 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         </header>
         {entry.call.status === 'running' && <p role="status">{conversation.ended ? 'Result not captured' : 'Waiting for the result…'}</p>}
         <ExpandedToolDetail part={item.part} />
+        {entry.name && item.part.tool !== entry.name &&
+          <RecordedText title="Original tool name" raw={entry.name} />}
         {entry.call.output && entry.call.output !== item.part.state.output &&
           <RecordedText title="Original result" raw={entry.call.output} />}
       </div> : conversation.ended

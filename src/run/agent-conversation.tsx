@@ -61,7 +61,8 @@ export function useAgentConversation(url: string | undefined, openEventSource?: 
 export function RecordingStatus({ conversation }: { conversation: AgentConversation }) {
   const { recording, note, items, live } = conversation
   if (!recording || recording === "complete" || note || !items.length) return null
-  return <p role="status" aria-label="Recording status" className="m-0 flex shrink-0 items-center gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+  return <p role="status" aria-label="Recording status"
+    className="m-0 flex shrink-0 items-center gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
     <History aria-hidden className="size-3.5 shrink-0" />
     {recording === "missing" && !live ? "Full recording unavailable." : "Some messages may be missing."}
   </p>

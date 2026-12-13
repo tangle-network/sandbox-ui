@@ -293,7 +293,8 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       const started = existing?.at ?? at
       const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
       const exitCode = done && typeof event.exitCode === "number" && Number.isSafeInteger(event.exitCode) ? event.exitCode : undefined
-      const error = event.isError || (exitCode !== undefined && exitCode !== 0) || (!event.nativeScope && (event.status === "error" || (event.status === undefined && failed(event.result))))
+      const reportedError = event.status === "error" || (event.status === undefined && !event.nativeScope && failed(event.result))
+      const error = event.isError || reportedError || (exitCode !== undefined && exitCode !== 0)
       const output = event.result === null ? "null" : textOf(event.result ?? event.error)
       const failure = error && event.result && typeof event.result === "object"
         ? event.result as { output?: unknown; error?: unknown } : undefined
@@ -312,7 +313,12 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
 }
 
 type Direction = "tail" | "head" | "after" | "before"
-type Window = { identity?: string; recording?: AgentStreamState["recording"]; rows: ProducerRow[]; entries: AgentTranscriptEntry[]; generation?: string | number; first: number | null; lastSeq: number; alive: boolean; ended: boolean; loading: boolean; ready: boolean; earlier: boolean; more: boolean; reading: boolean; error?: string }
+type Window = {
+  identity?: string; generation?: string | number; recording?: AgentStreamState["recording"]
+  rows: ProducerRow[]; entries: AgentTranscriptEntry[]; first: number | null; lastSeq: number
+  alive: boolean; ended: boolean; loading: boolean; ready: boolean
+  earlier: boolean; more: boolean; reading: boolean; error?: string
+}
 const empty = (identity: string | undefined, history?: AgentStreamHistory): Window => ({ identity, rows: [], entries: [], first: null, lastSeq: -1, alive: !!identity && (history?.alive ?? true), ended: false, loading: !!history, ready: !history, earlier: false, more: false, reading: false })
 function receive(prior: Window, page: AgentStreamPage, direction: Direction, fromHead: boolean): Window {
   if (!Array.isArray(page.events)) throw new Error("Invalid agent rows stream")

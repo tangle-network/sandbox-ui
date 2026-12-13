@@ -93,16 +93,12 @@
 .wr-map .react-flow__controls-button { min-width: 2.25rem; min-height: 2.25rem; }
 .wr-map .react-flow__node { cursor: pointer; }
 .wr-map .react-flow__node:focus-visible { outline-offset: 3px; border-radius: .75rem; }
-.wr-path > footer { margin: 2.5rem .5rem 0; padding-top: 1.5rem; border-top: 1px solid var(--wr-line); }
-.wr-path > footer h3 { font-size: 1rem; }
 /* Gantt sizes each selectable lane in em, with labels above bars on narrow plots. */
 .wr-timing > .ov-gantt { font-size: 1.25rem; }
-.wr-workspace[data-view="details"] .wr-path > footer, .wr-path > footer:empty { display: none; }
 .wr-inspector .ws-status { margin: 0; padding: .625rem 1rem; color: var(--wr-muted); font-size: .8125rem; border-top: 1px solid var(--wr-line); max-height: 35%; overflow: auto; }
 .wr-inspector .ws-status summary { min-height: 1.75rem; font-weight: 500; display: list-item; }
 .wr-inspector .ws-status code { overflow-wrap: anywhere; }
 .wr-inspector > p { border-radius: 0; margin: 0; padding-inline: var(--wr-pad); }
-@container run-review (max-width: 68rem) { .wr-path > footer { display: none; } }
 .wr-path, .wr-view, .wr-chat > [role="log"], .wr-inspector > header, .wr-empty { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .wr-path, .wr-empty { padding: 1rem clamp(.75rem, 1.5cqi, 1.5rem); border-right: 1px solid var(--wr-line); background: color-mix(in srgb, var(--wr-bg) 41%, var(--wr-card)); }
 .wr-path-heading { margin: 0 .5rem .75rem; font-size: .8125rem; color: var(--wr-muted); }
@@ -147,18 +143,21 @@
 .wr-inspector nav button > span { background: color-mix(in srgb, currentColor 8%, transparent); border-radius: .375rem; padding-inline: .375rem; font-size: .75rem; }
 .wr-view { flex: 1; display: flex; flex-direction: column; position: relative; }
 .wr-failure {
-  flex: none; max-height: min(13rem, 36%); overflow: auto; overscroll-behavior: contain;
-  border-bottom: 1px solid var(--wr-line); overflow-wrap: anywhere;
+  display: flex; align-items: flex-start; gap: .625rem; padding: .75rem var(--wr-pad); font-size: .875rem;
+  flex: none; max-height: min(13rem, 36%); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--wr-line); background: color-mix(in srgb, var(--surface-danger-text) 4%, transparent);
 }
-.wr-failure summary {
-  display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: var(--wr-pad);
-  font-size: .875rem; font-weight: 600; color: var(--surface-danger-text); cursor: pointer;
+.wr-failure svg { flex: none; margin-top: .15rem; width: 1rem; height: 1rem; color: var(--surface-danger-text); }
+.wr-failure button { min-height: 2rem; color: var(--accent-text); }
+.wr-timeline-link { color: var(--accent-text); min-height: 2rem; }
+.wr-timeline-link:hover { text-decoration: underline; text-underline-offset: .1875rem; }
+/* Keep the keyboard indicator on the activity glyph, inside its clipped row. */
+.wr-chat [data-run-row] button:focus-visible:has([data-run-row-glyph]) {
+  outline: none; box-shadow: none; background: var(--wr-tint);
 }
-.wr-failure summary::-webkit-details-marker { display: none; }
-.wr-failure svg { flex: none; width: 1rem; height: 1rem; }
-.wr-failure summary > svg:last-child { margin-left: auto; color: var(--wr-muted); }
-.wr-failure details:not([open]) summary > svg:last-child { transform: rotate(-90deg); }
-.wr-failure p { padding: 0 var(--wr-pad) .875rem; font-size: .875rem; line-height: 1.5; white-space: pre-wrap; }
+.wr-chat [data-run-row] button:focus-visible > span:has([data-run-row-glyph]) {
+  outline: 2px solid var(--accent-text); border-radius: .375rem; color: var(--accent-text);
+}
 .wr-chat-empty { color: var(--wr-muted); font-size: .875rem; }
 .wr-chat-empty button { display: block; min-height: 2.75rem; color: var(--accent-text); font-weight: 500; }
 .wr-chat-empty button:hover { text-decoration: underline; }
@@ -248,6 +247,7 @@
   .wr-map .react-flow__controls-button, .wr-map .react-flow__panel.top.left button {
     min-width: 2.75rem; min-height: 2.75rem; justify-content: center; border: 0; border-radius: .5rem;
   }
+  .wr-timeline-link { min-height: 2.75rem; }
   .wr-actions > button { min-height: 2.75rem; padding-inline: .625rem; font-size: .8125rem; }
   .wr-workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); border-radius: .875rem; }
   .wr-workspace > :is(.wr-inspector,.wr-map) { grid-area: 2 / 1; }
@@ -259,6 +259,7 @@
   .wr-compact label:focus-within { outline: 2px solid var(--accent-text); border-radius: .5rem; }
   .wr-inspector > header { padding-top: .875rem; }
   .wr-inspector > .wr-step-header .wr-step-heading h2 { display: none; }
+  .wr-inspector > .wr-step-header .wr-step-heading:not(:has(.wr-status)) { display: none; }
   .wr-step-header .wr-parents { margin: 0; }
   .wr-step-header .wr-parents button { min-height: 2.5rem; }
   .wr-inspector > .wr-step-header .wr-step-heading { float: right; min-height: 2.875rem; margin-left: .5rem; }

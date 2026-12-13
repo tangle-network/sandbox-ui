@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { toolLabel } from '@tangle-network/charts/react/agent-graph'
 import { ExpandedToolDetail } from '@tangle-network/ui/run'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -7,7 +6,7 @@ import { AgentConversationView, NewOutputPill, useAgentConversation } from './ag
 import type { AgentTranscriptEntry } from './agent-stream'
 import type { LiveRunTransport } from './live'
 import { RecordedText } from './record/recorded-result'
-import { timelineItems } from './record/timeline-items'
+import { timelineItems, toolTitle } from './record/timeline-items'
 import { useFollowTail } from './use-follow-tail'
 
 type Call = Extract<AgentTranscriptEntry, { kind: 'tool' }>
@@ -63,7 +62,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         if (index === undefined) return null
         const target = calls[index]!
         return <button type="button" className="wr-open-call" title="Inspect tool call"
-          aria-label={'Inspect call ' + (index + 1) + ' · ' + toolLabel(part.tool)}
+          aria-label={'Inspect call ' + (index + 1) + ' · ' + toolTitle(part)}
           onClick={e => { e.stopPropagation(); returnTo.current = e.currentTarget; onCall(position(target)) }}>
           <ArrowUpRight aria-hidden="true" />
         </button>
@@ -88,7 +87,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         </header>
         {entry.call.status === 'running' && <p role="status">{conversation.ended ? 'Result not captured' : 'Waiting for the result…'}</p>}
         <ExpandedToolDetail part={item.part} />
-        {entry.name && item.part.tool !== entry.name &&
+        {entry.name && item.call.label !== entry.name &&
           <RecordedText title="Original tool name" raw={entry.name} />}
         {entry.call.output &&
           <RecordedText title="Original result" raw={entry.call.output} />}

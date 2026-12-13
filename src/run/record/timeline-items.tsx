@@ -62,6 +62,11 @@ function toolResult(output: string | undefined, status: ToolPart['state']['statu
 const argsLabel = (input: string | undefined) => input === undefined ? 'args not captured' : /^\s*(\{\s*\}|null)?\s*$/.test(input) ? 'empty args' : null
 
 /** One tool call as the kit's row: its verb and subject, collapsed; the input and output when opened; failures inline. */
+export function toolTitle(part: ToolPart) {
+  if (KIT_TOOLS.has(part.tool.toLowerCase())) return getToolDisplayMetadata(part).title
+  return toolLabel(part.tool).replace(/^[a-z]/, first => first.toUpperCase())
+}
+
 function toolItem(id: string, call: ToolCall, output: string | undefined, state: CallState, durationMs: number | null, live: boolean, cost?: number): Extract<AgentTimelineItem, { kind: 'tool' }> {
   const name = toolName(call.name), status = state === 'error' ? 'error' : state === 'pending' || (state === 'missing' && live) ? 'running' : 'completed'
   const note = state === 'missing' && !live ? 'Result not captured' : undefined
@@ -71,10 +76,9 @@ function toolItem(id: string, call: ToolCall, output: string | undefined, state:
     ...(duration !== undefined ? { time: { start: 0, end: duration } } : {}),
     metadata: { ...(note ? { note } : {}), ...(cost !== undefined ? { costUsd: cost } : {}) },
   } }
-  const known = KIT_TOOLS.has(name.toLowerCase()), meta = getToolDisplayMetadata(part)
   // Each tool row already derives its subject from the captured input. Keep commands and paths out of the group heading.
   const detail = argsLabel(call.input)
-  return { id, kind: 'tool', part, call: { id, type: TYPES[name.toLowerCase()] ?? 'unknown', label: known ? meta.title : toolLabel(name), status: status === 'error' ? 'error' : status === 'running' ? 'running' : 'success', ...(detail ? { detail } : {}), ...(duration !== undefined ? { duration } : {}) } }
+  return { id, kind: 'tool', part, call: { id, type: TYPES[name.toLowerCase()] ?? 'unknown', label: toolTitle(part), status: status === 'error' ? 'error' : status === 'running' ? 'running' : 'success', ...(detail ? { detail } : {}), ...(duration !== undefined ? { duration } : {}) } }
 }
 
 /** The same prompt control for every turn; opening state belongs to the reader. */
@@ -129,7 +133,7 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
 }
 
 /** Back-to-back tool calls (and the reasoning between them) fold into one row that names them, "6 calls · Read ×3,
- *  knowledge record"; their arguments and results open with it, so the agent's own words stay the conversation. A live
+ *  Knowledge record"; their arguments and results open with it, so the agent's own words stay the conversation. A live
  *  agent's newest call stays its own row so the reader sees what is running now. */
 function foldTools(items: AgentTimelineItem[], streaming: boolean): AgentTimelineItem[] {
   const out: AgentTimelineItem[] = []

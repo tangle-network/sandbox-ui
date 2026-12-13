@@ -27,8 +27,11 @@ export function ToolStep({ item, previous }: { item: Extract<AgentTimelineItem, 
 /** The tools the kit names itself ("Read", "Shell"); any other tool reads by its own name. */
 const KIT_TOOLS = new Set(['bash', 'shell', 'command', 'execute', 'write', 'write_file', 'create_file', 'edit', 'patch', 'read', 'read_file', 'cat', 'grep', 'search', 'rg', 'glob', 'find', 'ls', 'web_search', 'web_fetch', 'fetch', 'task', 'agent', 'spawn'])
 const TYPES: Record<string, ToolCallType> = { bash: 'bash', shell: 'bash', command: 'bash', execute: 'bash', read: 'read', read_file: 'read', cat: 'read', write: 'write', write_file: 'write', create_file: 'write', edit: 'edit', patch: 'edit', grep: 'grep', search: 'grep', rg: 'grep', glob: 'glob', find: 'glob', ls: 'list' }
-/** `mcp__server__tool` reads as `tool`. */
-const toolName = (name: string) => name.startsWith('mcp__') ? name.slice(name.lastIndexOf('__') + 2) || name : name
+/** MCP, native harnesses and profiles spell the same Runtime call differently. Keep other namespaces intact. */
+function toolName(name: string) {
+  if (name.startsWith('mcp__')) return name.slice(name.lastIndexOf('__') + 2) || name
+  return name.replace(/^(?:agent-runtime-coordination|agent_runtime_coordination)_/, '') || name
+}
 const inputOf = (raw: string | undefined): unknown => {
   if (raw === undefined) return undefined
   try {

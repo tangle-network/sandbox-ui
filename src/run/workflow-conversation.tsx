@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { toolLabel } from '@tangle-network/charts/react/agent-graph'
 import { ExpandedToolDetail } from '@tangle-network/ui/run'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -57,7 +58,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         if (index === undefined) return null
         const target = calls[index]!
         return <button type="button" className="wr-open-call" title="Inspect tool call"
-          aria-label={'Inspect call ' + (index + 1) + ' · ' + target.call.label}
+          aria-label={'Inspect call ' + (index + 1) + ' · ' + toolLabel(part.tool)}
           onClick={e => { e.stopPropagation(); returnTo.current = e.currentTarget; onCall(position(target)) }}>
           <ArrowUpRight aria-hidden="true" />
         </button>
@@ -76,7 +77,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
       </div>
       {entry && item?.kind === 'tool' && item.part ? <div className="wr-call-body" key={call}>
         <header>
-          <h3>{item.call.label}</h3>
+          <h3 title={entry.name}>{item.call.label}</h3>
           <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString()}</time>
           {entry.call.duration !== undefined && <span>{formatSpanDuration(entry.call.duration)}</span>}
         </header>

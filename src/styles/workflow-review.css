@@ -165,6 +165,10 @@
 }
 .wr-call-bar button:first-child { color: var(--wr-fg); gap: .5rem; margin-right: auto; font-weight: 500; }
 .wr-call-bar button:disabled { opacity: .4; cursor: default; }
+.wr-root .wr-open-call span {
+  color: var(--surface-danger-text); font-size: .75rem; font-variant-numeric: tabular-nums;
+  font-weight: 500; white-space: nowrap; padding-inline: .3rem .15rem;
+}
 .wr-root .wr-open-call svg, .wr-call-bar svg { width: 1rem; height: 1rem; }
 .wr-root .wr-open-call:hover, .wr-call-bar button:enabled:hover { background: var(--wr-tint); color: var(--accent-text); }
 .wr-call-body, .wr-call > p { padding: 1.25rem var(--wr-pad); min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }

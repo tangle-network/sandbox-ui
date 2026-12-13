@@ -1,9 +1,10 @@
 "use client"
 
 import { type ComponentProps, type RefObject, useMemo } from "react"
+import { History } from "lucide-react"
 import { AgentTimeline, AgentTimelineColumn } from "@tangle-network/ui/chat"
 import { type AgentStreamOpener, type AgentStreamState, type AgentTranscriptEntry, useAgentStream } from "./agent-stream"
-import { timelineItems } from "./record/timeline-items"
+import { recordingNotice, timelineItems } from "./record/timeline-items"
 
 export const NO_CONVERSATION = "No conversation was recorded for this agent."
 
@@ -25,6 +26,7 @@ export interface AgentConversation {
   items: ReturnType<typeof timelineItems>
   /** The stream is open and producing now: an ended, unreachable or scrubbed stream is not. */
   live: boolean
+  recording?: AgentStreamState["recording"]
   /** The producer's end frame arrived; a dropped beat is an error while reconnecting, never an ending. */
   ended: boolean
   /** One sentence in place of an empty conversation; undefined while there are words to show. */
@@ -42,12 +44,27 @@ export function useAgentConversation(url: string | undefined, openEventSource?: 
   const shown = useMemo(() => untimed ? [] : stream.entries, [untimed, stream.entries])
   const live = stream.alive && !stream.error && cursor === null
   const ended = !stream.alive && !stream.error
-  const items = useMemo(() => timelineItems(shown, live), [shown, live])
+  const { messages, tail } = useMemo(() => {
+    const messages = shown.filter(entry => !recordingNotice(entry))
+    return { messages, tail: messages.length < shown.length }
+  }, [shown])
+  const recording = stream.recording ?? (tail ? "tail" : undefined)
+  const items = useMemo(() => timelineItems(messages, live), [messages, live])
   const silent = why || NO_CONVERSATION
   // Without words to show, one sentence says why, at the top; never a centred void.
   const note = !url ? silent : untimed ? "This conversation has no timestamps to replay at the cursor."
     : items.length > 0 || live ? undefined : stream.error ? (ended ? stream.error : `Reconnecting… ${stream.error}`) : ended ? silent : "No messages yet."
-  return { stream, shown, items, live, ended, note, silent }
+  return { stream, shown, items, recording, live, ended, note, silent }
+}
+
+/** Coverage describes the whole recording. It is not a message from the worker. */
+export function RecordingStatus({ conversation }: { conversation: AgentConversation }) {
+  const { recording, note, items, live } = conversation
+  if (!recording || recording === "complete" || note || !items.length) return null
+  return <p role="status" aria-label="Recording status" className="m-0 flex shrink-0 items-center gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+    <History aria-hidden className="size-3.5 shrink-0" />
+    {recording === "missing" && !live ? "Full recording unavailable." : "Some messages may be missing."}
+  </p>
 }
 
 /** The conversation's rows, or the one sentence that stands in for them. */

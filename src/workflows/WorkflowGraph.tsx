@@ -198,6 +198,27 @@ export function graphBounds(graph: FlowGraph): Rect {
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
+const recordedInset = (height: number) => Math.min(68, height / 4);
+
+// Keep the selected attempt between the two toolbars. Move only as far as
+// needed, preserving the reader's zoom and any pan that already shows it.
+function revealAttempt(graph: FlowGraph, selected: string | undefined, view: Viewport, width: number, height: number) {
+  if (!selected || !isRecordedAttempt(graph.nodes[0]?.data)) return view;
+  const node = graph.nodes.find(n => n.id === selected);
+  if (!node) return view;
+  const place = (offset: number, origin: number, size: number, span: number, inset: number) => {
+    const start = origin * view.zoom;
+    const end = start + size * view.zoom;
+    const min = inset - start, max = span - inset - end;
+    return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, offset));
+  };
+  return {
+    zoom: view.zoom,
+    x: place(view.x, node.position.x, node.width ?? 0, width, 8),
+    y: place(view.y, node.position.y, node.height ?? 0, height, recordedInset(height)),
+  };
+}
+
 /**
  * The camera a graph opens at: {@link framingViewport} over the graph and its
  * frames, at the floor its layout calls for. A top-to-bottom column wider
@@ -211,16 +232,17 @@ export function openingViewport(
   compact: boolean,
   direction: WfDirection,
   fitHeight?: number,
+  selected?: string,
 ): Viewport {
   const content = fitHeight ? contentFrame(graph, width, fitHeight, compact, direction) : null;
   if (content) return content.viewport;
   const bounds = graphBounds(graph);
   if (isRecordedAttempt(graph.nodes[0]?.data)) {
     // Leave both controls and the outer turns of a folded path clear of the cards.
-    const top = Math.min(68, height / 4);
+    const top = recordedInset(height);
     const side = direction === "LR" ? Math.min(40, width / 12) : 0;
     const view = framingViewport(bounds, width - 2 * side, height - 2 * top, compact, 0.8);
-    return { ...view, x: view.x + side, y: view.y + top };
+    return revealAttempt(graph, selected, { ...view, x: view.x + side, y: view.y + top }, width, height);
   }
   const view = framingViewport(
     bounds,
@@ -500,6 +522,9 @@ export function WorkflowNode({
   // otherwise ring a node whose id is also unset, so "nothing is selected" would
   // render as "this one is".
   const selected = hostSelection !== undefined && hostSelection === id;
+  const selectionStyle = !selected ? {} : recorded
+    ? { borderColor: "var(--accent-text)", boxShadow: "inset 0 0 0 1px var(--accent-text)" }
+    : SELECTION_OUTLINE;
   const isLR = direction === "LR";
   const targetPos = targetPosition ?? (isLR ? Position.Left : Position.Top);
   const sourcePos = sourcePosition ?? (isLR ? Position.Right : Position.Bottom);
@@ -660,6 +685,8 @@ export function WorkflowNode({
         {handles}
         <span
           data-testid="wf-node-card"
+          data-recorded={recorded || undefined}
+          data-current={recorded && selected || undefined}
           className="relative flex items-center justify-center rounded-xl border bg-card shadow-sm transition-colors"
           style={{
             width: COMPACT_TILE,
@@ -674,7 +701,7 @@ export function WorkflowNode({
                   }),
             // The TILE is the compact node (the name beside it is unboxed), so
             // the selection ring belongs to it and not to the wider box.
-            ...(selected ? SELECTION_OUTLINE : {}),
+            ...selectionStyle,
           }}
         >
           {/* Fade the CONTENT in when the density swap lands mid layout-morph;
@@ -781,7 +808,7 @@ export function WorkflowNode({
                 borderColor: RESTING_BORDER,
                 boxShadow: RESTING_SHADOW,
               }),
-        ...(selected && !recorded ? SELECTION_OUTLINE : {}),
+        ...selectionStyle,
       }}
     >
       {handles}
@@ -2048,6 +2075,8 @@ export function WorkflowCanvas({
   const fitHeight = fullscreen ? undefined : fitHeightProp; // full screen is the window's size
   const fitRef = useRef(fitHeight);
   fitRef.current = fitHeight;
+  const selectionRef = useRef(selectedNodeId);
+  selectionRef.current = selectedNodeId;
   const compact = isPreview || userCompact;
   // What the nodes RENDER (content + handle anchors). Inside a layout tween it
   // TRAILS `compact` — the target density drives the layout and the camera at
@@ -2273,7 +2302,7 @@ export function WorkflowCanvas({
       setDisplayCompact(shownCompact);
       return;
     }
-    const endViewport = openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fitHeight);
+    const endViewport = openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fitHeight, selectionRef.current);
     // This relayout IS the frame for the new structure — the effect below must
     // not also claim it once the canvas is measured.
     framedRef.current = true;
@@ -2361,10 +2390,19 @@ export function WorkflowCanvas({
       if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
       const graph = structuralRef.current;
       inst.setViewport(
-        openingViewport(graph, frame.width, frame.height, compactRef.current, directionRef.current, fitRef.current),
+        openingViewport(graph, frame.width, frame.height, compactRef.current, directionRef.current, fitRef.current, selectionRef.current),
       );
     });
   }, []);
+
+  useEffect(() => {
+    const inst = rfRef.current;
+    const frame = wrapperRef.current?.getBoundingClientRect();
+    if (!framedRef.current || !selectedNodeId || !inst || !frame?.width || !frame.height) return;
+    const current = inst.getViewport();
+    const next = revealAttempt(structuralRef.current, selectedNodeId, current, frame.width, frame.height);
+    if (next.x !== current.x || next.y !== current.y) inst.setViewport(next);
+  }, [selectedNodeId]);
 
   /**
    * Own the INITIAL frame once the instance and canvas have a size. React
@@ -2378,7 +2416,7 @@ export function WorkflowCanvas({
     const frame = wrapperRef.current?.getBoundingClientRect();
     if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
     inst.setViewport(
-      openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fitHeight),
+      openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fitHeight, selectionRef.current),
     );
     framedRef.current = true;
   }, [framingCue, structural, shownCompact, shownDirection, fitHeight]);

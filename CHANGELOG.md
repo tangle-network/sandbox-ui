@@ -1,3 +1,8 @@
+## 11.0.28
+
+- Opening a recorded workflow graph keeps the selected step in view, even on a narrow phone. Changing steps keeps your zoom. A single border marks the selected card. The execution list fits more steps and shows the recorded model when known.
+- Failed agents show the recorded reason above the conversation and say when that reason is missing.
+
 ## 11.0.27
 
 - Open Partial history or Why it stopped beside the run status to inspect missing events and stop reasons. Close Run details to return to the same step or graph.

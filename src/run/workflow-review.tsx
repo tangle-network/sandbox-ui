@@ -5,6 +5,7 @@ import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
+import { shortModel } from '../workflows/naming'
 import { Conversation } from './workflow-conversation'
 import { useLiveInspection } from './live-inspection'
 import type { LiveRunTransport } from './live'
@@ -32,7 +33,8 @@ function Summary({ step }: { step: Step }) {
   if (step.active) return <>{workflowLabel(step.worker.status)}</>
   if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
   const model = step.worker.materialization?.model
-  return <>{model?.status === 'known' && model.id || (step.worker.runtime === 'graph-check' ? 'Check' : step.worker.runtime) || workflowLabel(step.worker.status)}</>
+  if (step.check || step.worker.runtime === 'graph-check') return <>Check</>
+  return <>{model?.status === 'known' && model.id ? shortModel(model.id) : 'Agent'}</>
 }
 
 type Navigation = { steps: Step[]; selected: Step; choose: (id: string) => void; now: number }
@@ -122,6 +124,12 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
     </header>
     {inspection.status}
     <div className="wr-view" key={selected} tabIndex={0} role="region" aria-label={selected}>
+      {selected === 'Conversation' && step.status === 'failed' && <section className="wr-failure" aria-label="Step failure">
+        <details open>
+          <summary><RunStatusIcon status="failed" />Failure details<ChevronDown aria-hidden="true" /></summary>
+          <p>{worker.reason?.trim() ? worker.reason : 'No failure reason was recorded for this step.'}</p>
+        </details>
+      </section>}
       {selected === 'Result' && <StepResult step={step} />}
       {selected === 'Files' && (inspection.files ?? <StepFiles step={step} selected={file} select={id => select('Files', id)} api={api} fetcher={transport?.fetch} />)}
       {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote}
@@ -282,7 +290,9 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
           {run.outcome?.kind === 'winner' && <span data-run-outcome="winner">Result selected</span>}
           {notes && <span role="status" className="wr-notes-link" data-partial={!!partialHistory}>
             {partialHistory && <TriangleAlert aria-hidden="true" />}
-            {selected && !details ? <button type="button" onClick={() => show('details')}>{notes}<ChevronRight aria-hidden="true" /></button> : notes}
+            {selected ? <button type="button" aria-expanded={details} onClick={details ? closeDetails : () => show('details')}>
+              {notes}{details ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
+            </button> : notes}
           </span>}
           {total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
           {started && <time dateTime={run.startedAt}>{started}</time>}

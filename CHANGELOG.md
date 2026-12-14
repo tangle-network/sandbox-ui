@@ -1,3 +1,8 @@
+## 11.0.31
+
+- A shell row shows the command inside the shell wrapper. Tap a failed command to inspect its full invocation, output and exit code when recorded.
+- The run header and conversation use UTC. A recording warning stays beside the conversation, leaving the request and response together.
+
 ## 11.0.30
 
 - Fit View keeps arrows visible when a recorded workflow wraps to the next row.

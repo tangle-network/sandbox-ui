@@ -20,6 +20,7 @@ export interface AgentStreamRow {
     toolName?: string
     args?: unknown
     result?: unknown
+    exitCode?: number
     status?: "ok" | "error"
     error?: { type: string; message: string }
     isError?: boolean
@@ -39,12 +40,17 @@ export type AgentTranscriptEntry =
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
       seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
+      /** The process outcome, separate from the untouched call output and any JSON it contains. */
+      command?: { exitCode: number; output?: string }
       /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
       repeatOf?: { id: string; at: number }
     }
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "notice"; text: string }
 type ProducerRow = Partial<AgentStreamRow> & Pick<AgentStreamRow, "seq"> & { type?: string; data?: unknown }
+type Recording = "complete" | "partial" | "missing"
 export interface AgentStreamPage {
+  coverage?: { status: Recording }
+  window?: "verified-native" | "recorded-tail"
   generation?: string | number
   events: ProducerRow[]
   firstSeq?: number | null
@@ -61,6 +67,7 @@ export interface AgentStreamHistory {
   projectRows?: (rows: readonly ProducerRow[]) => readonly ProducerRow[]
 }
 export interface AgentStreamState {
+  recording?: Recording | "tail"
   generation?: string | number
   entries: AgentTranscriptEntry[]
   /** A replay was requested but its time cannot be located in this stream. */
@@ -124,7 +131,7 @@ type NativeData = {
     type?: string; text?: unknown; tool?: string; callID?: string
     state?: {
       status?: string; input?: unknown; output?: unknown; error?: unknown
-      metadata?: { input?: unknown; output?: unknown; error?: unknown }
+      metadata?: { input?: unknown; output?: unknown; error?: unknown; exitCode?: number; argsCaptured?: boolean; outputCaptured?: boolean }
       time?: { start?: number; end?: number }
     }
   }
@@ -164,12 +171,17 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
       const error = /^(error|errored|failed|failure|cancelled|canceled|timeout|timed_out)$/i.test(state.status ?? "")
       const done = error || state.status === "completed" || state.status === "success"
       if (!done && state.status !== "running" && state.status !== "pending") return undefined
-      const start = state.time?.start, end = state.time?.end, output = state.output ?? state.metadata?.output
+      const start = state.time?.start, end = state.time?.end
+      const output = state.metadata?.outputCaptured === false ? undefined : state.output ?? state.metadata?.output
+      const reason = state.error ?? state.metadata?.error
+      const both = error && reason != null && output != null && reason !== output && Number.isSafeInteger(state.metadata?.exitCode)
       return {
         kind: done ? "tool-result" : "tool-call",
         toolCallId: part.callID ?? part.id, toolName: typeof part.tool === "string" ? part.tool : undefined,
-        nativeScope: JSON.stringify(session), args: state.input ?? state.metadata?.input, isError: error,
-        result: error ? state.error ?? state.metadata?.error ?? output : output,
+        nativeScope: JSON.stringify(session), isError: error,
+        args: state.metadata?.argsCaptured === false ? undefined : state.input ?? state.metadata?.input,
+        exitCode: state.metadata?.exitCode,
+        result: both ? { error: reason, output } : error ? reason ?? output : output,
         heartbeatId: done && part.id ? heartbeat(part.id) : undefined,
         durationMs: start != null && end != null && Number.isFinite(end - start) ? Math.max(0, end - start) : undefined,
       }
@@ -280,10 +292,15 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       // measures duration and must not backdate output to before it was available.
       const started = existing?.at ?? at
       const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
-      const error = event.isError || (!event.nativeScope && (event.status === "error" || (event.status === undefined && failed(event.result))))
+      const exitCode = done && typeof event.exitCode === "number" && Number.isSafeInteger(event.exitCode) ? event.exitCode : undefined
+      const reportedError = event.status === "error" || (event.status === undefined && !event.nativeScope && failed(event.result))
+      const error = event.isError || reportedError || (exitCode !== undefined && exitCode !== 0)
       const output = event.result === null ? "null" : textOf(event.result ?? event.error)
+      const failure = error && event.result && typeof event.result === "object"
+        ? event.result as { output?: unknown; error?: unknown } : undefined
       next[index] = {
         ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
+        ...(exitCode === undefined ? {} : { command: { exitCode, output: failure ? textOf(failure.output ?? failure.error) : output } }),
         name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
           status: !done ? "running" : error ? "error" : "success",
@@ -296,7 +313,12 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
 }
 
 type Direction = "tail" | "head" | "after" | "before"
-type Window = { identity?: string; rows: ProducerRow[]; entries: AgentTranscriptEntry[]; generation?: string | number; first: number | null; lastSeq: number; alive: boolean; ended: boolean; loading: boolean; ready: boolean; earlier: boolean; more: boolean; reading: boolean; error?: string }
+type Window = {
+  identity?: string; generation?: string | number; recording?: AgentStreamState["recording"]
+  rows: ProducerRow[]; entries: AgentTranscriptEntry[]; first: number | null; lastSeq: number
+  alive: boolean; ended: boolean; loading: boolean; ready: boolean
+  earlier: boolean; more: boolean; reading: boolean; error?: string
+}
 const empty = (identity: string | undefined, history?: AgentStreamHistory): Window => ({ identity, rows: [], entries: [], first: null, lastSeq: -1, alive: !!identity && (history?.alive ?? true), ended: false, loading: !!history, ready: !history, earlier: false, more: false, reading: false })
 function receive(prior: Window, page: AgentStreamPage, direction: Direction, fromHead: boolean): Window {
   if (!Array.isArray(page.events)) throw new Error("Invalid agent rows stream")
@@ -322,7 +344,9 @@ function receive(prior: Window, page: AgentStreamPage, direction: Direction, fro
   // Prepending or trimming changes the first retained part. Never keep entries from a
   // discarded page, including a large first batch sent just after a generation reset.
   const entries = appending && !trimmed ? foldAgentRows(prior.entries, ordered) : foldAgentRows([], rows)
-  return { ...prior, rows, entries, first, lastSeq, earlier, more, generation: page.generation ?? prior.generation,
+  const recording = page.coverage?.status ?? (page.window === "verified-native" ? "complete" :
+    page.window === "recorded-tail" ? "tail" : fresh ? undefined : prior.recording)
+  return { ...prior, recording, rows, entries, first, lastSeq, earlier, more, generation: page.generation ?? prior.generation,
     alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, error: undefined }
 }
 
@@ -406,7 +430,7 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
       return { entries: [], error: cause instanceof Error ? cause.message : String(cause) }
     }
   }, [project, state.rows, state.entries, through])
-  return { generation: state.generation, lastSeq: state.lastSeq, alive: state.alive, error: state.error, ...view,
+  return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error: state.error, ...view,
     ...(history ? { history: { loading: state.loading, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
       older: () => { if (current.current.identity === state.identity) pageReader.current("before") }, newer: () => { if (current.current.identity === state.identity) pageReader.current("after") }, latest: () => { begin(undefined); reload(value => value + 1) }, beginningPage: () => begin(state.identity) } } : {}) }
 }

@@ -12,7 +12,12 @@ import type { AgentTranscriptEntry } from '../agent-stream.js'
 
 /** A live agent's transcript as the kit's timeline items: its words, its tool calls folded between them, idle replies folded. */
 
-interface ToolCall { id: string; name: string; input?: string }
+interface ToolCall {
+  id: string
+  name: string
+  input?: string
+  command?: Extract<AgentTranscriptEntry, { kind: 'tool' }>['command']
+}
 type CallState = 'returned' | 'error' | 'pending' | 'missing'
 
 export function ToolStep({ item, previous }: { item: Extract<AgentTimelineItem, { kind: 'tool' }>; previous?: AgentTimelineStepKind }) {
@@ -29,6 +34,7 @@ const KIT_TOOLS = new Set(['bash', 'shell', 'command', 'execute', 'write', 'writ
 const TYPES: Record<string, ToolCallType> = { bash: 'bash', shell: 'bash', command: 'bash', execute: 'bash', read: 'read', read_file: 'read', cat: 'read', write: 'write', write_file: 'write', create_file: 'write', edit: 'edit', patch: 'edit', grep: 'grep', search: 'grep', rg: 'grep', glob: 'glob', find: 'glob', ls: 'list' }
 /** MCP, native harnesses and profiles spell the same Runtime call differently. Keep other namespaces intact. */
 function toolName(name: string) {
+  if (name === 'exec_command' || name === 'command_execution') return 'command'
   if (name.startsWith('mcp__')) return name.slice(name.lastIndexOf('__') + 2) || name
   return name.replace(/^(?:agent-runtime-coordination|agent_runtime_coordination)_/, '') || name
 }
@@ -69,10 +75,12 @@ export function toolTitle(part: ToolPart) {
 
 function toolItem(id: string, call: ToolCall, output: string | undefined, state: CallState, durationMs: number | null, live: boolean, cost?: number): Extract<AgentTimelineItem, { kind: 'tool' }> {
   const name = toolName(call.name), status = state === 'error' ? 'error' : state === 'pending' || (state === 'missing' && live) ? 'running' : 'completed'
-  const note = state === 'missing' && !live ? 'Result not captured' : undefined
+  const command = getToolCategory(name) === 'command' ? call.command : undefined
+  const note = state === 'missing' && !live ? 'Result not captured' :
+    call.command && !command ? 'Exit ' + call.command.exitCode : undefined
   const duration = durationMs !== null && durationMs >= 0 ? durationMs : undefined
   const part: ToolPart = { type: 'tool', id, tool: name, state: {
-    status, input: inputOf(call.input), ...toolResult(output, status, name),
+    status, input: inputOf(call.input), ...(command ? { output: command } : toolResult(output, status, name)),
     ...(duration !== undefined ? { time: { start: 0, end: duration } } : {}),
     metadata: { ...(note ? { note } : {}), ...(cost !== undefined ? { costUsd: cost } : {}) },
   } }
@@ -89,6 +97,11 @@ export function PromptMore({ text, id, opened, setOpen }: { text: string; id: st
 }
 
 const idleReply = (text: string): string | null => text.trim().length <= 280 && /\b(waiting|ending the turn|end turn|no new updates|nothing new)\b/i.test(text) ? text.trim() : null
+
+export function recordingNotice(entry: AgentTranscriptEntry) {
+  return entry.kind === 'notice' && !entry.isError && entry.provenance === 'capture-unavailable' &&
+    entry.text === 'Full conversation capture has not been verified in this progress tail.'
+}
 
 export function timelineItems(entries: readonly AgentTranscriptEntry[], streaming: boolean, opened?: ReadonlySet<string>): AgentTimelineItem[] {
   // Two or more identical idle replies in a row fold into one row; any other entry breaks the run.
@@ -121,10 +134,15 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
       const short = entry.role === 'user' && opened && !opened.has(`prompt:${entry.id}`) && body.length > 280
       return { id: entry.id, kind: 'message', role: entry.role, content: short ? `${body.slice(0, 280).trimEnd()}…` : body, isStreaming: streaming && index === rows.length - 1, ...(entry.role === 'user' ? { ...(opened ? {} : { collapsedLines: 6 }), ...(Number.isFinite(entry.at) ? { timestamp: new Date(entry.at) } : {}) } : {}) }
     }
-    if (entry.kind === 'tool') return toolItem(entry.id, { id: entry.id, name: entry.name ?? entry.call.label, input: entry.input === undefined ? entry.call.detail : typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input) }, entry.call.output, entry.call.status === 'error' ? 'error' : entry.call.status === 'running' ? streaming ? 'pending' : 'missing' : 'returned', entry.call.duration ?? null, streaming, entry.costUsd)
+    if (entry.kind === 'tool') {
+      const input = entry.input === undefined ? entry.call.detail : typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input)
+      const state = entry.call.status === 'error' ? 'error' : entry.call.status === 'running' ? streaming ? 'pending' : 'missing' : 'returned'
+      return toolItem(entry.id, { id: entry.id, command: entry.command, name: entry.name ?? entry.call.label, input },
+        entry.call.output, state, entry.call.duration ?? null, streaming, entry.costUsd)
+    }
     if (entry.kind === 'notice' && entry.isError) return { id: entry.id, kind: 'status', tone: 'error', label: 'Execution error', detail: entry.text }
     if (entry.kind === 'notice') {
-      const text = entry.provenance === 'capture-unavailable' && entry.text === 'Full conversation capture has not been verified in this progress tail.'
+      const text = recordingNotice(entry)
         ? 'This conversation may be incomplete.' : entry.text
       return { id: entry.id, kind: 'custom', content: <p className="text-xs text-muted-foreground">{text}</p> }
     }

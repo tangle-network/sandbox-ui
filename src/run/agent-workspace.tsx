@@ -12,7 +12,7 @@ import { CodeView } from "../workbench/code-view"
 import { DiffView } from "../workbench/diff-view"
 import TerminalView from "../terminal/terminal-view"
 import type { AgentStreamOpener } from "./agent-stream"
-import { AgentConversationView, NewOutputPill, useAgentConversation } from "./agent-conversation"
+import { AgentConversationView, NewOutputPill, RecordingStatus, useAgentConversation } from "./agent-conversation"
 import { usePhone } from "./agent-inspector"
 import { useFollowTail } from "./use-follow-tail"
 
@@ -136,6 +136,7 @@ export function AgentWorkspace({ agent, source, cursor = null, startedAt, transc
         className="min-h-0 flex-1" />}
       {view === "trace" && <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={scroller} data-primary-content="" className="min-h-0 flex-1 overflow-y-auto px-3 py-2"><AgentConversationView conversation={conversation} /></div>
+        <RecordingStatus conversation={conversation} />
         <NewOutputPill unseen={unseen} onJump={() => jump()} />
       </div>}
       {view === "terminal" && <section aria-label="Terminal" role={phone ? "dialog" : undefined} aria-modal={phone || undefined}

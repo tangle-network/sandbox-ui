@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { ExpandedToolDetail } from '@tangle-network/ui/run'
-import { formatSpanDuration } from '@tangle-network/ui/utils'
+import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
-import { AgentConversationView, NewOutputPill, useAgentConversation } from './agent-conversation'
+import { AgentConversationView, NewOutputPill, RecordingStatus, useAgentConversation } from './agent-conversation'
 import type { AgentTranscriptEntry } from './agent-stream'
 import type { LiveRunTransport } from './live'
 import { RecordedText } from './record/recorded-result'
@@ -61,13 +61,16 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
         const index = indices.get(part.id)
         if (index === undefined) return null
         const target = calls[index]!
+        const failure = target.call.status !== 'error' ? undefined :
+          target.command?.exitCode ? 'Exit ' + target.command.exitCode : 'Failed'
         return <button type="button" className="wr-open-call" title="Inspect tool call"
-          aria-label={'Inspect call ' + (index + 1) + ' · ' + toolTitle(part)}
+          aria-label={'Inspect call ' + (index + 1) + ' · ' + toolTitle(part) + (failure ? ' · ' + failure : '')}
           onClick={e => { e.stopPropagation(); returnTo.current = e.currentTarget; onCall(position(target)) }}>
-          <ArrowUpRight aria-hidden="true" />
+          {failure && <span>{failure}</span>}<ArrowUpRight aria-hidden="true" />
         </button>
       })} />}
     </div>
+    {!call && !missing && <RecordingStatus conversation={conversation} />}
     {!call && <NewOutputPill unseen={unseen} onJump={() => jump()} />}
     {call && onCall && <div className="wr-call" role="region" aria-label="Tool call"
       onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); onCall() } }}>
@@ -82,7 +85,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
       {entry && item?.kind === 'tool' && item.part ? <div className="wr-call-body" key={call}>
         <header>
           <h3 title={entry.name}>{item.call.label}</h3>
-          <time dateTime={new Date(entry.at).toISOString()}>{new Date(entry.at).toLocaleTimeString()}</time>
+          <time dateTime={new Date(entry.at).toISOString()}>{formatUtcTime(new Date(entry.at))}</time>
           {entry.call.duration !== undefined && <span>{formatSpanDuration(entry.call.duration)}</span>}
         </header>
         {entry.call.status === 'running' && <p role="status">{conversation.ended ? 'Result not captured' : 'Waiting for the result…'}</p>}

@@ -3,7 +3,7 @@ import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/ag
 import { Gantt } from '@tangle-network/charts/react'
 import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
 import { Markdown } from '@tangle-network/ui/markdown'
-import { formatSpanDuration } from '@tangle-network/ui/utils'
+import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
 import { shortModel } from '../workflows/naming'
 import { Clamped } from './clamped-text'
@@ -22,7 +22,7 @@ type Destination = { location: StepLocation; navigate: (next: StepLocation) => v
 type ReviewProps = Host & Destination & { title?: string; now: number; controls?: ReactNode; notice?: ReactNode }
 const elapsed = (ms?: number) => ms === undefined ? null : formatSpanDuration(ms)
 const date = (value?: string) => value && Number.isFinite(Date.parse(value))
-  ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : undefined
+  ? formatUtcTime(value, true) : undefined
 
 function Summary({ step }: { step: Step }) {
   if (step.patch) return <>{step.patch.name}</>
@@ -226,8 +226,8 @@ function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, cho
         </section>}
         <dl className="wr-facts">
           <div><dt>Run ID</dt><dd><code>{run.id}</code></dd></div>
-          {run.startedAt && <div><dt>Started</dt><dd>{run.startedAt}</dd></div>}
-          {run.completedAt && <div><dt>Finished</dt><dd>{run.completedAt}</dd></div>}
+          {run.startedAt && <div><dt>Started</dt><dd><time dateTime={run.startedAt}>{date(run.startedAt) ?? run.startedAt}</time></dd></div>}
+          {run.completedAt && <div><dt>Finished</dt><dd><time dateTime={run.completedAt}>{date(run.completedAt) ?? run.completedAt}</time></dd></div>}
           {run.totals && <div><dt>Cost</dt><dd>{run.totals.usdKnown && run.totals.usd !== undefined ? '$' + run.totals.usd : 'Unreported'}</dd></div>}
           {run.totals?.tokensKnown && <><div><dt>Input tokens</dt><dd>{run.totals.tokensInput?.toLocaleString()}</dd></div>
             <div><dt>Output tokens</dt><dd>{run.totals.tokensOutput?.toLocaleString()}</dd></div></>}

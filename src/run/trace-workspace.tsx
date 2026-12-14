@@ -11,7 +11,7 @@ import { AgentGraph, type AgentGraphEdge, type AgentGraphNode, type AgentGraphEv
 import type { AgentStreamOpener } from "./agent-stream"
 import { TraceWaterfall, type TraceWaterfallProps } from "./trace-waterfall"
 import { useFollowTail } from "./use-follow-tail"
-import { AgentConversationView, useAgentConversation } from "./agent-conversation"
+import { AgentConversationView, RecordingStatus, useAgentConversation } from "./agent-conversation"
 import { AgentInspector, usePhone, useSplit } from "./agent-inspector"
 
 type GraphLayout = NonNullable<AgentGraphProps["layout"]>
@@ -205,6 +205,7 @@ export function TraceWorkspace({
           onClose={() => select(undefined)} mode={mode} style={mode === "docked" ? { width: split.width } : undefined}>
           {showContextInConversation && conversationContext}
           <AgentConversationView conversation={conversation} />
+          <RecordingStatus conversation={conversation} />
         </AgentInspector>
       </>}
     </div>

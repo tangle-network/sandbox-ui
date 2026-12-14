@@ -89,11 +89,12 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     await page.waitForTimeout(1250)
     assert.equal(wire.requests.filter(item => item.path === '/agent').at(-1).query.after, '0', 'reconnect includes the actual zero cursor')
     assert.equal(wire.requests.filter(item => item.path === '/agent').at(-1).query.generation, 'zero-generation')
-    wire.send('rows', { generation: 'zero-generation', events: [row(1, '', { stream: 'a', attempt: 1, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'bash', args: { command: 'first' } } }), row(2, '', { stream: 'a', attempt: 1, event: { kind: 'tool_result', toolCallId: 'same', result: { error: 'first failed' } } }), row(3, '', { stream: 'a', attempt: 2, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'read' } }), row(4, '', { stream: 'a', attempt: 2, event: { kind: 'tool_result', toolCallId: 'same', result: 'second succeeded' } }), row(5, '', { stream: 'b', attempt: 1, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'bash' } }), row(6, '', { stream: 'b', attempt: 1, event: { kind: 'tool_result', toolCallId: 'same', result: { isError: true, error: 'other session failed' } } })], lastSeq: 6, alive: true })
+    wire.send('rows', { generation: 'zero-generation', events: [row(1, '', { stream: 'a', attempt: 1, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'bash', args: { command: 'first' } } }), row(2, '', { stream: 'a', attempt: 1, event: { kind: 'tool_result', toolCallId: 'same', status: 'error', exitCode: 127, result: { error: 'first failed' } } }), row(3, '', { stream: 'a', attempt: 2, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'command_execution' } }), row(4, '', { stream: 'a', attempt: 2, event: { kind: 'tool_result', toolCallId: 'same', exitCode: 0, result: 'second succeeded' } }), row(5, '', { stream: 'b', attempt: 1, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'bash' } }), row(6, '', { stream: 'b', attempt: 1, event: { kind: 'tool_result', toolCallId: 'same', result: { isError: true, error: 'other session failed' } } })], lastSeq: 6, alive: true })
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 6)
     const tools = (await state(page)).entries.filter(item => item.kind === 'tool')
     assert.equal(tools.length, 3); assert.equal(new Set(tools.map(item => item.id)).size, 3)
     assert.deepEqual(tools.map(item => item.call.status), ['error', 'success', 'error'])
+    assert.deepEqual(tools.map(item => item.command), [{ exitCode: 127, output: 'first failed' }, { exitCode: 0, output: 'second succeeded' }, undefined])
     assert.ok(tools[0].call.output.includes('first failed') && tools[2].call.output.includes('other session failed'))
     // Resumed controllers can replay completed call IDs at new cursors.
     // Finish the second observation on a later page, repeating its boundary.
@@ -160,6 +161,21 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     ])
     assert.equal(new Set(shown.map(e => e.id)).size, shown.length)
     assert.deepEqual(shown[1].call, { ...open[1].call, status: 'success', output: 'ok', duration: 350 })
+    // A resumed result can know the exit code without knowing either input or output.
+    wire.send('rows', { generation: 'native', window: 'recorded-tail', events: [
+      update(10, { type: 'tool', id: 'resumed', tool: 'bash', callID: 'late', state: {
+        status: 'error', input: {}, output: null, metadata: { argsCaptured: false, outputCaptured: false, exitCode: 127 },
+      } }),
+    ], lastSeq: 10 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 10)
+    const partial = await state(page)
+    assert.equal(partial.recording, 'tail')
+    const resumed = partial.entries.at(-1)
+    assert.deepEqual(resumed.command, { exitCode: 127 })
+    assert.equal(resumed.input, undefined)
+    assert.equal(resumed.call.output, undefined)
+    wire.send('rows', { generation: 'native', window: 'verified-native', coverage: { status: 'complete' }, events: [], lastSeq: 10 })
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).recording === 'complete')
     // A heartbeat updates one liveness notice. It cannot manufacture calls, reopen a
     // settled result, or split cumulative text while another tool is running.
     const pulse = (seq, elapsedMs) => ({ seq, stream: 'child', attempt: 1, type: 'tool-heartbeat',

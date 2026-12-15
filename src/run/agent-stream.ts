@@ -40,6 +40,8 @@ export type AgentTranscriptEntry =
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
       seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
+      /** Result row time in epoch milliseconds. Omitted for carried clocks and pending calls. */
+      resultAt?: number
       /** The process outcome, separate from the untouched call output and any JSON it contains. */
       command?: { exitCode: number; output?: string }
       /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
@@ -64,6 +66,12 @@ export interface AgentStreamPage {
 export interface AgentStreamHistory {
   url: string
   alive: boolean
+  /** The producer accepts head=1 to read forward from its first record.
+   * Use this for opaque cursors such as byte offsets. */
+  supportsHead?: boolean
+  /** Observe the live tail used to seed the stream, before it subscribes.
+   * Historical reads and settled recordings never call this. */
+  onLiveTail?: (rows: readonly ProducerRow[]) => void
   projectRows?: (rows: readonly ProducerRow[]) => readonly ProducerRow[]
 }
 export interface AgentStreamState {
@@ -183,7 +191,7 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
         exitCode: state.metadata?.exitCode,
         result: both ? { error: reason, output } : error ? reason ?? output : output,
         heartbeatId: done && part.id ? heartbeat(part.id) : undefined,
-        durationMs: start != null && end != null && Number.isFinite(end - start) ? Math.max(0, end - start) : undefined,
+        durationMs: start != null && end != null && end >= start && Number.isFinite(end - start) ? end - start : undefined,
       }
     }
   }
@@ -291,7 +299,12 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       // A result-only page records the result at observation time. state.time.start
       // measures duration and must not backdate output to before it was available.
       const started = existing?.at ?? at
-      const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
+      // A journal can write a call and its result in the same flush. The
+      // matching timestamps tell us nothing about how long the tool ran.
+      const elapsed = at - started
+      const duration = event.durationMs != null && event.durationMs >= 0 && Number.isFinite(event.durationMs)
+        ? event.durationMs
+        : existing && event.atBasis !== "carried" && elapsed > 0 && Number.isFinite(elapsed) ? elapsed : undefined
       const exitCode = done && typeof event.exitCode === "number" && Number.isSafeInteger(event.exitCode) ? event.exitCode : undefined
       const reportedError = event.status === "error" || (event.status === undefined && !event.nativeScope && failed(event.result))
       const error = event.isError || reportedError || (exitCode !== undefined && exitCode !== 0)
@@ -300,6 +313,7 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         ? event.result as { output?: unknown; error?: unknown } : undefined
       next[index] = {
         ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
+        ...(done && event.atBasis !== "carried" && Number.isFinite(at) ? { resultAt: at } : {}),
         ...(exitCode === undefined ? {} : { command: { exitCode, output: failure ? textOf(failure.output ?? failure.error) : output } }),
         name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
@@ -317,7 +331,7 @@ type Window = {
   identity?: string; generation?: string | number; recording?: AgentStreamState["recording"]
   rows: ProducerRow[]; entries: AgentTranscriptEntry[]; first: number | null; lastSeq: number
   alive: boolean; ended: boolean; loading: boolean; ready: boolean
-  earlier: boolean; more: boolean; reading: boolean; error?: string
+  earlier: boolean; more: boolean; reading: boolean; error?: string; disconnected?: boolean
 }
 const empty = (identity: string | undefined, history?: AgentStreamHistory): Window => ({ identity, rows: [], entries: [], first: null, lastSeq: -1, alive: !!identity && (history?.alive ?? true), ended: false, loading: !!history, ready: !history, earlier: false, more: false, reading: false })
 function receive(prior: Window, page: AgentStreamPage, direction: Direction, fromHead: boolean): Window {
@@ -347,13 +361,18 @@ function receive(prior: Window, page: AgentStreamPage, direction: Direction, fro
   const recording = page.coverage?.status ?? (page.window === "verified-native" ? "complete" :
     page.window === "recorded-tail" ? "tail" : fresh ? undefined : prior.recording)
   return { ...prior, recording, rows, entries, first, lastSeq, earlier, more, generation: page.generation ?? prior.generation,
-    alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, error: undefined }
+    alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, disconnected: false, error: undefined }
 }
 
-async function readPage(url: string, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {
-  const query = new URL(url, location.href), cursor = direction === "head" ? 200 : direction === "after" ? before.lastSeq : direction === "before" ? before.first : null
+async function readPage(history: AgentStreamHistory, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {
+  const query = new URL(history.url, location.href)
+  const cursor = direction === "after" ? before.lastSeq : direction === "before" ? before.first : null
   query.searchParams.set("limit", "200")
-  if (cursor !== null && cursor >= 0) query.searchParams.set(direction === "head" ? "before" : direction, String(cursor))
+  if (direction === "head") {
+    if (history.supportsHead) query.searchParams.set("head", "1")
+    else query.searchParams.set("before", "200")
+  }
+  if (cursor !== null && cursor >= 0) query.searchParams.set(direction, String(cursor))
   if (before.generation !== undefined && cursor !== null) query.searchParams.set("generation", String(before.generation))
   const response = await fetch(query, { credentials: "same-origin", signal })
   if (!response.ok) throw new Error(`Transcript unavailable (HTTP ${response.status})`)
@@ -361,7 +380,7 @@ async function readPage(url: string, direction: Direction, before: Window, signa
 }
 
 function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
-  const identity = url ? JSON.stringify([url, history?.url]) : undefined
+  const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead]) : undefined
   const [stored, put] = useState(() => empty(identity, history)), current = useRef(stored)
   const state = stored.identity === identity ? stored : empty(identity, history)
   const [head, begin] = useState<string>(), [revision, reload] = useState(0)
@@ -380,10 +399,14 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
       pending = true
       const cursor = current.current.lastSeq
       try {
-        const page = await readPage(history.url, direction, current.current, controller.signal)
+        const page = await readPage(history, direction, current.current, controller.signal)
         if (cancelled) return
-        if (direction === "head" && !page.events.length) { queueMicrotask(() => void load("tail")); return }
-        update(receive(current.current, page, direction, fromHead))
+        if (direction === "head" && !history.supportsHead && !page.events.length) { queueMicrotask(() => void load("tail")); return }
+        const next = receive(current.current, page, direction, fromHead)
+        if (direction === "tail" && history.alive && next.alive && !page.hasMore && !fromHead) {
+          history.onLiveTail?.(page.events)
+        }
+        update(next)
         if (!fromHead && direction !== "before" && !history.alive && page.hasMore && current.current.lastSeq !== cursor) queueMicrotask(() => void load("after"))
       } catch (cause) { if (!cancelled && !controller.signal.aborted) update({ ...current.current, loading: false, error: cause instanceof Error ? cause.message : String(cause) }) }
       finally { pending = false }
@@ -407,7 +430,13 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
     return target.toString()
   }, [url])
   useEventStream(!url || history && (!state.ready || state.ended || state.reading || beginning || !history.alive) ? undefined : streamUrl, { opener: openEventSource, after: () => current.current.lastSeq,
-    onLiveChange: live => { if (!live && !current.current.ended) update({ ...current.current, error: current.current.error ?? "The agent stream is unreachable; the viewer may be closed." }) },
+    // A quiet reconnect may carry only keep-alive comments. Opening the
+    // transport clears its own warning, never a producer or history error.
+    onLiveChange: live => {
+      const prior = current.current
+      const disconnected = !live
+      if (!prior.ended && Boolean(prior.disconnected) !== disconnected) update({ ...prior, disconnected })
+    },
     events: {
       rows: message => { try { update(receive(current.current, JSON.parse(message.data) as AgentStreamPage, "after", false)) } catch (cause) { update({ ...current.current, error: String(cause) }) } },
       reset: message => { try { update({ ...empty(state.identity, history), generation: (JSON.parse(message.data) as AgentStreamPage).generation, ready: true, loading: false }) } catch (cause) { update({ ...current.current, error: String(cause) }) } },
@@ -430,7 +459,8 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
       return { entries: [], error: cause instanceof Error ? cause.message : String(cause) }
     }
   }, [project, state.rows, state.entries, through])
-  return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error: state.error, ...view,
+  const error = state.error ?? (state.disconnected && !state.ended ? "The agent stream is unreachable; the viewer may be closed." : undefined)
+  return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error, ...view,
     ...(history ? { history: { loading: state.loading, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
       older: () => { if (current.current.identity === state.identity) pageReader.current("before") }, newer: () => { if (current.current.identity === state.identity) pageReader.current("after") }, latest: () => { begin(undefined); reload(value => value + 1) }, beginningPage: () => begin(state.identity) } } : {}) }
 }

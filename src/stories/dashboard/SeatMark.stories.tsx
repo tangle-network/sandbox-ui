@@ -21,3 +21,13 @@ export const StandaloneAndInPill: Story = {
     </div>
   ),
 }
+
+export const AgentIdentity: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-3 rounded-lg bg-card p-4">
+      <SeatMark harness="opencode" harnessLabel="OpenCode" model="GLM-5.4" size="md" />
+      <SeatMark harness="claude-code" harnessLabel="Claude Code" model="" size="md" />
+      <SeatMark harness="" model="zai/glm-5.4" marks="model" size="md" />
+    </div>
+  ),
+}

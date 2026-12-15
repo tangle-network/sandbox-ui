@@ -1,3 +1,16 @@
+## 11.0.32
+
+- Workbench tabs keep the selection aligned as the drawer changes width. The pill still slides when you choose another tab.
+- Model logos stay in place as tool events stream into a live team. On a replay, worker names include their assigning agent for screen readers.
+- Set `AgentStreamHistory.supportsHead` for producers that take `head=1`. The first page can now count events even when cursors are byte offsets.
+- `AgentStreamHistory.onLiveTail` gives the host the latest live page before the stream opens. A host can show progress already reported on that page.
+- When the journal saves a tool call and reply together, the reader only shows zero milliseconds if the tool reported it.
+- A tool entry keeps the reply’s own recorded time in `resultAt`. A request can start before another agent offers a result and receive it afterwards.
+- A large workspace can have a complete download and a limited file preview. The file pane explains the reported limit and keeps the available files reachable.
+- In the updated Charts examples, the details card leaves Zoom and Fit accessible. Arrow keys move between agents at the same scale. Tab enters the focused agent’s details and Escape returns to that agent.
+- SeatMark can show the harness name alongside the harness and model logos. Pass `harnessLabel` for a named pair or use it with an empty model for a harness column.
+- A reconnected agent conversation clears its connection warning as soon as the stream opens, even if the agent has no new output. A warning from the producer stays visible until data returns.
+
 ## 11.0.31
 
 - A shell row shows the command inside the shell wrapper. Tap a failed command to inspect its full invocation, output and exit code when recorded.

@@ -24,7 +24,7 @@ function openOwned(url,onLive){const target=new URL(url);target.searchParams.set
 }
 
 function protocol(chunks){
-  const requests=[],generations=[],clients=new Set();let first,workspace=0,agent=0
+  const requests=[],generations=[],clients=new Set();let first,resume,workspace=0,agent=0
   const server=createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost')
     if(url.pathname.startsWith('/assets/')){res.setHeader('content-type','text/javascript');return res.end(chunks.get(url.pathname.slice(8)))}
@@ -35,10 +35,15 @@ function protocol(chunks){
     if(url.pathname==='/other')return res.end(event('reset',{generation:'other'})+event('rows',{generation:'other',events:[row(1,'text',{text:'Other agent only'})]})+event('end',{}))
     agent++
     if(agent===1){res.write(event('rows',{generation:'old',events:[row(7,'text',{text:'Old generation answer'})]}));first=res;return}
-    if(agent===2)return res.end(event('rows',{generation:0,events:[row(1,'text',{text:'New generation answer'})]}))
+    if(agent===2){
+      resume=()=>res.end(event('rows',{generation:0,events:[row(1,'text',{text:'New generation answer'})]}))
+      if(url.searchParams.has('host'))return resume()
+      res.write(': keep-alive\n\n')
+      return
+    }
     return res.end(event('rows',{generation:0,events:[row(1,'text',{text:'New generation answer'}),row(2,'tool-call',{toolCallId:'read-1',toolName:'read',args:{path:'retained.txt'}}),row(3,'tool-result',{toolCallId:'read-1',result:'Retained bytes'})].filter(item=>item.seq>=Number(url.searchParams.get('after')??0))})+event('end',{}))
   })
-  return {server,requests,generations,continue:()=>first.end(),workspace:()=>workspace,close:()=>{for(const response of clients)response.end()}}
+  return {server,requests,generations,continue:()=>first.end(),resume:()=>resume(),workspace:()=>workspace,close:()=>{for(const response of clients)response.end()}}
 }
 
 for(const [theme,width,transport] of [['light',1512,'native'],['light',390,'native'],['dark',1512,'native'],['dark',390,'native'],['light',1512,'host']])test(`packed streams preserve authority and cursor ${theme} ${width} ${transport}`,{timeout:60_000},async()=>{
@@ -50,11 +55,22 @@ for(const [theme,width,transport] of [['light',1512,'native'],['light',390,'nati
     await page.goto(`http://127.0.0.1:${wire.server.address().port}/${transport==='host'?'?host=1':''}`)
     await page.waitForFunction(()=>document.querySelector('[data-state]')?.textContent.includes('Old generation answer'))
     wire.continue()
+    if(transport==='native'){
+      const state=()=>JSON.parse(document.querySelector('[data-state]').textContent)
+      await page.waitForFunction(()=>JSON.parse(document.querySelector('[data-state]').textContent).error)
+      await page.waitForFunction(()=>!JSON.parse(document.querySelector('[data-state]').textContent).error)
+      const quiet=await page.evaluate(state)
+      assert.equal(quiet.lastSeq,7,'a quiet reopen clears the disconnect before any new rows arrive')
+      assert.equal(quiet.entries[0].content,'Old generation answer')
+      wire.resume()
+    }
     await page.waitForFunction(()=>{const state=JSON.parse(document.querySelector('[data-state]').textContent);return state.generation===0&&!state.alive})
     const state=JSON.parse(await page.locator('[data-state]').textContent())
     assert.equal(state.lastSeq,3,'native reconnect must resume the replacement generation rather than the prior high cursor')
     assert.equal(state.entries.filter(item=>item.kind==='message').length,1);assert.equal(state.entries[0].content,'New generation answer')
     assert.equal(state.entries[1].call.output,'Retained bytes');assert.equal(state.entries[1].call.status,'success');assert.equal(state.entries[1].call.duration,1000)
+    assert.equal(state.entries[1].at,Date.parse(row(2,'tool-call').at))
+    assert.equal(state.entries[1].resultAt,Date.parse(row(3,'tool-result').at))
     assert.deepEqual(wire.requests,transport==='host'?[{path:'/agent',after:null},{path:'/agent',after:null},{path:'/agent',after:null}]:[{path:'/agent',after:null},{path:'/agent',after:'7'},{path:'/agent',after:'1'}],'host opener owns native retry/cursor and may synchronously report connection state')
     if(transport==='native')assert.deepEqual(wire.generations,[null,'old','0'],'a reconnect names the generation its cursor belongs to, so a restarted agent resets instead of resuming a foreign cursor')
     await page.waitForFunction(()=>document.querySelector('[data-workspace]')?.textContent.includes('2'));assert.equal(wire.workspace(),2)

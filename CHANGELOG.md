@@ -1,5 +1,7 @@
 ## 11.0.32
 
+- A large workspace can have a complete download and a limited file preview. The file pane explains the reported limit and keeps the available files reachable.
+- In the updated Charts examples, moving between agents with the keyboard preserves your zoom. Live activity updates leave the graph in place.
 - SeatMark can show the harness name alongside the harness and model logos. Pass `harnessLabel` for a named pair or use it with an empty model for a harness column.
 - A reconnected agent conversation clears its connection warning as soon as the stream opens, even if the agent has no new output. A warning from the producer stays visible until data returns.
 

@@ -143,7 +143,7 @@ type NativeData = {
     type?: string; text?: unknown; tool?: string; callID?: string
     state?: {
       status?: string; input?: unknown; output?: unknown; error?: unknown
-      metadata?: { input?: unknown; output?: unknown; error?: unknown; exitCode?: number; argsCaptured?: boolean; outputCaptured?: boolean }
+      metadata?: { input?: unknown; output?: unknown; error?: unknown; exitCode?: number; exit?: number | null; argsCaptured?: boolean; outputCaptured?: boolean }
       time?: { start?: number; end?: number }
     }
   }
@@ -183,16 +183,21 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
       const error = /^(error|errored|failed|failure|cancelled|canceled|timeout|timed_out)$/i.test(state.status ?? "")
       const done = error || state.status === "completed" || state.status === "success"
       if (!done && state.status !== "running" && state.status !== "pending") return undefined
+      // The OpenCode bash tool completes even on process failure. Its native
+      // exit is null on timeout or abort, and absent on older recordings.
+      // https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/tool/shell.ts#L505-L551
+      const exit = done && part.tool === "bash" ? state.metadata?.exit : undefined
+      const exitCode = exit === undefined ? state.metadata?.exitCode : exit ?? undefined
       const start = state.time?.start, end = state.time?.end
       const output = state.metadata?.outputCaptured === false ? undefined : state.output ?? state.metadata?.output
       const reason = state.error ?? state.metadata?.error
-      const both = error && reason != null && output != null && reason !== output && Number.isSafeInteger(state.metadata?.exitCode)
+      const both = error && reason != null && output != null && reason !== output && Number.isSafeInteger(exitCode)
       return {
         kind: done ? "tool-result" : "tool-call",
         toolCallId: part.callID ?? part.id, toolName: typeof part.tool === "string" ? part.tool : undefined,
-        nativeScope: JSON.stringify(session), isError: error,
+        nativeScope: JSON.stringify(session), isError: error || exit === null,
         args: state.metadata?.argsCaptured === false ? undefined : state.input ?? state.metadata?.input,
-        exitCode: state.metadata?.exitCode,
+        exitCode,
         result: both ? { error: reason, output } : error ? reason ?? output : output,
         heartbeatId: done && part.id ? heartbeat(part.id) : undefined,
         durationMs: start != null && end != null && Number.isFinite(end - start) ? Math.max(0, end - start) : undefined,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { delegatedRequest } from './record/prompt-text.js'
+import { Clamped } from './clamped-text'
 import { RecordedText } from './record/recorded-result.js'
 import { Button, CopyButton } from '@tangle-network/ui/primitives'
 import { Download } from 'lucide-react'
@@ -53,10 +54,16 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
   const metadata = inventory.error ? undefined : inventory.data
   const partial = metadata?.coverage?.status === 'partial'
   const context = metadata?.context?.filter(row => row.event.text?.trim()) ?? []
-  const partialFiles = metadata?.files?.scope === 'workspace' && !metadata.files.complete
+  const limited = metadata?.files?.scope === 'workspace' && !metadata.files.complete ? metadata.files : undefined
+  const fileNotice = limited && (
+    <div role="status" className="min-w-0 px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <Clamped lines={2} text={limited.reason?.trim() || 'The workspace file list is incomplete.'} />
+    </div>
+  )
+  const unavailable = !entry && metadata?.files && ((selected && !listing) || (fileView && limited && !files.length))
   return {
     status: inventory.error ? <p className="px-3 py-2 text-sm text-muted-foreground" role="alert">Conversation inspection unavailable: {inventory.error}</p>
-      : partialFiles ? <p className="px-3 py-2 text-sm text-muted-foreground" role="status">Some workspace files could not be captured.</p> : undefined,
+      : !unavailable && (!fileView || fileView.open) ? fileNotice : undefined,
     transcriptNote: metadata?.coverage?.status === 'missing' ? 'This worker did not record a transcript.' : undefined,
     context: partial || context.length > 0 ? <div className="space-y-3 py-2 text-sm">
       {partial && <p className="m-0 text-muted-foreground">Only part of this conversation was recorded.</p>}
@@ -71,11 +78,11 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
         </section>
       })}
     </div> : undefined,
-    files: !entry && selected && !listing && metadata?.files ? (
-      <div className="wr-result">
-        <p role="alert">The selected file is no longer in this version of the workspace.</p>
+    files: unavailable ? (
+      <section className="wr-result" aria-label="Workspace preview">
+        {fileNotice ?? <p role="alert">The selected file is no longer in this version of the workspace.</p>}
         {!!files.length && <button type="button" onClick={showFiles}>View current files</button>}
-      </div>
+      </section>
     ) : files.length ? (
       <section aria-label="Retained files" className="flex min-h-0 flex-1 flex-col" data-file-scope={inventory.data?.files?.scope} data-file-complete={inventory.data?.files?.complete} data-file={entry?.path} data-file-hash={entry?.sha256}>
         <WorkspaceFilesPane

@@ -12,7 +12,7 @@ import { useLiveInspection } from './live-inspection'
 import type { LiveRunTransport } from './live'
 import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor, type WorkflowSnapshot } from './workflow-model'
 import type { StepLocation } from './workflow-location'
-import { StepFiles } from './workflow-files'
+import { ConnectedFiles, StepFiles } from './workflow-files'
 import { RawResult, StepResult } from './workflow-result'
 
 const RunMap = lazy(() => retryImport(() => import('./workflow-map')))
@@ -25,12 +25,13 @@ const date = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? formatUtcTime(value, true) : undefined
 
 function Summary({ step }: { step: Step }) {
+  if (step.unfinished) return <>{step.statusLabel}</>
   if (step.patch) return <>{step.patch.name}</>
   if (step.suites.length) {
     const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
     return <>{same ? step.suites[0].count.toLocaleString() + ' tests' : step.suites.length + ' suites'}</>
   }
-  if (step.active) return <>{workflowLabel(step.worker.status)}</>
+  if (step.active) return <>{step.statusLabel}</>
   if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
   const model = step.worker.materialization?.model
   if (step.check || step.worker.runtime === 'graph-check') return <>Check</>
@@ -77,7 +78,7 @@ function Navigation({ steps, selected, choose, now }: Navigation) {
       <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
       <label><RunStatusIcon status={selected.status} /><span>{index + 1} of {steps.length} · {selected.label}</span><ChevronDown />
         <select aria-label="Step" value={selected.id} onChange={event => choose(event.target.value)}>
-          {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {workflowLabel(step.worker.status)}</option>)}
+          {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {step.statusLabel}</option>)}
         </select>
       </label>
       <button type="button" aria-label="Next step" disabled={index >= steps.length - 1} onClick={() => choose(steps[index + 1].id)}><ChevronRight /></button>
@@ -93,6 +94,8 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
   const agentUrl = api + '/agents/' + rootIndex + '/' + encodeURIComponent(run.id) + '/' + encodeURIComponent(step.id)
   const inspection = useLiveInspection(isAgent ? agentUrl : undefined, step.active, transport?.fetch, worker.lastActivityAt, {
     open: tab === 'Files', key: file, choose: id => select('Files', id),
+    related: <ConnectedFiles source={step} steps={steps}
+      open={(step, file) => navigate({ step, tab: 'Files', file })} conversation={() => navigate({ step: step.id })} />,
   })
   const tabs = [
     ...(isAgent ? ['Conversation'] : ['Result']),
@@ -110,7 +113,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
       <div className="wr-step-heading">
         <h2>{step.label}</h2>
         {step.status !== runStatus(run.status) && <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
-          {step.status === 'failed' ? 'Failed' : check?.pass === true ? 'Passed' : workflowLabel(worker.status)}
+          {step.status === 'done' && check?.pass === true ? 'Passed' : step.statusLabel}
         </span>}
       </div>
       {parents.length > 0 && <div className="wr-parents">
@@ -146,11 +149,11 @@ const colors = {
 }
 
 function timeline(run: Supervisor, steps: Step[], now: number) {
-  return steps.flatMap(({ id, label, worker, status, active }) => {
+  return steps.flatMap(({ id, label, worker, status, statusLabel, active }) => {
     const start = duration(run.startedAt, worker.startedAt)
     const end = duration(run.startedAt, worker.endedAt, active ? now : undefined)
     if (start === undefined || end === undefined || end <= start) return []
-    return [{ id, label, spans: [{ start, end, state: status }], detail: [workflowLabel(worker.status)] }]
+    return [{ id, label, spans: [{ start, end, state: status }], detail: [statusLabel] }]
   })
 }
 

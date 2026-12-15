@@ -204,6 +204,23 @@ test('a narrow agent preview returns to the other files, even after a read fails
         return box.left > frame.left && box.right < frame.right && box.top > frame.top && box.bottom < frame.bottom
       })
     })
+
+    // A closed run can still have a worker with no final journal entry.
+    const interrupted = { ...workers[0], status: 'running', endedAt: undefined }
+    const publication = { ...workers[1], label: 'Package', runtime: 'graph-check' }
+    host.review({
+      id: 'history', status: 'failed', workers: [interrupted, publication], routes: routes.slice(0, 2),
+      startedAt: interrupted.startedAt, completedAt: failed.endedAt, outcome: { kind: 'failed', reason },
+      checks: [{ nodeId: publication.id, status: 'done', pass: true, outputs: { files: [host.stylesheet], status: 'retained' } }],
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(new URL('/?incomplete#run=history&step=' + interrupted.id + '&tab=Files', page.url()).href)
+    await page.locator('.wr-step-heading').getByText('No final result', { exact: true }).waitFor()
+    await limited.getByRole('button', { name: 'Open conversation' }).waitFor()
+    const related = page.getByRole('region', { name: 'Files saved by Package' })
+    await related.getByRole('button', { name: /styles\.css/ }).click()
+    await page.getByRole('link', { name: /^Download/ }).waitFor()
+    assert.ok(page.url().endsWith('#run=history&step=' + publication.id + '&tab=Files&file=0.styles'))
   } finally { await host.close() }
 })
 

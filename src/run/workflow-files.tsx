@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight, Download, FileCode2, FileText } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Download, FileCode2, FileText, MessageSquare } from 'lucide-react'
+import { Button } from '@tangle-network/ui/primitives'
 import { formatBytes } from '@tangle-network/ui/utils'
 import { PlainText } from './workflow-result'
 import type { CheckFile, Step } from './workflow-model'
@@ -70,16 +71,33 @@ export function StepFiles({ step, selected, select, ...reader }: FileList) {
     {selected && <p role="alert">This file is no longer in this step. Choose a file below.</p>}
     {step.check?.outputs?.status === 'incomplete' && !missing?.length && <p role="alert">Some declared files could not be retained.</p>}
     {!!missing?.length && <p role="alert">{missing.length} required {missing.length === 1 ? 'file was' : 'files were'} not retained.</p>}
-    <ul className="wr-files">{step.files.map((item, index) => {
-      const name = title(item)
-      const directory = item.path.slice(0, -name.length).replace(/\/$/, '')
-      const Icon = /\.(json|patch|diff|js|ts|py)$/.test(name) ? FileCode2 : FileText
-      return <li key={item.path}>
-        <button type="button" disabled={!item.artifactId} onClick={() => select(fileKey(item, index))}>
-          <Icon /><span>{name}{directory && <small>{directory}</small>}</span>
-          <small>{size(item)}</small>{item.artifactId ? <ChevronRight /> : <small>Metadata only</small>}
-        </button>
-      </li>
-    })}</ul>
+    <FileChoices step={step} select={select} />
   </section>
+}
+
+export function ConnectedFiles({ source, steps, open, conversation }: {
+  source: Step; steps: Step[]; open(step: string, file: string): void; conversation(): void
+}) {
+  const outputs = steps.filter(step => step.sources.includes(source.id) && step.files.some(file => file.artifactId))
+  return <>
+    <Button type="button" variant="outline" onClick={conversation}><MessageSquare aria-hidden />Open conversation</Button>
+    {outputs.map(step => <section key={step.id} aria-label={'Files saved by ' + step.label}>
+      <div className="wr-title"><h3>Files saved by {step.label}</h3></div>
+      <FileChoices step={step} select={key => open(step.id, key)} />
+    </section>)}
+  </>
+}
+
+function FileChoices({ step, select }: { step: Step; select(file: string): void }) {
+  return <ul className="wr-files">{step.files.map((item, index) => {
+    const name = title(item)
+    const directory = item.path.slice(0, -name.length).replace(/\/$/, '')
+    const Icon = /\.(json|patch|diff|js|ts|py)$/.test(name) ? FileCode2 : FileText
+    return <li key={item.path}>
+      <button type="button" disabled={!item.artifactId} onClick={() => select(fileKey(item, index))}>
+        <Icon /><span>{name}{directory && <small>{directory}</small>}</span>
+        <small>{size(item)}</small>{item.artifactId ? <ChevronRight /> : <small>Metadata only</small>}
+      </button>
+    </li>
+  })}</ul>
 }

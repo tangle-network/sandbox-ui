@@ -185,6 +185,11 @@
 .wr-chat > [role=log] { flex: 1; padding: 1.25rem var(--wr-pad); }
 .wr-result { display: flex; flex: none; flex-direction: column; width: 100%; max-width: 62rem; margin-inline: auto; padding: 1.625rem var(--wr-pad) 2.5rem; gap: 1.75rem; }
 .wr-result * { min-width: 0; }
+.wr-preview { max-width: 46rem; gap: 1rem; overflow-wrap: anywhere; }
+.wr-preview > div:first-child > h3 { font-size: 1.125rem; font-weight: 600; letter-spacing: -.02em; }
+.wr-preview-reason { margin-top: .375rem; font-size: .9rem; color: var(--wr-muted); }
+.wr-preview > button { align-self: start; min-height: 2.75rem; }
+.wr-preview > section { margin-top: .75rem; padding-top: 1.5rem; border-top: 1px solid var(--wr-line); }
 .wr-title { margin-bottom: .875rem; flex-wrap: wrap; }
 .wr-title h3, .wr-filename { font-size: 1.0625rem; font-weight: 600; line-height: 1.375; letter-spacing: -.02em; }
 .wr-result table { width: 100%; table-layout: fixed; text-align: left; border-collapse: separate; border-spacing: 0; font-size: .875rem; }

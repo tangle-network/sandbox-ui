@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { delegatedRequest } from './record/prompt-text.js'
 import { Clamped } from './clamped-text'
 import { RecordedText } from './record/recorded-result.js'
@@ -20,7 +20,7 @@ type Inspection = {
  * when the agent's own activity moves (`activity`, its lastActivityAt from the snapshot) with a slow fallback poll —
  * not a fixed 3 s tick for an agent that may think for minutes (#525). */
 export function useLiveInspection(url: string | undefined, live: boolean, fetcher?: typeof globalThis.fetch, activity?: number,
-  fileView?: { open: boolean; key?: string; choose(key?: string): void }) {
+  fileView?: { open: boolean; key?: string; choose(key?: string): void; related?: ReactNode }) {
   const gate = url ? `${url}${url.includes('?') ? '&' : '?'}activity=${activity ?? 'quiet'}` : null
   const inventory = useDocument<Inspection>(gate, live ? 30_000 : undefined, false, fetcher)
   const [selection, select] = useState<{ url?: string; key: string }>()
@@ -55,9 +55,10 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
   const partial = metadata?.coverage?.status === 'partial'
   const context = metadata?.context?.filter(row => row.event.text?.trim()) ?? []
   const limited = metadata?.files?.scope === 'workspace' && !metadata.files.complete ? metadata.files : undefined
+  const reason = limited?.reason?.trim() || 'The workspace file list is incomplete.'
   const fileNotice = limited && (
     <div role="status" className="min-w-0 px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <Clamped lines={2} text={limited.reason?.trim() || 'The workspace file list is incomplete.'} />
+      <Clamped lines={2} text={reason} />
     </div>
   )
   const unavailable = !entry && metadata?.files && ((selected && !listing) || (fileView && limited && !files.length))
@@ -79,9 +80,14 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
       })}
     </div> : undefined,
     files: unavailable ? (
-      <section className="wr-result" aria-label="Workspace preview">
-        {fileNotice ?? <p role="alert">The selected file is no longer in this version of the workspace.</p>}
-        {!!files.length && <button type="button" onClick={showFiles}>View current files</button>}
+      <section className="wr-result wr-preview" aria-label="Workspace preview">
+        <div>
+          <h3>{limited ? 'Limited workspace preview' : 'File unavailable'}</h3>
+          <div className="wr-preview-reason" role={limited ? 'status' : 'alert'}>
+            <Clamped lines={2} text={limited ? reason : 'The selected file is no longer in this version of the workspace.'} />
+          </div>
+        </div>
+        {files.length ? <Button type="button" variant="outline" onClick={showFiles}>View current files</Button> : fileView?.related}
       </section>
     ) : files.length ? (
       <section aria-label="Retained files" className="flex min-h-0 flex-1 flex-col" data-file-scope={inventory.data?.files?.scope} data-file-complete={inventory.data?.files?.complete} data-file={entry?.path} data-file-hash={entry?.sha256}>

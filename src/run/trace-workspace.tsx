@@ -60,6 +60,9 @@ export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" |
   agentGraph?: Partial<Pick<AgentGraphProps, "edges" | "tools" | "calls" | "you" | "direction" | "title" | "className" | "wholeClaims">> & { defaultLayout?: AgentGraphProps["layout"] }
   /** Render the host's agent identity in every layout. Omit to keep the shared agent mark. */
   renderAgentMark?: AgentGraphProps["renderAgentMark"]
+  /** Compact harness and model names with marks, alongside the agent's own identity.
+   * Charts 4.0.53 and later use this slot. Older peers keep their text labels. */
+  renderAgentSeat?: (agent: AgentGraphNode) => ReactNode
   className?: string
 }
 
@@ -128,7 +131,7 @@ function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, a
  * every panel shows what was true at the cursor, and the conversation shows what had been said by then.
  */
 export function TraceWorkspace({
-  trace, streamUrl, openEventSource, events, onTimeChange, files, scoreboard, selectedAgentId, conversationOpen, onSelectAgent, renderAgentDrawer, conversationContext, transcriptNote, docked, commission, agentCards, agentGraph, renderAgentMark, graphControls, className, ...waterfall
+  trace, streamUrl, openEventSource, events, onTimeChange, files, scoreboard, selectedAgentId, conversationOpen, onSelectAgent, renderAgentDrawer, conversationContext, transcriptNote, docked, commission, agentCards, agentGraph, renderAgentMark, renderAgentSeat, graphControls, className, ...waterfall
 }: TraceWorkspaceProps) {
   const byId = useMemo(() => new Map(trace.spans.flatMap((span) => (span.id ? [[span.id, span] as const] : []))), [trace])
   const [ownSelection, setOwnSelection] = useState<string>()
@@ -177,7 +180,8 @@ export function TraceWorkspace({
         graphControls={<><SegmentedControl aria-label="Graph layout" value={graphLayout} onValueChange={setGraphLayout}
           options={[{ value: "grid", label: "Grid" }, { value: "tree", label: "Tree" }, { value: "hub", label: "Hub" }]} />{graphControls}</>}
         graph={<section className="relative flex min-h-[320px] flex-1 flex-col" style={graphLayout !== "hub" && typeof waterfall.maxHeight === "number" ? { height: waterfall.maxHeight } : undefined} aria-label="Agent graph">
-          <AgentGraph {...graphOptions} {...(renderAgentMark && { renderAgentMark })} layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
+          <AgentGraph {...graphOptions} {...(renderAgentMark && { renderAgentMark })} {...(renderAgentSeat && { renderAgentSeat })}
+            layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
             externalAgentReader={conversationOpen === false && onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
             live={cursor === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}

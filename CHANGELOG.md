@@ -1,3 +1,7 @@
+## 11.0.37
+
+- Pass `renderAgentSeat` to `TraceWorkspace` to show the same harness and model marks in the graph and the agent reader. Use `SeatMark` from the dashboard entry for a compact label. Charts 4.0.53 and later render the slot. Older peers retain the plain text.
+
 ## 11.0.36
 
 - The workflow graph keeps your zoom and position when you open a file or conversation and return to the graph.

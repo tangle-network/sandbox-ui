@@ -126,6 +126,20 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await context.getByRole('button', { name: 'Copy original handoff' }).click()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), host.handoff.text)
 
+    // Reopen a saved file link after the final archive exceeds the preview budget.
+    const limit = 'Workspace preview exceeds the 25 MiB limit'
+    host.limitPreview(limit)
+    await page.goto(link)
+    await page.reload()
+    const limited = page.getByRole('region', { name: 'Workspace preview' })
+    await limited.getByText(limit, { exact: true }).waitFor()
+    await host.capture('workspace-preview-limit')
+    assert.equal(await page.getByText(/no longer in this version/).count(), 0)
+    assert.ok(await limited.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth))
+    await page.getByRole('button', { name: 'Conversation', exact: true }).click()
+    await result.waitFor()
+    assert.equal(await page.getByText(limit, { exact: true }).count(), 0)
+
     // Replay the requests leading up to the denied file as a recorded workflow.
     const denial = requests.findIndex(({ status }) => status === 403)
     assert.ok(denial >= 3)

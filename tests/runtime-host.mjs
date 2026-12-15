@@ -26,7 +26,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   const module = await build({ configFile: false, logLevel: 'silent', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: { write: false, lib: { entry, formats: ['es'], fileName: () => 'host.js' }, rollupOptions: { output: { chunkFileNames: 'host/[name]-[hash].js' } } } })
   const chunks = new Map((Array.isArray(module) ? module : [module]).flatMap(result => result.output).map(item => [item.fileName, item.type === 'chunk' ? item.code : item.source]))
   const requests = [], clients = new Set()
-  let inventoryStatus = 200, fileStatus = 200, delayedProbe, delayedEvents, delayedAProbe, aReads = 0, sawARefresh
+  let inventoryStatus = 200, fileStatus = 200, delayedProbe, delayedEvents, delayedAProbe, aReads = 0, sawARefresh, previewLimit
   const aRefresh = new Promise(resolve => { sawARefresh = resolve })
   const content = agentFiles ? await readFile(resolve(assets, '..', 'LICENSE'), 'utf8') : 'Private A retained bytes\n'
   const manifest = JSON.stringify(installed, null, 2)
@@ -98,13 +98,14 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     }
     if (path.startsWith('/api/agents/')) {
       const status = account === 'A' ? path.endsWith('/file') ? fileStatus : inventoryStatus : 403
-      const etag = path.endsWith('/file') ? '"file-A"' : '"inventory-A"'
+      const etag = path.endsWith('/file') ? '"file-A"' : previewLimit ? '"limited-A"' : '"inventory-A"'
       if (status !== 200) return json({ reason: `Resource refused: ${status}` }, status)
       if (req.headers['if-none-match'] === etag) return json(null, 304, etag)
       const entry = entries.find(item => item.path === url.searchParams.get('path'))
       const file = entry && { ...entry, content: entry.path === 'package.json' ? manifest : content }
       if (file?.before) file.before = { ...file.before, content: '' }
-      return json({ coverage: { status: 'complete', source: 'actual-http' }, context: agentFiles ? [{ event: handoff }] : [], files: { scope: 'workspace', complete: true, entries }, file }, 200, etag)
+      const files = previewLimit ? { scope: 'workspace', complete: false, entries: [], reason: previewLimit } : { scope: 'workspace', complete: true, entries }
+      return json({ coverage: { status: 'complete', source: 'actual-http' }, context: agentFiles ? [{ event: handoff }] : [], files, file }, 200, etag)
     }
     if (path === '/styles.css') { res.setHeader('content-type', 'text/css'); return res.end(await readFile(resolve(assets, 'styles.css'))) }
     const chunk = chunks.get(path.slice(1)); if (chunk !== undefined) { res.setHeader('content-type', path.endsWith('.css') ? 'text/css' : 'text/javascript'); return res.end(chunk) }
@@ -135,6 +136,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   return {
     page, requests, content, aRefresh, baselineRef, report, request, handoff,
     review: run => { review = run },
+    limitPreview: reason => { previewLimit = reason },
     refuse: (target, status) => { if (target === 'file') fileStatus = status; else inventoryStatus = status },
     releaseB: () => { delayedProbe.writeHead(403, { 'content-type': 'application/json' }); delayedProbe.end('{"reason":"B refused"}'); delayedEvents.end(frame('B')); delayedAProbe?.end('{"owner":"Late private A document"}') },
     capture: async name => { if (evidence) { await mkdir(evidence, { recursive: true }); await page.screenshot({ path: `${evidence}/${name}.png`, fullPage: true }) } },

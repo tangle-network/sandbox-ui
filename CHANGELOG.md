@@ -1,3 +1,7 @@
+## 11.0.37
+
+- The bundled flow waterfall styles come from Charts 4.0.52. They no longer contain an unscoped `:has()` selector, so host checks for scoped `:has()` (such as Sandbox web's build) accept them.
+
 ## 11.0.36
 
 - The workflow graph keeps your zoom and position when you open a file or conversation and return to the graph.

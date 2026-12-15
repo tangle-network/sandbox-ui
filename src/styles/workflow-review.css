@@ -63,7 +63,9 @@
   box-shadow: var(--shadow-card), 0 10px 32px -16px color-mix(in srgb, var(--wr-fg) 14%, transparent);
 }
 .wr-workspace > :is(.wr-inspector,.wr-map) { grid-area: 1 / 2; min-height: 0; min-width: 0; }
-.wr-workspace:not([data-view="map"]) .wr-map,
+/* Keep the mounted graph out of the file pane's layout. A wider hidden
+   canvas would trigger a new layout and replace the reader's zoom. */
+.wr-workspace:not([data-view="map"]) .wr-map { display: none; }
 .wr-workspace[data-view="details"] > .wr-inspector:not(.wr-details) { visibility: hidden; opacity: 0; pointer-events: none; }
 @container run-review (width > 46rem) {
   .wr-workspace[data-single]:not([data-view="map"]) { grid-template-columns: 0 minmax(0, 1fr); }

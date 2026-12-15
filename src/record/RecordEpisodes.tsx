@@ -31,9 +31,10 @@ export function Inline({ text }: { text: string }) {
   return <Markdown allowedElements={['p', 'code', 'em', 'strong']} unwrapDisallowed components={{ p: ({ children }) => <>{children}</> }}>{keepMath(readable(text))}</Markdown>
 }
 
-const MARK_LABEL: Record<StepOutcome, string> = { ok: 'Returned without error', error: 'Failed', none: 'No result recorded' }
-function Mark({ outcome }: { outcome: StepOutcome }) {
-  return <svg className={`rv-mark ${outcome}`} viewBox="0 0 16 16" role="img" aria-label={MARK_LABEL[outcome]}>
+const unresolved = (hasReply: boolean) => hasReply ? 'No final outcome recorded' : 'No result recorded'
+function Mark({ outcome, hasReply }: { outcome: StepOutcome; hasReply: boolean }) {
+  const label = outcome === 'ok' ? 'Returned without error' : outcome === 'error' ? 'Failed' : unresolved(hasReply)
+  return <svg className={`rv-mark ${outcome}`} viewBox="0 0 16 16" role="img" aria-label={label}>
     {outcome === 'ok' ? <path d="M3.5 8.5l3 3 6-7" /> : outcome === 'error' ? <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /> : <circle cx="8" cy="8" r="3.5" />}
   </svg>
 }
@@ -152,7 +153,7 @@ function Item({ item, title, label, opened, toggle }: { item: EpisodeItem; title
       const first = item.steps[0]!, last = item.steps[item.steps.length - 1]!
       const failed = item.steps.filter((step) => step.outcome === 'error').length
       return <div className={`rv-step${failed ? ' fail' : ''}`}><div className="rv-step-head">
-        <Mark outcome={item.outcome} />
+        <Mark outcome={item.outcome} hasReply={item.steps.some((step) => step.resultEventId !== undefined)} />
         <span className="rv-step-text"><span className="rv-step-title">{countPhrase(item.action, item.steps.length)}</span>
           <span className="rv-step-line">{failed ? <><span className="rv-bad">{failed === item.steps.length ? 'all failed' : `${failed} failed`}</span>{SEP}</> : ''}<span className="rv-tool">{first.tool}{first.server ? `${SEP}${first.server}` : ''}</span></span></span>
         <span className="rv-step-right">{utc(first.at, 'minute')}{utc(last.at, 'minute') !== utc(first.at, 'minute') ? `–${utc(last.at, 'minute')}` : ''}</span>
@@ -189,7 +190,8 @@ function Block({ label, tag, note, children }: { label: string; tag?: string; no
 }
 
 function StepDetail({ step, agent, command }: { step: RecordStep; agent?: string; command?: string }) {
-  const status = step.outcome === 'error' ? 'Tool reported an error' : step.outcome === 'ok' ? 'Tool completed' : 'No result recorded'
+  const status = step.outcome === 'error' ? 'Tool reported an error'
+    : step.outcome === 'ok' ? 'Tool completed' : unresolved(step.resultEventId !== undefined)
   return <div className="rv-detail">
     <p className="rv-io-meta"><b className={step.outcome === 'error' ? 'rv-bad' : undefined}>{status}</b>
       <span>{[step.server ? `${step.tool} on ${step.server}` : step.tool, agent, `called ${utc(step.at, 'second')} UTC`, step.durationMs !== undefined ? span(step.durationMs) : undefined].filter(Boolean).join(SEP)}</span></p>

@@ -95,11 +95,20 @@ export function workflowSteps(run: Supervisor & RunEvidence) {
     const worker = workers.get(id)
     if (!worker) return []
     const check = checks.get(id), route = routes.get(id)
+    // A workflow can expire before its last worker records a final event.
+    const open = isOpen(worker.status)
+    const unfinished = open && !!run.completedAt && !isOpen(run.status)
+    const status = stepStatus(worker, check)
     const value = fields(check?.json)
+    // A successful script can hand its work to another step without running the check.
+    const skipped = status === 'done' && value?.ran === false
     const sources = (route?.sources ?? []).filter(source => workers.has(source) && source !== id)
     return [{
       id, worker, check, sources, label,
-      status: stepStatus(worker, check), active: isOpen(worker.status),
+      status: skipped || (unfinished && status !== 'failed') ? 'unknown' as const : status,
+      statusLabel: status === 'failed' ? 'Failed' : unfinished ? 'No final result'
+        : skipped ? 'Not run' : workflowLabel(worker.status),
+      active: open && !unfinished, unfinished, skipped,
       files: check?.outputs?.files ?? [], value, patch: patchSummary(value), suites: suites(value), changes: changes(value),
       delegatedBy: !route && worker.parent && workers.has(worker.parent) && worker.parent !== id ? worker.parent : undefined,
     }]

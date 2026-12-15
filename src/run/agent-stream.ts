@@ -22,6 +22,8 @@ export interface AgentStreamRow {
     result?: unknown
     exitCode?: number
     status?: "ok" | "error"
+    /** On a tool-result, a producer may distinguish a recorded reply from a final outcome. */
+    responseStatus?: string
     error?: { type: string; message: string }
     isError?: boolean
     atBasis?: string
@@ -34,6 +36,8 @@ export interface AgentStreamRow {
 
 export type RecordedJson = { raw: string; count: number; list: boolean; summary?: string }
 
+export type UnresolvedReply = "running" | "terminated" | "unknown"
+
 export type AgentTranscriptEntry =
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "message"; role: "assistant" | "user"; content: string; sealed?: true; result?: RecordedJson }
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "reasoning"; text: string }
@@ -42,6 +46,8 @@ export type AgentTranscriptEntry =
       seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
       /** Result row time in epoch milliseconds. Omitted for carried clocks and pending calls. */
       resultAt?: number
+      /** A reply was recorded without a final outcome. Check before call.status, which stays pending ("running"). */
+      responseStatus?: UnresolvedReply
       /** The process outcome, separate from the untouched call output and any JSON it contains. */
       command?: { exitCode: number; output?: string }
       /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
@@ -85,6 +91,11 @@ export interface AgentStreamState {
   error?: string
   history?: { loading: boolean; earlier: boolean; more: boolean; reading: boolean; beginning: boolean; emptyTail: boolean; older(): void; newer(): void; latest(): void; beginningPage(): void }
 }
+
+export function replyLabel(status: UnresolvedReply) {
+  return status === "running" ? "Last seen running" : status === "terminated" ? "Interrupted" : "No final outcome"
+}
+
 /** The top snapshot carries bounded, serialized transcript rows, or plain progress lines from older producers.
  * Project each at its own time so replay never shows a tool result before it arrived. Full arguments and
  * output stay in the transcript opened by selecting the worker. */
@@ -103,7 +114,8 @@ export function liveActivity(lines: readonly string[] = []) {
       if (!entry || entry.kind === "reasoning") return []
       if (entry.kind === "tool") {
         const action = entry.call.status === "success" ? "Finished" : entry.call.status === "error" ? "Failed" : "Called"
-        label = `${action} ${entry.name ?? row.event?.toolName ?? "tool"}`
+        const name = entry.name ?? row.event?.toolName ?? "tool"
+        label = entry.responseStatus ? `${name} · ${replyLabel(entry.responseStatus)}` : `${action} ${name}`
       } else label = entry.kind === "message" ? entry.content : entry.text
       if (row.event?.atBasis !== "carried" && Number.isFinite(entry.at)) at = entry.at
       id = JSON.stringify([row.stream, row.attempt, row.seq ?? index, row.at])
@@ -126,6 +138,8 @@ type FoldEvent = AgentStreamRow["event"] & {
 }
 type NativeData = {
   type?: string
+  backend?: string
+  item?: NativeItem
   properties?: NativeData
   event?: NativeData
   sessionID?: string
@@ -139,12 +153,62 @@ type NativeData = {
     type?: string; text?: unknown; tool?: string; callID?: string
     state?: {
       status?: string; input?: unknown; output?: unknown; error?: unknown
-      metadata?: { input?: unknown; output?: unknown; error?: unknown; exitCode?: number; argsCaptured?: boolean; outputCaptured?: boolean }
+      metadata?: {
+        input?: unknown; output?: unknown; error?: unknown; exitCode?: number; exit?: number | null
+        argsCaptured?: boolean; outputCaptured?: boolean
+      }
       time?: { start?: number; end?: number }
     }
   }
   delta?: unknown
   text?: unknown
+}
+
+type NativeItem = {
+  id?: string; type?: string; status?: string; tool?: string; server?: string
+  command?: string; exit_code?: number | null; aggregated_output?: string
+  arguments?: unknown; result?: unknown; error?: { message?: string } | string
+  query?: string; action?: unknown; changes?: unknown; results?: unknown
+}
+
+/** Older Codex executions retain item snapshots, either directly in data or
+ * under data.event. Only tool items can enter the transcript through this path. */
+function codexTool(phase: string, item: NativeItem, scope: string): FoldEvent | undefined {
+  if (!item.id || typeof item.id !== "string") return
+  const done = phase === "item.completed"
+  if (!done && phase !== "item.started" && phase !== "item.updated") return
+  let toolName: string, args: unknown, result: unknown, exitCode: number | undefined
+  switch (item.type) {
+    case "command_execution":
+      toolName = "command_execution"
+      args = typeof item.command === "string" ? { command: item.command } : undefined
+      result = item.aggregated_output
+      if (done && typeof item.exit_code === "number" && Number.isSafeInteger(item.exit_code)) exitCode = item.exit_code
+      break
+    case "web_search":
+      toolName = "web_search"
+      args = { query: item.query, action: item.action }
+      result = item.results
+      break
+    case "file_change":
+      toolName = "file_change"
+      args = { changes: item.changes }
+      break
+    case "mcp_tool_call":
+    case "collab_tool_call":
+      toolName = [item.server, item.tool].filter(value => typeof value === "string" && value).join("/") || item.type
+      args = item.arguments
+      result = item.result
+      break
+    default: return
+  }
+  const reason = typeof item.error === "string" ? item.error : item.error?.message
+  const error = item.status === "failed" || item.status === "declined" || item.error != null ||
+    (item.type === "mcp_tool_call" && (item.result as { isError?: boolean } | null)?.isError === true)
+  return {
+    kind: done ? "tool-result" : "tool-call", toolCallId: item.id, toolName, nativeScope: scope, args, exitCode,
+    isError: done && error, result: done ? result ?? reason : undefined,
+  }
 }
 
 function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
@@ -155,6 +219,9 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
   const props = source.properties ?? source
   const part = props.part
   const session = [row.stream, row.attempt, part?.sessionID ?? props.info?.sessionID ?? source.sessionID ?? source.sessionId]
+  if ((row.type === "raw" || data.type === "raw") && type && source.item && (!data.backend || data.backend === "codex")) {
+    return codexTool(type, source.item, JSON.stringify(session))
+  }
   const heartbeat = (id: string) => `heartbeat:${JSON.stringify([row.stream, row.attempt, id])}`
   if (type === "tool-heartbeat") {
     // The heartbeat identifies a part, not a new call. A redacted beat has no displayable facts.
@@ -179,16 +246,21 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
       const error = /^(error|errored|failed|failure|cancelled|canceled|timeout|timed_out)$/i.test(state.status ?? "")
       const done = error || state.status === "completed" || state.status === "success"
       if (!done && state.status !== "running" && state.status !== "pending") return undefined
+      // The OpenCode bash tool completes even on process failure. Its native
+      // exit is null on timeout or abort, and absent on older recordings.
+      // https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/tool/shell.ts#L505-L551
+      const exit = done && part.tool === "bash" ? state.metadata?.exit : undefined
+      const exitCode = exit === undefined ? state.metadata?.exitCode : exit ?? undefined
       const start = state.time?.start, end = state.time?.end
       const output = state.metadata?.outputCaptured === false ? undefined : state.output ?? state.metadata?.output
       const reason = state.error ?? state.metadata?.error
-      const both = error && reason != null && output != null && reason !== output && Number.isSafeInteger(state.metadata?.exitCode)
+      const both = error && reason != null && output != null && reason !== output && Number.isSafeInteger(exitCode)
       return {
         kind: done ? "tool-result" : "tool-call",
         toolCallId: part.callID ?? part.id, toolName: typeof part.tool === "string" ? part.tool : undefined,
-        nativeScope: JSON.stringify(session), isError: error,
+        nativeScope: JSON.stringify(session), isError: error || exit === null,
         args: state.metadata?.argsCaptured === false ? undefined : state.input ?? state.metadata?.input,
-        exitCode: state.metadata?.exitCode,
+        exitCode,
         result: both ? { error: reason, output } : error ? reason ?? output : output,
         heartbeatId: done && part.id ? heartbeat(part.id) : undefined,
         durationMs: start != null && end != null && end >= start && Number.isFinite(end - start) ? end - start : undefined,
@@ -287,14 +359,14 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       // new start *after* a result is a separate observation, even when a
       // resumed session emits an earlier call ID. receive() filters duplicate
       // cursors first. Pair the next result with this observation on any page.
-      const restarted = !done && prior?.kind === "tool" && prior.call.status !== "running"
+      const restarted = !done && prior?.kind === "tool" && (prior.call.status !== "running" || !!prior.responseStatus)
       if (restarted && event.nativeScope) continue
       const repeatOf = restarted ? prior.repeatOf ?? { id: prior.id, at: prior.at } : undefined
       const index = restarted ? next.length : position
       const existing = !restarted && prior?.kind === "tool" ? prior : undefined
       const id = existing?.id ?? (restarted ? sourceId + ":" + row.seq : sourceId)
       const name = existing?.name ?? event.toolName ?? (done ? "Tool result" : "tool")
-      const type = name.toLowerCase()
+      const type = name === "command_execution" ? "bash" : name.toLowerCase()
       const input = event.args ?? existing?.input
       // A result-only page records the result at observation time. state.time.start
       // measures duration and must not backdate output to before it was available.
@@ -306,20 +378,27 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         ? event.durationMs
         : existing && event.atBasis !== "carried" && elapsed > 0 && Number.isFinite(elapsed) ? elapsed : undefined
       const exitCode = done && typeof event.exitCode === "number" && Number.isSafeInteger(event.exitCode) ? event.exitCode : undefined
-      const reportedError = event.status === "error" || (event.status === undefined && !event.nativeScope && failed(event.result))
+      const status = done ? event.responseStatus : undefined
+      const unresolved = status === "running" || status === "terminated" || status === "unknown"
+      // An explicit outcome takes precedence over fields inside an opaque payload.
+      const reportedError = event.status === "error" || status === "error" ||
+        (!unresolved && status !== "completed" && event.status === undefined && !event.nativeScope && failed(event.result))
       const error = event.isError || reportedError || (exitCode !== undefined && exitCode !== 0)
       const output = event.result === null ? "null" : textOf(event.result ?? event.error)
       const failure = error && event.result && typeof event.result === "object"
         ? event.result as { output?: unknown; error?: unknown } : undefined
-      next[index] = {
+      const tool: Extract<AgentTranscriptEntry, { kind: "tool" }> = {
         ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
         ...(done && event.atBasis !== "carried" && Number.isFinite(at) ? { resultAt: at } : {}),
         ...(exitCode === undefined ? {} : { command: { exitCode, output: failure ? textOf(failure.output ?? failure.error) : output } }),
-        name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
+        name, input, isError: unresolved && !error ? undefined : error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
-          status: !done ? "running" : error ? "error" : "success",
+          status: !done ? "running" : error ? "error" : unresolved ? "running" : "success",
           ...(done ? { output, duration } : {}) },
       }
+      if (unresolved && !error) tool.responseStatus = status
+      else if (existing?.responseStatus) delete tool.responseStatus
+      next[index] = tool
       byId().set(sourceId, index)
     } else if (event.text) next.push({ ...base, kind: "notice", text: event.text })
   }

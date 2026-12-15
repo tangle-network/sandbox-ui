@@ -1,3 +1,10 @@
+## 11.0.33
+
+- Open a step beside the workflow map on wide screens. On a phone the step replaces the map, leaving room for the conversation. Links reopen the same step, tab and file.
+- Start with the assigned task and the agent’s reply. Open saved files from the result, inspect a patch, or expand the original data when you need it.
+- A stopped worker shows “No final result”. A check that reports it did not run shows “Not run”, even when its script exited successfully.
+- Tool replies without a final outcome keep their recorded state. Codex tool activity and OpenCode shell failures are visible in replay.
+
 ## 11.0.32
 
 - Workbench tabs keep the selection aligned as the drawer changes width. The pill still slides when you choose another tab.

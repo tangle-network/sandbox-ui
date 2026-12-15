@@ -4,6 +4,7 @@ import { actionNodeId, type RecordedWorkflow, type WfNodeState, type WfNodeStatu
 import { duration, workflowLabel, type Step } from './workflow-model'
 
 function statusOf(step: Step): WfNodeStatus | undefined {
+  if (step.unfinished && step.status !== 'failed') return
   switch (step.status) {
     case 'done': return 'succeeded'
     case 'failed': return 'failed'
@@ -39,7 +40,7 @@ export default function RunMap({ steps, selected, choose, now }: {
         const type = step.patch ? 'Code change' : step.suites.length || step.changes.length ? 'Verification' : check ? 'Check' : 'Agent'
         return {
           title: step.label, kind: check ? 'script.run' : 'agent.run',
-          subtitle: statusOf(step) ? type : workflowLabel(step.worker.status),
+          subtitle: statusOf(step) ? type : step.statusLabel,
         }
       }),
       edges: steps.flatMap(step => (step.delegatedBy ? [step.delegatedBy] : step.sources).map(id => ({

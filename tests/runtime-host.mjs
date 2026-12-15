@@ -37,6 +37,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   }]
   const asset = await readFile(resolve(assets, 'styles.css'))
   const digest = createHash('sha256').update(asset).digest('hex')
+  const stylesheet = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }
   const manifestHash = createHash('sha256').update(manifest).digest('hex')
   const baselineRef = `sha256:${digest}#package.json:sha256:${manifestHash}`
   if (agentFiles) entries.push({
@@ -52,8 +53,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
   let review
   const checkRun = account => {
     const id = 'check-' + account
-    const file = { path: 'styles.css', artifactId: 'styles', artifact: { sha256: 'sha256:' + digest, byteLength: asset.byteLength } }
-    const checks = agentFiles ? [] : [{ nodeId: id, pass: true, status: 'done', outputs: { files: [file], status: 'retained' } }]
+    const checks = review?.checks ?? (agentFiles ? [] : [{ nodeId: id, pass: true, status: 'done', outputs: { files: [stylesheet], status: 'retained' } }])
     const workers = [{ id, label: 'Review build', runtime: agentFiles ? 'cli' : 'graph-check', status: 'done' }]
     const routes = agentFiles ? [{ id, from: 'entry', to: workers[0].label, sources: [] }] : undefined
     const supervisors = [review ?? { id: 'run-' + account, status: 'succeeded', workers, routes }]
@@ -134,7 +134,7 @@ function Host(){const[t,set]=useState(A);return React.createElement(React.Fragme
     await page.getByRole('link', { name: 'Download', exact: true }).waitFor()
   }
   return {
-    page, requests, content, aRefresh, baselineRef, report, request, handoff,
+    page, requests, content, aRefresh, baselineRef, report, request, handoff, stylesheet,
     review: run => { review = run },
     limitPreview: reason => { previewLimit = reason },
     refuse: (target, status) => { if (target === 'file') fileStatus = status; else inventoryStatus = status },

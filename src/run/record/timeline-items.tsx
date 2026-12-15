@@ -1,5 +1,5 @@
 import { formatSpanDuration as spanLabel, formatUtcTime as utcTime } from '@tangle-network/charts'
-import { toolLabel } from '@tangle-network/charts/react/agent-graph'
+import { toolLabel } from '@tangle-network/charts/react/agent-graph/presentation'
 import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
 import { CircleDashed } from 'lucide-react'
 import { AgentTimelineStep, type AgentTimelineItem, type AgentTimelineStepKind } from '@tangle-network/ui/chat/agent-timeline'

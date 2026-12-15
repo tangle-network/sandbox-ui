@@ -36,7 +36,7 @@ export interface AgentStreamRow {
 
 export type RecordedJson = { raw: string; count: number; list: boolean; summary?: string }
 
-type UnresolvedReply = "running" | "terminated" | "unknown"
+export type UnresolvedReply = "running" | "terminated" | "unknown"
 
 export type AgentTranscriptEntry =
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "message"; role: "assistant" | "user"; content: string; sealed?: true; result?: RecordedJson }

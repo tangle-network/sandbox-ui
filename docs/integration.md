@@ -22,7 +22,7 @@ The Charts and UI peers in [package.json](../package.json) provide the shared cl
 
 A tool reply can arrive before a final outcome. On a `tool-result` row, set `event.responseStatus` to `running`, `terminated` or `unknown` when the recording contains a poll, interruption or unresolved reply. `foldAgentRows` preserves the reply in `entry.call.output` and sets `entry.responseStatus` to the same value. A reported failure or nonzero exit code wins. A later final result for that call clears the field. Producers that omit it keep the existing behavior.
 
-In a custom renderer, check `entry.responseStatus` first. The underlying `entry.call.status` stays `running` for compatibility with the three-state tool type. Only count `!entry.responseStatus && entry.call.status === 'running'` as pending live work while connected. `timelineItems` renders an unresolved reply as an expandable `custom` item with the same ID and no live animation.
+In a custom renderer, check `entry.responseStatus` first. Import `replyLabel` and the `UnresolvedReply` type from `@tangle-network/sandbox-ui/run` to use the timeline’s own wording for that value. The underlying `entry.call.status` stays `running` for compatibility with the three-state tool type. Only count `!entry.responseStatus && entry.call.status === 'running'` as pending live work while connected. `timelineItems` renders an unresolved reply as an expandable `custom` item with the same ID and no live animation.
 
 Generic `VirtualList`, `VirtualCommand` and `collectionTarget` at that entry forward their exact UI primitive bindings. UI owns measurement, navigation and menu behavior; the existing Sandbox paths remain supported. See UI's command stylesheet and source-scanning setup when rendering VirtualCommand.
 

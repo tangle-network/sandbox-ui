@@ -76,7 +76,10 @@ function Navigation({ steps, selected, choose, now }: Navigation) {
     </nav>
     <nav className="wr-compact" aria-label="Choose step">
       <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
-      <label><RunStatusIcon status={selected.status} /><span>{index + 1} of {steps.length} · {selected.label}</span><ChevronDown />
+      <label><RunStatusIcon status={selected.status} />
+        <span>{index + 1} of {steps.length} · {selected.label}
+          {selected.unfinished && <small>{selected.statusLabel}</small>}
+        </span><ChevronDown />
         <select aria-label="Step" value={selected.id} onChange={event => choose(event.target.value)}>
           {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {step.statusLabel}</option>)}
         </select>

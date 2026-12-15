@@ -135,6 +135,10 @@
       "import": "./dist/run/record.js",
       "types": "./dist/run/record.d.ts"
     },
+    "./run/trace": {
+      "import": "./dist/run/trace.js",
+      "types": "./dist/run/trace.d.ts"
+    },
     "./run/live": {
       "import": "./dist/run/live.js",
       "types": "./dist/run/live.d.ts"

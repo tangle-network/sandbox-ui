@@ -3,3 +3,8 @@ export type { ConversationNode, ConversationEvent, ConversationRecord } from "./
 export { VirtualList, collectionTarget } from "./VirtualList";
 export { VirtualCommand, type VirtualCommandItem, type VirtualCommandProps } from "@tangle-network/ui/primitives";
 export { PromptMore, ToolStep, timelineItems } from "./timeline-items";
+export {
+  foldAgentRows, replyLabel, useAgentStream,
+  type AgentStreamSource, type AgentStreamOpener, type AgentStreamRow, type AgentStreamPage,
+  type AgentStreamHistory, type AgentStreamState, type AgentTranscriptEntry, type UnresolvedReply,
+} from "../agent-stream";

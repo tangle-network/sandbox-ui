@@ -18,6 +18,13 @@ The Charts and UI peers in [package.json](../package.json) provide the shared cl
 
 ### Retained conversations
 
+For a conversation pane, import `useAgentStream`, `foldAgentRows`, `replyLabel` and
+the stream types directly from `@tangle-network/sandbox-ui/run/record`. This keeps
+the graph, terminal and diff viewer out of the conversation's initial load.
+Load `TraceWorkspace` or `TraceWaterfall` from `@tangle-network/sandbox-ui/run/trace`
+when the reader opens the timeline. Both entry points export the same bindings as
+`@tangle-network/sandbox-ui/run`.
+
 `@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems`, `ToolStep` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
 
 A tool reply can arrive before a final outcome. On a `tool-result` row, set `event.responseStatus` to `running`, `terminated` or `unknown` when the recording contains a poll, interruption or unresolved reply. `foldAgentRows` preserves the reply in `entry.call.output` and sets `entry.responseStatus` to the same value. A reported failure or nonzero exit code wins. A later final result for that call clears the field. Producers that omit it keep the existing behavior.

@@ -308,6 +308,41 @@ createRoot(document.getElementById("root")).render(
   writeIntegrationsContract({ root, consumerDir });
   validateInterfaceContract({ root, consumerDir });
 
+  // Compile the two real pane imports against the installed tarball. Inspect
+  // just the initial JS graph, leaving lazily opened features unconstrained.
+  const paneEntries = {};
+  for (const [pane, bindings] of [
+    ["record", "foldAgentRows, useAgentStream, replyLabel, timelineItems"],
+    ["trace", "TraceWorkspace, TraceWaterfall"],
+  ]) {
+    const file = join(consumerDir, "src", pane + ".js");
+    writeFileSync(file, `export { ${bindings} } from "@tangle-network/sandbox-ui/run/${pane}";\n`);
+    paneEntries[pane] = file;
+  }
+  const panes = await build({
+    root: consumerDir, configFile: false, logLevel: "error",
+    build: { write: false, minify: false, lib: { entry: paneEntries, formats: ["es"] } },
+  });
+  const js = [panes].flat().flatMap(result => result.output).filter(chunk => chunk.type === "chunk");
+  const chunks = new Map(js.map(chunk => [chunk.fileName, chunk]));
+  for (const pane of Object.keys(paneEntries)) {
+    const entry = js.find(chunk => chunk.isEntry && chunk.name === pane);
+    assert.ok(entry, `Missing packed ${pane} entry`);
+    const pending = new Set([entry.fileName]);
+    const engines = pane === "record" ? ["@xyflow/react", "@xterm/xterm", "@pierre/diffs"] : ["@xterm/xterm", "@pierre/diffs"];
+    for (const file of pending) {
+      const chunk = chunks.get(file);
+      assert.ok(chunk, `Unresolved static pane import ${file}`);
+      for (const [id, info] of Object.entries(chunk.modules)) {
+        if (!info.renderedLength) continue;
+        for (const engine of engines) {
+          assert.ok(!id.includes("/node_modules/" + engine + "/"), `${pane} eagerly loads ${engine} via ${file}`);
+        }
+      }
+      for (const child of chunk.imports) pending.add(child);
+    }
+  }
+
   await build({
     root: consumerDir,
     logLevel: "error",

@@ -249,6 +249,18 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await missing(page.getByRole('navigation', { name: 'Choose step' }))
     await page.setViewportSize({ width: 1280, height: 800 })
     await missing(page.locator('.wr-step-heading'))
+    // Both cards fit at full size above one another beside this inspector.
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.getByRole('button', { name: 'Graph', exact: true }).click()
+    await graph.waitFor()
+    await page.waitForFunction(() => {
+      const nodes = [...document.querySelectorAll('.wr-map .react-flow__node')]
+      const [first, last] = nodes.map(node => node.getBoundingClientRect())
+      return nodes.length === 2 && first.bottom < last.top &&
+        nodes.every(node => node.getBoundingClientRect().width >= node.offsetWidth - 1)
+    })
+    await page.keyboard.press('Escape')
+    await graph.waitFor({ state: 'hidden' })
     await page.setViewportSize({ width: 390, height: 844 })
     await limited.getByRole('button', { name: 'Open conversation' }).waitFor()
     const related = page.getByRole('region', { name: 'Files saved by Package' })

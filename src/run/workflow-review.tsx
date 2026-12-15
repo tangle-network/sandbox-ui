@@ -12,7 +12,7 @@ import { useLiveInspection } from './live-inspection'
 import type { LiveRunTransport } from './live'
 import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor, type WorkflowSnapshot } from './workflow-model'
 import type { StepLocation } from './workflow-location'
-import { StepFiles } from './workflow-files'
+import { ConnectedFiles, FileChoices, StepFiles } from './workflow-files'
 import { RawResult, StepResult } from './workflow-result'
 
 const RunMap = lazy(() => retryImport(() => import('./workflow-map')))
@@ -25,12 +25,13 @@ const date = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? formatUtcTime(value, true) : undefined
 
 function Summary({ step }: { step: Step }) {
+  if (step.unfinished) return <>{step.statusLabel}</>
   if (step.patch) return <>{step.patch.name}</>
   if (step.suites.length) {
     const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
     return <>{same ? step.suites[0].count.toLocaleString() + ' tests' : step.suites.length + ' suites'}</>
   }
-  if (step.active) return <>{workflowLabel(step.worker.status)}</>
+  if (step.active) return <>{step.statusLabel}</>
   if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
   const model = step.worker.materialization?.model
   if (step.check || step.worker.runtime === 'graph-check') return <>Check</>
@@ -75,9 +76,12 @@ function Navigation({ steps, selected, choose, now }: Navigation) {
     </nav>
     <nav className="wr-compact" aria-label="Choose step">
       <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
-      <label><RunStatusIcon status={selected.status} /><span>{index + 1} of {steps.length} · {selected.label}</span><ChevronDown />
+      <label><RunStatusIcon status={selected.status} />
+        <span>{index + 1} of {steps.length} · {selected.label}
+          {selected.unfinished && <small>{selected.statusLabel}</small>}
+        </span><ChevronDown />
         <select aria-label="Step" value={selected.id} onChange={event => choose(event.target.value)}>
-          {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {workflowLabel(step.worker.status)}</option>)}
+          {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {step.statusLabel}</option>)}
         </select>
       </label>
       <button type="button" aria-label="Next step" disabled={index >= steps.length - 1} onClick={() => choose(steps[index + 1].id)}><ChevronRight /></button>
@@ -93,6 +97,8 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
   const agentUrl = api + '/agents/' + rootIndex + '/' + encodeURIComponent(run.id) + '/' + encodeURIComponent(step.id)
   const inspection = useLiveInspection(isAgent ? agentUrl : undefined, step.active, transport?.fetch, worker.lastActivityAt, {
     open: tab === 'Files', key: file, choose: id => select('Files', id),
+    related: <ConnectedFiles source={step} steps={steps}
+      open={(step, file) => navigate({ step, tab: 'Files', file })} conversation={() => navigate({ step: step.id })} />,
   })
   const tabs = [
     ...(isAgent ? ['Conversation'] : ['Result']),
@@ -110,7 +116,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
       <div className="wr-step-heading">
         <h2>{step.label}</h2>
         {step.status !== runStatus(run.status) && <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
-          {step.status === 'failed' ? 'Failed' : check?.pass === true ? 'Passed' : workflowLabel(worker.status)}
+          {step.status === 'done' && check?.pass === true ? 'Passed' : step.statusLabel}
         </span>}
       </div>
       {parents.length > 0 && <div className="wr-parents">
@@ -129,7 +135,15 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
           <RunStatusIcon status="failed" />
           <Clamped text={worker.reason?.trim() || 'No failure reason was recorded for this step.'} lines={2} />
         </section>}
-      {selected === 'Result' && <StepResult step={step} />}
+      {selected === 'Result' && <StepResult step={step}>
+        {!!files.length && <section aria-label="Saved files">
+          <div className="wr-title">
+            <h3>Saved files</h3>
+            {files.length > 3 && <button type="button" onClick={() => select('Files')}>View all {files.length} files</button>}
+          </div>
+          <FileChoices step={step} limit={3} select={id => select('Files', id)} />
+        </section>}
+      </StepResult>}
       {selected === 'Files' && (inspection.files ?? <StepFiles step={step} selected={file} select={id => select('Files', id)} api={api} fetcher={transport?.fetch} />)}
       {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote}
         call={call} onData={() => select('Data')} onCall={position => navigate({ step: step.id, tab: 'Conversation', file, call: position })} />}
@@ -146,11 +160,11 @@ const colors = {
 }
 
 function timeline(run: Supervisor, steps: Step[], now: number) {
-  return steps.flatMap(({ id, label, worker, status, active }) => {
+  return steps.flatMap(({ id, label, worker, status, statusLabel, active }) => {
     const start = duration(run.startedAt, worker.startedAt)
     const end = duration(run.startedAt, worker.endedAt, active ? now : undefined)
     if (start === undefined || end === undefined || end <= start) return []
-    return [{ id, label, spans: [{ start, end, state: status }], detail: [workflowLabel(worker.status)] }]
+    return [{ id, label, spans: [{ start, end, state: status }], detail: [statusLabel] }]
   })
 }
 
@@ -245,7 +259,14 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
   const details = mode === 'details', graph = mode === 'map'
   const selected = steps.find(s => s.id === picked) ?? steps.find(s => s.active)
     ?? (runStatus(run.status) === 'failed' ? steps.find(s => s.status === 'failed') : undefined) ?? steps.at(-1)
-  const choose = (step: string) => navigate(step === picked ? { ...location, mode: 'step' } : { step })
+  const frame = useRef<HTMLDivElement>(null)
+  // The inspector sits beside the map when the host gives it room. A node
+  // opens the inspector in place of the map only in the single-pane layout.
+  const inspect = (next: StepLocation) => {
+    const beside = graph && frame.current?.querySelector<HTMLElement>('.wr-inspector')?.clientWidth
+    navigate({ ...next, mode: beside ? 'map' : 'step' })
+  }
+  const choose = (step: string) => inspect(step === picked ? location : { step })
   const show = (mode: StepLocation['mode']) => navigate({ ...location, step: selected?.id, mode })
   const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
   const started = date(run.startedAt)
@@ -257,7 +278,6 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
   const notes = partialHistory ? 'Partial history'
     : stopped ? selected?.status === 'failed' ? undefined : 'Why it stopped'
     : run.lastRoute || run.reason ? 'Run notes' : undefined
-  const frame = useRef<HTMLDivElement>(null)
   const priorMode = useRef(mode)
   const returnMode = useRef<'map' | 'step'>('step')
   const closeDetails = () => show(returnMode.current)
@@ -316,16 +336,17 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
     </header>
     {notice}
     {picked && picked !== selected?.id && !isOpen(run.status) && <p role="alert">The linked step isn’t in this run.</p>}
-    <div className="wr-workspace" data-view={selected ? mode : 'details'}>
-      {selected ? <Navigation {...{ steps, selected, choose, now }} /> : <div className="wr-empty"><ListTree />No steps recorded yet.</div>}
-      {selected && <Inspector {...host} {...{ location, navigate }} hidden={mode !== 'step'} key={selected.id} {...{ steps, selected, choose }} />}
+    <div className="wr-workspace" data-view={selected ? mode : 'details'} data-single={steps.length === 1 || undefined}>
+      {!selected && <div className="wr-empty"><ListTree />No steps recorded yet.</div>}
+      {selected && steps.length > 1 && <Navigation {...{ steps, selected, choose, now }} />}
       {(mapLoaded || graph) && selected && <section className="wr-map" inert={!graph} tabIndex={-1} aria-label="Execution graph">
-        <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. Select a step to inspect its result.</p>}>
+        <GraphErrorBoundary fallback={<p role="alert">Couldn’t draw the graph. <button type="button" onClick={() => show('step')}>Back to steps</button></p>}>
           <Suspense fallback={<p role="status">Loading graph…</p>}>
             <RunMap {...{ steps, selected, choose, now }} />
           </Suspense>
         </GraphErrorBoundary>
       </section>}
+      {selected && <Inspector {...host} location={location} navigate={inspect} hidden={details} key={selected.id} {...{ steps, selected, choose }} />}
       {(details || !selected) && <RunDetails {...host} {...{ steps, choose, lanes }} close={selected ? closeDetails : undefined} />}
     </div>
   </div>

@@ -3,10 +3,10 @@ import { ExpandedToolDetail } from '@tangle-network/ui/run'
 import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { AgentConversationView, NewOutputPill, RecordingStatus, useAgentConversation } from './agent-conversation'
-import type { AgentTranscriptEntry } from './agent-stream'
+import { replyLabel, type AgentTranscriptEntry } from './agent-stream'
 import type { LiveRunTransport } from './live'
 import { RecordedText } from './record/recorded-result'
-import { timelineItems, toolTitle } from './record/timeline-items'
+import { ReplyActions, ReplyDetail, timelineItems, toolTitle } from './record/timeline-items'
 import { useFollowTail } from './use-follow-tail'
 
 type Call = Extract<AgentTranscriptEntry, { kind: 'tool' }>
@@ -53,22 +53,25 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
 
   const only = conversation.shown.length === 1 ? conversation.shown[0] : undefined
   const missing = conversation.ended && only?.kind === 'notice' && !only.isError && only.provenance === 'capture-unavailable'
+  const inspect = onCall && ((id: string, name: string) => {
+    const index = indices.get(id)
+    if (index === undefined) return null
+    const target = calls[index]!
+    const failure = target.call.status !== 'error' ? undefined :
+      target.command?.exitCode ? 'Exit ' + target.command.exitCode : 'Failed'
+    return <button type="button" className="wr-open-call" title="Inspect tool call"
+      aria-label={'Inspect call ' + (index + 1) + ' · ' + name + (failure ? ' · ' + failure : '')}
+      onClick={e => { e.stopPropagation(); returnTo.current = e.currentTarget; onCall(position(target)) }}>
+      {failure && <span>{failure}</span>}<ArrowUpRight aria-hidden="true" />
+    </button>
+  })
   return <div className="wr-chat">
     <div role="log" aria-label="Conversation" ref={scroller} tabIndex={-1} hidden={!!call}>
       {missing ? <p className="wr-chat-empty">No messages are available in this conversation.
         {onData && <button type="button" onClick={onData}>View step data</button>}
-      </p> : <AgentConversationView conversation={conversation} renderToolActions={onCall && (part => {
-        const index = indices.get(part.id)
-        if (index === undefined) return null
-        const target = calls[index]!
-        const failure = target.call.status !== 'error' ? undefined :
-          target.command?.exitCode ? 'Exit ' + target.command.exitCode : 'Failed'
-        return <button type="button" className="wr-open-call" title="Inspect tool call"
-          aria-label={'Inspect call ' + (index + 1) + ' · ' + toolTitle(part) + (failure ? ' · ' + failure : '')}
-          onClick={e => { e.stopPropagation(); returnTo.current = e.currentTarget; onCall(position(target)) }}>
-          {failure && <span>{failure}</span>}<ArrowUpRight aria-hidden="true" />
-        </button>
-      })} />}
+      </p> : <ReplyActions.Provider value={inspect}>
+        <AgentConversationView conversation={conversation} renderToolActions={inspect && (part => inspect(part.id, toolTitle(part)))} />
+      </ReplyActions.Provider>}
     </div>
     {!call && !missing && <RecordingStatus conversation={conversation} />}
     {!call && <NewOutputPill unseen={unseen} onJump={() => jump()} />}
@@ -82,7 +85,13 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
           <button type="button" aria-label="Next tool call" disabled={selected + 1 === calls.length} onClick={() => onCall(position(calls[selected + 1]!))}><ChevronRight /></button>
         </>}
       </div>
-      {entry && item?.kind === 'tool' && item.part ? <div className="wr-call-body" key={call}>
+      {entry?.responseStatus ? <div className="wr-call-body" key={call}>
+        <header>
+          <h3>{replyLabel(entry.responseStatus)}</h3>
+          <time dateTime={new Date(entry.at).toISOString()}>{formatUtcTime(new Date(entry.at))}</time>
+        </header>
+        <ReplyDetail entry={entry} />
+      </div> : entry && item?.kind === 'tool' && item.part ? <div className="wr-call-body" key={call}>
         <header>
           <h3 title={entry.name}>{item.call.label}</h3>
           <time dateTime={new Date(entry.at).toISOString()}>{formatUtcTime(new Date(entry.at))}</time>

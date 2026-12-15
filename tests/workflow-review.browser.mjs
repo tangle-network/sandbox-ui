@@ -130,6 +130,10 @@ test('a narrow agent preview returns to the other files, even after a read fails
     const limit = 'Workspace preview exceeds the 25 MiB limit'
     host.limitPreview(limit)
     await page.goto(link)
+    // A first step has a plain task and the run ID as its sender. Retain
+    // user-written wording that happens to repeat the delivery prefix.
+    const plain = 'Request from support\nReview the public exports.'
+    host.handoff.text = 'Request from wfrun_check-A\n' + plain
     await page.reload()
     const limited = page.getByRole('region', { name: 'Workspace preview' })
     await limited.getByText(limit, { exact: true }).waitFor()
@@ -139,6 +143,11 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.getByRole('button', { name: 'Conversation', exact: true }).click()
     await result.waitFor()
     assert.equal(await page.getByText(limit, { exact: true }).count(), 0)
+    assert.ok((await log.innerText()).includes('Request from support'))
+    assert.ok(!(await log.innerText()).includes('wfrun_check-A'))
+    await page.getByRole('button', { name: 'Context', exact: true }).click()
+    await context.getByText('Original handoff', { exact: true }).click()
+    assert.equal(await original.textContent(), host.handoff.text)
 
     // Replay the requests leading up to the denied file as a recorded workflow.
     const denial = requests.findIndex(({ status }) => status === 403)
@@ -183,8 +192,8 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.getByRole('button', { name: 'Close run details' }).click()
     await cause.waitFor()
 
-    // The last three requests fold into two rows on a desktop. The turn
-    // between them extends beyond the rightmost card.
+    // Keep every connector inside the map after fitting the graph next to
+    // the transcript, even when the route wraps past the rightmost card.
     host.review({
       id: 'history', status: 'failed', workers: workers.slice(-3),
       routes: [{ ...routes.at(-3), from: 'entry', sources: [] }, ...routes.slice(-2)],
@@ -204,6 +213,48 @@ test('a narrow agent preview returns to the other files, even after a read fails
         return box.left > frame.left && box.right < frame.right && box.top > frame.top && box.bottom < frame.bottom
       })
     })
+
+    await cause.waitFor()
+    const graph = page.getByRole('region', { name: 'Execution graph' })
+    const prior = page.locator('.wr-map .react-flow__node').first()
+    await prior.press('Enter')
+    await cause.waitFor({ state: 'hidden' })
+    await page.getByRole('button', { name: 'Data', exact: true }).click()
+    const data = page.getByRole('region', { name: 'Data', exact: true })
+    await data.waitFor()
+    const params = new URLSearchParams(new URL(page.url()).hash.slice(1))
+    assert.equal(params.get('mode'), 'map')
+    assert.equal(params.get('step'), workers.at(-3).id)
+    assert.equal(params.get('tab'), 'Data')
+    await page.reload()
+    await current.waitFor()
+    await data.waitFor()
+    const left = await graph.boundingBox(), right = await data.boundingBox()
+    assert.ok(left && right && left.x + left.width <= right.x)
+    await page.keyboard.press('Escape')
+    await graph.waitFor({ state: 'hidden' })
+    await data.waitFor()
+
+    // A closed run can still have a worker with no final journal entry.
+    const interrupted = { ...workers[0], status: 'running', endedAt: undefined }
+    const publication = { ...workers[1], label: 'Package', runtime: 'graph-check' }
+    host.review({
+      id: 'history', status: 'failed', workers: [interrupted, publication], routes: routes.slice(0, 2),
+      startedAt: interrupted.startedAt, completedAt: failed.endedAt, outcome: { kind: 'failed', reason },
+      checks: [{ nodeId: publication.id, status: 'done', pass: true, outputs: { files: [host.stylesheet], status: 'retained' } }],
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(new URL('/?incomplete#run=history&step=' + interrupted.id + '&tab=Files', page.url()).href)
+    const missing = scope => scope.getByText('No final result', { exact: true }).waitFor()
+    await missing(page.getByRole('navigation', { name: 'Choose step' }))
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await missing(page.locator('.wr-step-heading'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await limited.getByRole('button', { name: 'Open conversation' }).waitFor()
+    const related = page.getByRole('region', { name: 'Files saved by Package' })
+    await related.getByRole('button', { name: /styles\.css/ }).click()
+    await page.getByRole('link', { name: /^Download/ }).waitFor()
+    assert.ok(page.url().endsWith('#run=history&step=' + publication.id + '&tab=Files&file=0.styles'))
   } finally { await host.close() }
 })
 
@@ -225,9 +276,10 @@ test('a large check file scrolls inside the run and its download follows the acc
       return target.contains(document.activeElement)
     })
     assert.equal(canFocusClosedGraph, false)
-    await button(/^Files/).click()
+    const saved = result.getByRole('region', { name: 'Saved files' })
+    await saved.getByRole('button', { name: /styles\.css/ }).waitFor()
     host.refuse('file', 409)
-    await button(/styles\.css/).click()
+    await saved.getByRole('button', { name: /styles\.css/ }).click()
     await page.getByRole('alert').filter({ hasText: /verify/ }).waitFor()
     assert.equal(await download.count(), 0, 'An equal-size file with changed bytes must not be offered')
     await button('All files').click()

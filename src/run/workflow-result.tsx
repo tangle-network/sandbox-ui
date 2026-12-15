@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, CircleCheck, CircleX, FileCode2, Minus } from 'lucide-react'
 import { useHostThemeType } from '../workbench/syntax'
 import { UnifiedPatchView } from '../workbench/diff-view'
 import { workflowLabel, type Step } from './workflow-model'
+import { previewValue } from './record/recorded-result'
 
 export function PlainText({ text, label }: { text: string; label: string }) {
   return <pre tabIndex={0} aria-label={label} className="wr-plain">{text}</pre>
@@ -42,6 +43,17 @@ function Comparison({ step }: { step: Step }) {
   </>
 }
 
+function OutputValue({ label, value }: { label: string; value: unknown }) {
+  const [open, setOpen] = useState(false)
+  if (typeof value === 'boolean') return <Cell value={value} />
+  if (value === null || (typeof value !== 'object' && !(typeof value === 'string' && value.length > 92)))
+    return <>{previewValue(value)}</>
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{previewValue(value)}</summary>
+    {open && <PlainText label={label} text={typeof value === 'string' ? value : JSON.stringify(value, null, 2)} />}
+  </details>
+}
+
 function Fields({ step }: { step: Step }) {
   const { value, patch, changes, suites } = step
   const shown = new Set(suites.map(row => row.key))
@@ -51,20 +63,29 @@ function Fields({ step }: { step: Step }) {
     if (value?.changed === true) shown.add('changed')
   }
   if (typeof value?.pass === 'boolean' && value.pass === step.check?.pass) shown.add('pass')
-  const entries = Object.entries(value ?? {}).filter(([key, item]) => !shown.has(key) && item !== null && !(typeof item === 'string' && /^(sha256:)?[a-f0-9]{40,}$/i.test(item)))
-  if (!entries.length) return changes.length || suites.length || patch ? null : <p>{step.check?.pass ? 'Check passed.' : 'No additional fields to display.'}</p>
+  const entries = Object.entries(value ?? {}).filter(([key]) => !shown.has(key))
+  if (!entries.length) return changes.length || suites.length || patch || step.files.length ? null : <p>{step.check?.pass ? 'Check passed.' : 'No additional fields to display.'}</p>
   const facts = <dl className="wr-facts">
     {entries.map(([key, item]) => <div key={key}>
       <dt>{workflowLabel(key)}</dt>
-      <dd>{typeof item === 'object' ? <details><summary>View {workflowLabel(key).toLowerCase()}</summary><PlainText text={JSON.stringify(item, null, 2)} label={key} /></details> : <Cell value={item} />}</dd>
+      <dd><OutputValue label={key} value={item} /></dd>
     </div>)}
   </dl>
   return patch || changes.length || suites.length
     ? <details className="wr-attributes"><summary>Additional details</summary>{facts}</details>
-    : facts
+    : <section>
+        <div className="wr-title">
+          <h3>Check output</h3>
+          {typeof step.check?.pass === 'boolean' && (step.status === 'done' || !step.check.pass) &&
+            <span className="wr-verdict" data-ok={step.check.pass}>
+              {step.check.pass ? <><CircleCheck />Passed</> : <><CircleX />Failed</>}
+            </span>}
+        </div>
+        {facts}
+      </section>
 }
 
-export function StepResult({ step }: { step: Step }) {
+export function StepResult({ step, children }: { step: Step; children?: ReactNode }) {
   const theme = useHostThemeType()
   const { patch, changes, suites, worker, check, value } = step
   const reason = check?.reason || worker.reason
@@ -84,6 +105,7 @@ export function StepResult({ step }: { step: Step }) {
     </section>}
     <Comparison step={step} />
     {value && <Fields step={step} />}
+    {children}
     {!value && output !== undefined && <PlainText text={typeof output === 'string' ? output : JSON.stringify(output, null, 2)} label="Output" />}
     {!rich && !reason && output === undefined && (check?.tail
       ? <PlainText text={check.tail} label="Output" />

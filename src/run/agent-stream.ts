@@ -317,7 +317,7 @@ type Window = {
   identity?: string; generation?: string | number; recording?: AgentStreamState["recording"]
   rows: ProducerRow[]; entries: AgentTranscriptEntry[]; first: number | null; lastSeq: number
   alive: boolean; ended: boolean; loading: boolean; ready: boolean
-  earlier: boolean; more: boolean; reading: boolean; error?: string
+  earlier: boolean; more: boolean; reading: boolean; error?: string; disconnected?: boolean
 }
 const empty = (identity: string | undefined, history?: AgentStreamHistory): Window => ({ identity, rows: [], entries: [], first: null, lastSeq: -1, alive: !!identity && (history?.alive ?? true), ended: false, loading: !!history, ready: !history, earlier: false, more: false, reading: false })
 function receive(prior: Window, page: AgentStreamPage, direction: Direction, fromHead: boolean): Window {
@@ -347,7 +347,7 @@ function receive(prior: Window, page: AgentStreamPage, direction: Direction, fro
   const recording = page.coverage?.status ?? (page.window === "verified-native" ? "complete" :
     page.window === "recorded-tail" ? "tail" : fresh ? undefined : prior.recording)
   return { ...prior, recording, rows, entries, first, lastSeq, earlier, more, generation: page.generation ?? prior.generation,
-    alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, error: undefined }
+    alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, disconnected: false, error: undefined }
 }
 
 async function readPage(url: string, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {
@@ -407,7 +407,13 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
     return target.toString()
   }, [url])
   useEventStream(!url || history && (!state.ready || state.ended || state.reading || beginning || !history.alive) ? undefined : streamUrl, { opener: openEventSource, after: () => current.current.lastSeq,
-    onLiveChange: live => { if (!live && !current.current.ended) update({ ...current.current, error: current.current.error ?? "The agent stream is unreachable; the viewer may be closed." }) },
+    // A quiet reconnect may carry only keep-alive comments. Opening the
+    // transport clears its own warning, never a producer or history error.
+    onLiveChange: live => {
+      const prior = current.current
+      const disconnected = !live
+      if (!prior.ended && Boolean(prior.disconnected) !== disconnected) update({ ...prior, disconnected })
+    },
     events: {
       rows: message => { try { update(receive(current.current, JSON.parse(message.data) as AgentStreamPage, "after", false)) } catch (cause) { update({ ...current.current, error: String(cause) }) } },
       reset: message => { try { update({ ...empty(state.identity, history), generation: (JSON.parse(message.data) as AgentStreamPage).generation, ready: true, loading: false }) } catch (cause) { update({ ...current.current, error: String(cause) }) } },
@@ -430,7 +436,8 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
       return { entries: [], error: cause instanceof Error ? cause.message : String(cause) }
     }
   }, [project, state.rows, state.entries, through])
-  return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error: state.error, ...view,
+  const error = state.error ?? (state.disconnected && !state.ended ? "The agent stream is unreachable; the viewer may be closed." : undefined)
+  return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error, ...view,
     ...(history ? { history: { loading: state.loading, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
       older: () => { if (current.current.identity === state.identity) pageReader.current("before") }, newer: () => { if (current.current.identity === state.identity) pageReader.current("after") }, latest: () => { begin(undefined); reload(value => value + 1) }, beginningPage: () => begin(state.identity) } } : {}) }
 }

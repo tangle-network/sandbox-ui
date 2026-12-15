@@ -1,3 +1,7 @@
+## 11.0.32
+
+- A reconnected agent conversation clears its connection warning as soon as the stream opens, even if the agent has no new output. A warning from the producer stays visible until data returns.
+
 ## 11.0.31
 
 - A shell row shows the command inside the shell wrapper. Tap a failed command to inspect its full invocation, output and exit code when recorded.

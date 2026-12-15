@@ -42,34 +42,38 @@ export function PillTabs<T extends string>({
 }: PillTabsProps<T>) {
   const containerRef = React.useRef<HTMLDivElement>(null)
   const tabRefs = React.useRef(new Map<T, HTMLButtonElement>())
-  const [indicator, setIndicator] = React.useState<{ left: number; width: number } | null>(null)
-
-  const measure = React.useCallback(() => {
-    const container = containerRef.current
-    const active = tabRefs.current.get(value)
-    if (!container || !active) return
-    const c = container.getBoundingClientRect()
-    const a = active.getBoundingClientRect()
-    // The indicator is positioned inside the border in the rail's scroll space.
-    const left = a.left - c.left - container.clientLeft + container.scrollLeft
-    setIndicator((previous) =>
-      previous?.left === left && previous.width === a.width ? previous : { left, width: a.width },
-    )
-  }, [value])
+  const indicatorRef = React.useRef<HTMLSpanElement>(null)
+  const previous = React.useRef<T | null>(null)
 
   React.useLayoutEffect(() => {
-    measure()
-  }, [measure, items])
-
-  React.useEffect(() => {
     const container = containerRef.current
-    if (!container) return
-    const ro = new ResizeObserver(() => measure())
+    const indicator = indicatorRef.current
+    if (!container || !indicator) return
+    const active = tabRefs.current.get(value)
+    indicator.hidden = !active
+    if (!active) {
+      previous.current = null
+      return
+    }
+    // The rail is the offset parent, even in a scrolling or scaled drawer.
+    // Place the pill in the same layout pass as its label. Queueing a React
+    // render from ResizeObserver left the old width visible for a frame.
+    const measure = (slide: boolean) => {
+      const transform = `translateX(${active.offsetLeft}px)`
+      const width = `${active.offsetWidth}px`
+      if (indicator.style.transform === transform && indicator.style.width === width) return
+      indicator.style.transitionProperty = slide ? "" : "none"
+      indicator.style.transform = transform
+      indicator.style.width = width
+    }
+    measure(previous.current !== null && previous.current !== value)
+    previous.current = value
+    const ro = new ResizeObserver(() => measure(false))
     ro.observe(container)
     // A label, font or icon can shift the active tab inside a fixed-width rail.
     for (const tab of tabRefs.current.values()) ro.observe(tab, { box: "border-box" })
     return () => ro.disconnect()
-  }, [measure, items])
+  }, [items, value])
 
   return (
     <div
@@ -81,17 +85,16 @@ export function PillTabs<T extends string>({
         className,
       )}
     >
-      {indicator && (
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute top-1 bottom-1 rounded-full bg-surface-container-high",
-            "shadow-[var(--shadow-card)] ring-1 ring-[var(--md3-outline-variant)]",
-            "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none",
-          )}
-          style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width, left: 0 }}
-        />
-      )}
+      <span
+        ref={indicatorRef}
+        aria-hidden
+        hidden
+        className={cn(
+          "pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-surface-container-high",
+          "shadow-[var(--shadow-card)] ring-1 ring-[var(--md3-outline-variant)]",
+          "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none",
+        )}
+      />
       {items.map((item) => {
         const selected = item.value === value
         return (

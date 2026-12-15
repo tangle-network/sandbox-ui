@@ -5,6 +5,7 @@ import { History } from "lucide-react"
 import { AgentTimeline, AgentTimelineColumn } from "@tangle-network/ui/chat"
 import { type AgentStreamOpener, type AgentStreamState, type AgentTranscriptEntry, useAgentStream } from "./agent-stream"
 import { recordingNotice, timelineItems } from "./record/timeline-items"
+import { structuredReply } from "./record/recorded-result"
 
 export const NO_CONVERSATION = "No conversation was recorded for this agent."
 
@@ -49,7 +50,16 @@ export function useAgentConversation(url: string | undefined, openEventSource?: 
     return { messages, tail: messages.length < shown.length }
   }, [shown])
   const recording = stream.recording ?? (tail ? "tail" : undefined)
-  const items = useMemo(() => timelineItems(messages, live), [messages, live])
+  const items = useMemo(() => {
+    const rows = timelineItems(messages, live)
+    const last = messages.at(-1)
+    if (ended && cursor === null && last?.kind === "message" && last.role === "assistant" &&
+        !last.sealed && !last.result && !last.isError && rows.at(-1)?.id === last.id && rows.at(-1)?.kind === "message") {
+      const content = structuredReply(last.content)
+      if (content) rows[rows.length - 1] = { id: last.id, kind: "custom", content }
+    }
+    return rows
+  }, [messages, live, ended, cursor])
   const silent = why || NO_CONVERSATION
   // Without words to show, one sentence says why, at the top; never a centred void.
   const note = !url ? silent : untimed ? "This conversation has no timestamps to replay at the cursor."

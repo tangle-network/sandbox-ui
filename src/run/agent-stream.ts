@@ -40,6 +40,8 @@ export type AgentTranscriptEntry =
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
       seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
+      /** Result row time in epoch milliseconds. Omitted for carried clocks and pending calls. */
+      resultAt?: number
       /** The process outcome, separate from the untouched call output and any JSON it contains. */
       command?: { exitCode: number; output?: string }
       /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
@@ -311,6 +313,7 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         ? event.result as { output?: unknown; error?: unknown } : undefined
       next[index] = {
         ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
+        ...(done && event.atBasis !== "carried" && Number.isFinite(at) ? { resultAt: at } : {}),
         ...(exitCode === undefined ? {} : { command: { exitCode, output: failure ? textOf(failure.output ?? failure.error) : output } }),
         name, input, isError: error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),

@@ -69,6 +69,8 @@ for(const [theme,width,transport] of [['light',1512,'native'],['light',390,'nati
     assert.equal(state.lastSeq,3,'native reconnect must resume the replacement generation rather than the prior high cursor')
     assert.equal(state.entries.filter(item=>item.kind==='message').length,1);assert.equal(state.entries[0].content,'New generation answer')
     assert.equal(state.entries[1].call.output,'Retained bytes');assert.equal(state.entries[1].call.status,'success');assert.equal(state.entries[1].call.duration,1000)
+    assert.equal(state.entries[1].at,Date.parse(row(2,'tool-call').at))
+    assert.equal(state.entries[1].resultAt,Date.parse(row(3,'tool-result').at))
     assert.deepEqual(wire.requests,transport==='host'?[{path:'/agent',after:null},{path:'/agent',after:null},{path:'/agent',after:null}]:[{path:'/agent',after:null},{path:'/agent',after:'7'},{path:'/agent',after:'1'}],'host opener owns native retry/cursor and may synchronously report connection state')
     if(transport==='native')assert.deepEqual(wire.generations,[null,'old','0'],'a reconnect names the generation its cursor belongs to, so a restarted agent resets instead of resuming a foreign cursor')
     await page.waitForFunction(()=>document.querySelector('[data-workspace]')?.textContent.includes('2'));assert.equal(wire.workspace(),2)

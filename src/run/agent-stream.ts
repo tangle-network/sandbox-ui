@@ -64,6 +64,9 @@ export interface AgentStreamPage {
 export interface AgentStreamHistory {
   url: string
   alive: boolean
+  /** The producer accepts head=1 to read forward from its first record.
+   * Use this for opaque cursors such as byte offsets. */
+  supportsHead?: boolean
   projectRows?: (rows: readonly ProducerRow[]) => readonly ProducerRow[]
 }
 export interface AgentStreamState {
@@ -355,10 +358,15 @@ function receive(prior: Window, page: AgentStreamPage, direction: Direction, fro
     alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, disconnected: false, error: undefined }
 }
 
-async function readPage(url: string, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {
-  const query = new URL(url, location.href), cursor = direction === "head" ? 200 : direction === "after" ? before.lastSeq : direction === "before" ? before.first : null
+async function readPage(history: AgentStreamHistory, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {
+  const query = new URL(history.url, location.href)
+  const cursor = direction === "after" ? before.lastSeq : direction === "before" ? before.first : null
   query.searchParams.set("limit", "200")
-  if (cursor !== null && cursor >= 0) query.searchParams.set(direction === "head" ? "before" : direction, String(cursor))
+  if (direction === "head") {
+    if (history.supportsHead) query.searchParams.set("head", "1")
+    else query.searchParams.set("before", "200")
+  }
+  if (cursor !== null && cursor >= 0) query.searchParams.set(direction, String(cursor))
   if (before.generation !== undefined && cursor !== null) query.searchParams.set("generation", String(before.generation))
   const response = await fetch(query, { credentials: "same-origin", signal })
   if (!response.ok) throw new Error(`Transcript unavailable (HTTP ${response.status})`)
@@ -366,7 +374,7 @@ async function readPage(url: string, direction: Direction, before: Window, signa
 }
 
 function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
-  const identity = url ? JSON.stringify([url, history?.url]) : undefined
+  const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead]) : undefined
   const [stored, put] = useState(() => empty(identity, history)), current = useRef(stored)
   const state = stored.identity === identity ? stored : empty(identity, history)
   const [head, begin] = useState<string>(), [revision, reload] = useState(0)
@@ -385,9 +393,9 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
       pending = true
       const cursor = current.current.lastSeq
       try {
-        const page = await readPage(history.url, direction, current.current, controller.signal)
+        const page = await readPage(history, direction, current.current, controller.signal)
         if (cancelled) return
-        if (direction === "head" && !page.events.length) { queueMicrotask(() => void load("tail")); return }
+        if (direction === "head" && !history.supportsHead && !page.events.length) { queueMicrotask(() => void load("tail")); return }
         update(receive(current.current, page, direction, fromHead))
         if (!fromHead && direction !== "before" && !history.alive && page.hasMore && current.current.lastSeq !== cursor) queueMicrotask(() => void load("after"))
       } catch (cause) { if (!cancelled && !controller.signal.aborted) update({ ...current.current, loading: false, error: cause instanceof Error ? cause.message : String(cause) }) }

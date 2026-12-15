@@ -88,12 +88,14 @@ function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number 
   const timed = new Set(spans.flatMap(span => span.kind === "pipeline" && span.id ? [span.id] : []))
   const recorded = new Map<string, AgentGraphEvent[]>()
   for (const [index, span] of spans.entries()) {
-    if (span.kind === "pipeline" || (at !== null && span.startMs > at)) continue
+    // Waiting spans describe elapsed gaps. Their boundaries are not
+    // observations and must never wake a quiet agent or displace a tool.
+    if (span.kind === "pipeline" || span.kind === "waiting" || (at !== null && span.startMs > at)) continue
     const owner = agentOf(span, byId)
     if (!owner?.id) continue
     const events = recorded.get(owner.id) ?? []
     const endpoints = [{ suffix: "start", label: "Started ", time: span.startMs }]
-    if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", label: "Recorded ", time: span.endMs })
+    if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", label: span.status === "failed" ? "Failed " : "", time: span.endMs })
     for (const endpoint of endpoints) events.push({ id: (span.id ?? String(index)) + ":" + endpoint.suffix, label: endpoint.label + span.name, at: epoch == null || !Number.isFinite(epoch) ? undefined : epoch + endpoint.time })
     recorded.set(owner.id, events)
   }

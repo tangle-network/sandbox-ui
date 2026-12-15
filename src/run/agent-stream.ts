@@ -552,7 +552,9 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
     if (!project && through === undefined) return { entries: state.entries }
     if (through !== undefined && !Number.isFinite(through)) return { entries: [], untimed: true as const }
     try {
-      const rows = through === undefined ? state.rows : state.rows.filter(row => Date.parse(row.at ?? "") <= through)
+      // A carried timestamp orders a row but cannot establish that its
+      // reply (or its cost) was already known at this moment.
+      const rows = through === undefined ? state.rows : state.rows.filter(row => row.event?.atBasis !== "carried" && Date.parse(row.at ?? "") <= through)
       return { entries: foldAgentRows([], project ? project(rows) : rows) }
     } catch (cause) {
       // Raw entries may contain material excluded by the host projection.

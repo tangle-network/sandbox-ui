@@ -74,6 +74,12 @@ function agentOf(span: FlowSpan, byId: Map<string, FlowSpan>): FlowSpan | undefi
   return undefined
 }
 
+// An approximate pipeline can end at the last observation. It has no
+// verified settlement time to compare to the playhead.
+function totalsVisible(agent: FlowSpan | undefined, at: number | null) {
+  return at === null || Boolean(agent && !agent.approx && agent.status !== "running" && agent.endMs <= at)
+}
+
 /** The trace's agents as a spawn tree at the cursor: an agent not started by then is left out, one that ends after it is
  *  still running, so the Graph and the Timeline always show the same moment. */
 function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = []) {
@@ -95,16 +101,23 @@ function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number 
     if (span.kind !== "pipeline" || !span.id || seen.has(span.id) || (at !== null && span.startMs > at)) continue
     seen.add(span.id)
     const card = cards?.[span.id]
-    const state = at !== null && (span.endMs > at || span.status === "running") ? "running" : runStatus(span.status ?? "unknown")
+    const showTotals = totalsVisible(span, at)
+    const state = showTotals ? runStatus(span.status ?? "unknown") : "running"
     const activity = (span.activityAt ?? []).reduce((last, time) => Number.isFinite(time) && (at === null || time <= at) ? Math.max(last, time) : last, -Infinity)
-    const events = (card?.events ?? recorded.get(span.id) ?? []).filter(event => at === null || epoch != null && event.at != null && event.at <= epoch + at).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    // A host can provide just the newest few events. When rewinding past
+    // that window, use the timed steps instead of showing an empty card.
+    const host = card?.events?.filter(event => at === null || epoch != null && event.at != null && event.at <= epoch + at) ?? []
+    const steps = recorded.get(span.id) ?? []
+    // At equal times prefer the host's more specific wording. Keep separate
+    // calls at the same timestamp, even when their labels are identical.
+    const hostTimes = new Set(host.map(event => event.at))
+    const events = (at === null && host.length ? host : [...steps.filter(step => !hostTimes.has(step.at)), ...host])
+      .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    const observed = epoch != null && Number.isFinite(epoch) && Number.isFinite(activity) ? epoch + activity : at === null ? card?.lastActivityAt : undefined
     const timing = activityTiming({ events,
-      lastActivityAt: epoch != null && Number.isFinite(epoch) && Number.isFinite(activity) ? epoch + activity : at === null ? card?.lastActivityAt : undefined,
+      lastActivityAt: observed == null ? undefined : Math.max(observed, events.at(-1)?.at ?? observed),
       medianEventGapMs: span.medianEventGapMs ?? (at === null ? card?.medianEventGapMs : undefined),
     })
-    // An open span ends at the last observation, not at settlement. Pausing
-    // exactly there must not expose an undated price or answer.
-    const showTotals = at === null || (span.endMs <= at && state !== "running")
     const visible = showTotals ? card : { harness: card?.harness, role: card?.role }
     const cardPrice = at === null ? card?.costUsd : undefined
     // The graph can describe floors, but has no representation for a ceiling.
@@ -161,7 +174,7 @@ export function TraceWorkspace({
   const showContextInConversation = note !== undefined && note === silent
   const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges), [trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges])
   const selectedNode = graph.nodes.find(node => node.id === agentId)
-  const complete = cursor === null || Boolean(agent && agent.endMs <= cursor)
+  const complete = totalsVisible(agent, cursor)
   const facts = complete ? [...(agent?.facts ?? [])] : []
   for (const [label, value] of [["Recorded result", selectedNode?.result], ["Activity", selectedNode?.turn]] as const) {
     if (value && !facts.some(fact => fact.value === value)) facts.push({ label, value })
@@ -211,7 +224,7 @@ export function TraceWorkspace({
           <span aria-hidden className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:bg-[hsl(var(--ring))] group-focus-visible:w-0.5 group-focus-visible:bg-[hsl(var(--ring))]" />
           <span aria-hidden className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
         </div>}
-        <AgentInspector name={agentName ?? agentId} model={agentModel && !/^not recorded$/i.test(agentModel) ? agentModel : undefined} status={status} span={agent} live={live}
+        <AgentInspector name={agentName ?? agentId} model={agentModel && !/^not recorded$/i.test(agentModel) ? agentModel : undefined} status={status} span={complete ? agent : undefined} live={live}
           failure={failure} silent={note !== undefined && note === silent} commission={said(commission?.text) ? { by: commission?.by } : commission} facts={facts} tools={complete ? agent?.tools : undefined} detail={conversationContext && !showContextInConversation ? <>{detail}{conversationContext}</> : detail} scroller={scroller} unseen={unseen} onJump={() => jump()}
           onClose={() => select(undefined)} mode={mode} style={mode === "docked" ? { width: split.width } : undefined}>
           {showContextInConversation && conversationContext}

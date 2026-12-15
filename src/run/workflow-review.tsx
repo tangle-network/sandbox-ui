@@ -25,7 +25,7 @@ const date = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? formatUtcTime(value, true) : undefined
 
 function Summary({ step }: { step: Step }) {
-  if (step.unfinished) return <>{step.statusLabel}</>
+  if (step.unfinished || step.skipped) return <>{step.statusLabel}</>
   if (step.patch) return <>{step.patch.name}</>
   if (step.suites.length) {
     const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
@@ -78,7 +78,7 @@ function Navigation({ steps, selected, choose, now }: Navigation) {
       <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
       <label><RunStatusIcon status={selected.status} />
         <span>{index + 1} of {steps.length} · {selected.label}
-          {selected.unfinished && <small>{selected.statusLabel}</small>}
+          {(selected.unfinished || selected.skipped) && <small>{selected.statusLabel}</small>}
         </span><ChevronDown />
         <select aria-label="Step" value={selected.id} onChange={event => choose(event.target.value)}>
           {steps.map((step, i) => <option key={step.id} value={step.id}>{i + 1} · {step.label} · {step.statusLabel}</option>)}
@@ -115,7 +115,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
     <header className="wr-step-header">
       <div className="wr-step-heading">
         <h2>{step.label}</h2>
-        {step.status !== runStatus(run.status) && <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
+        {(step.skipped || step.status !== runStatus(run.status)) && <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
           {step.status === 'done' && check?.pass === true ? 'Passed' : step.statusLabel}
         </span>}
       </div>

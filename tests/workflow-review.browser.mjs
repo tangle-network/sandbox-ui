@@ -255,6 +255,18 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await related.getByRole('button', { name: /styles\.css/ }).click()
     await page.getByRole('link', { name: /^Download/ }).waitFor()
     assert.ok(page.url().endsWith('#run=history&step=' + publication.id + '&tab=Files&file=0.styles'))
+
+    // A self-check can exit successfully because the verifier will run the commands.
+    const note = 'verify runs these commands at the gated head in the prepared case image'
+    host.review({
+      id: 'deferred', status: 'done', workers: [{ ...publication, label: 'Self-check' }],
+      startedAt: publication.startedAt, completedAt: publication.endedAt,
+      checks: [{ nodeId: publication.id, status: 'done', pass: true, exitCode: 0, json: { ran: false, note, self_check: [] } }],
+    })
+    await page.goto(new URL('/?deferred#run=deferred&step=' + publication.id + '&tab=Result', page.url()).href)
+    await page.getByText(note, { exact: true }).waitFor()
+    await page.locator('.wr-step-heading').getByText('Not run').waitFor()
+    assert.equal(await page.locator('.wr-inspector').getByText('Passed', { exact: true }).count(), 0)
   } finally { await host.close() }
 })
 

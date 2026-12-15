@@ -63,15 +63,19 @@ function Fields({ step }: { step: Step }) {
     if (value?.changed === true) shown.add('changed')
   }
   if (typeof value?.pass === 'boolean' && value.pass === step.check?.pass) shown.add('pass')
+  if (step.skipped) {
+    shown.add('ran')
+    if (typeof value?.note === 'string') shown.add('note')
+  }
   const entries = Object.entries(value ?? {}).filter(([key]) => !shown.has(key))
-  if (!entries.length) return changes.length || suites.length || patch || step.files.length ? null : <p>{step.check?.pass ? 'Check passed.' : 'No additional fields to display.'}</p>
+  if (!entries.length) return step.skipped || changes.length || suites.length || patch || step.files.length ? null : <p>{step.check?.pass ? 'Check passed.' : 'No additional fields to display.'}</p>
   const facts = <dl className="wr-facts">
     {entries.map(([key, item]) => <div key={key}>
       <dt>{workflowLabel(key)}</dt>
       <dd><OutputValue label={key} value={item} /></dd>
     </div>)}
   </dl>
-  return patch || changes.length || suites.length
+  return step.skipped || patch || changes.length || suites.length
     ? <details className="wr-attributes"><summary>Additional details</summary>{facts}</details>
     : <section>
         <div className="wr-title">
@@ -93,6 +97,8 @@ export function StepResult({ step, children }: { step: Step; children?: ReactNod
   const output = check?.json
   return <div className="wr-result">
     {reason && <p className="wr-reason">{reason}</p>}
+    {step.skipped && typeof value?.note === 'string' && value.note !== reason &&
+      <p className="wr-reason">{value.note}</p>}
     {typeof check?.exitCode === 'number' && check.exitCode !== 0 && <p className="wr-problem">Process exited with code {check.exitCode}</p>}
     {patch && <section>
       <div className="wr-title">
@@ -107,7 +113,7 @@ export function StepResult({ step, children }: { step: Step; children?: ReactNod
     {value && <Fields step={step} />}
     {children}
     {!value && output !== undefined && <PlainText text={typeof output === 'string' ? output : JSON.stringify(output, null, 2)} label="Output" />}
-    {!rich && !reason && output === undefined && (check?.tail
+    {!rich && !reason && !step.skipped && output === undefined && (check?.tail
       ? <PlainText text={check.tail} label="Output" />
       : <p>{step.active ? 'Waiting for the step to report its result.' : worker.verdict || (check?.pass === true ? 'Check passed.' : 'No result was recorded.')}</p>)}
     {step.status === 'failed' && output !== undefined && check?.tail && <PlainText text={check.tail} label="Failure output" />}

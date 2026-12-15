@@ -1,5 +1,6 @@
 ## 11.0.37
 
+- Pausing on a running agent's last observation keeps its current price and result out of the replay. Completed agents retain their price labels and lower bounds.
 - Pass `renderAgentSeat` to `TraceWorkspace` to show the same harness and model marks in the graph and the agent reader. Use `SeatMark` from the dashboard entry for a compact label. Charts 4.0.53 and later render the slot. Older peers retain the plain text.
 
 ## 11.0.36

@@ -76,7 +76,8 @@ function agentOf(span: FlowSpan, byId: Map<string, FlowSpan>): FlowSpan | undefi
 
 /** The trace's agents as a spawn tree at the cursor: an agent not started by then is left out, one that ends after it is
  *  still running, so the Graph and the Timeline always show the same moment. */
-function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = []) {
+function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = []) {
+  const { spans } = trace
   const nodes: AgentGraphNode[] = [], edges: AgentGraphEdge[] = [], seen = new Set<string>()
   const timed = new Set(spans.flatMap(span => span.kind === "pipeline" && span.id ? [span.id] : []))
   const recorded = new Map<string, AgentGraphEvent[]>()
@@ -101,16 +102,22 @@ function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, a
       lastActivityAt: epoch != null && Number.isFinite(epoch) && Number.isFinite(activity) ? epoch + activity : at === null ? card?.lastActivityAt : undefined,
       medianEventGapMs: span.medianEventGapMs ?? (at === null ? card?.medianEventGapMs : undefined),
     })
-    // A marker may use the host's identity, but must not receive current
-    // activity, facts or other final totals while reviewing a prior moment.
-    const visible = at === null || span.endMs <= at && state !== "running"
-      ? card : { harness: card?.harness, role: card?.role }
+    // An open span ends at the last observation, not at settlement. Pausing
+    // exactly there must not expose an undated price or answer.
+    const showTotals = at === null || (span.endMs <= at && state !== "running")
+    const visible = showTotals ? card : { harness: card?.harness, role: card?.role }
+    const cardPrice = at === null ? card?.costUsd : undefined
+    // The graph can describe floors, but has no representation for a ceiling.
+    const price = cardPrice ?? (showTotals && span.costBound !== "upper" ? span.costUsd : undefined)
+    const lower = span.costBound === "lower" || trace.costBound === "lower"
     nodes.push({ ...visible, id: span.id, label: card?.label ?? span.name, model: card?.model ?? span.detail,
       status: at === null && card?.status ? card.status : state,
-      costUsd: at === null ? card?.costUsd ?? span.costUsd : span.endMs <= at ? span.costUsd : undefined,
+      costUsd: price,
+      costBasis: price == null ? undefined : cardPrice != null ? card?.costBasis : trace.costBasis ?? card?.costBasis,
+      costBound: price == null ? undefined : cardPrice == null && lower ? "lower" : card?.costBound,
       startedAt: epoch == null || !Number.isFinite(epoch) ? at === null ? card?.startedAt : undefined : epoch + span.startMs,
       ...timing, events: events.slice(-4),
-      turn: at === null ? card?.turn : undefined, result: at === null ? card?.result ?? span.output : span.endMs <= at ? span.output : undefined,
+      turn: at === null ? card?.turn : undefined, result: at === null ? card?.result ?? span.output : showTotals ? span.output : undefined,
       commits: at === null ? card?.commits : undefined, tokens: at === null ? card?.tokens : undefined,
     })
     const parent = span.parentId ? byId.get(span.parentId) : undefined, spawner = parent && agentOf(parent, byId)
@@ -152,7 +159,7 @@ export function TraceWorkspace({
     { cursor, startedAt: waterfall.startedAt, agentStartMs: agent?.startMs, silent: agentId ? transcriptNote?.(agentId) : undefined })
   const { shown, items, live, note, silent } = conversation
   const showContextInConversation = note !== undefined && note === silent
-  const graph = useMemo(() => agentGraphAt(trace.spans, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges), [trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges])
+  const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges), [trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges])
   const selectedNode = graph.nodes.find(node => node.id === agentId)
   const complete = cursor === null || Boolean(agent && agent.endMs <= cursor)
   const facts = complete ? [...(agent?.facts ?? [])] : []

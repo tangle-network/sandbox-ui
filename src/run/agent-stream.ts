@@ -67,6 +67,9 @@ export interface AgentStreamHistory {
   /** The producer accepts head=1 to read forward from its first record.
    * Use this for opaque cursors such as byte offsets. */
   supportsHead?: boolean
+  /** Observe the live tail used to seed the stream, before it subscribes.
+   * Historical reads and settled recordings never call this. */
+  onLiveTail?: (rows: readonly ProducerRow[]) => void
   projectRows?: (rows: readonly ProducerRow[]) => readonly ProducerRow[]
 }
 export interface AgentStreamState {
@@ -396,7 +399,11 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
         const page = await readPage(history, direction, current.current, controller.signal)
         if (cancelled) return
         if (direction === "head" && !history.supportsHead && !page.events.length) { queueMicrotask(() => void load("tail")); return }
-        update(receive(current.current, page, direction, fromHead))
+        const next = receive(current.current, page, direction, fromHead)
+        if (direction === "tail" && history.alive && next.alive && !page.hasMore && !fromHead) {
+          history.onLiveTail?.(page.events)
+        }
+        update(next)
         if (!fromHead && direction !== "before" && !history.alive && page.hasMore && current.current.lastSeq !== cursor) queueMicrotask(() => void load("after"))
       } catch (cause) { if (!cancelled && !controller.signal.aborted) update({ ...current.current, loading: false, error: cause instanceof Error ? cause.message : String(cause) }) }
       finally { pending = false }

@@ -1,6 +1,7 @@
 ## 11.0.32
 
 - Set `AgentStreamHistory.supportsHead` for producers that take `head=1`. The first page can now count events even when cursors are byte offsets.
+- `AgentStreamHistory.onLiveTail` gives the host the latest live page before the stream opens. A host can show progress already reported on that page.
 - When the journal saves a tool call and reply together, the reader only shows zero milliseconds if the tool reported it.
 - A large workspace can have a complete download and a limited file preview. The file pane explains the reported limit and keeps the available files reachable.
 - In the updated Charts examples, moving between agents with the keyboard preserves your zoom. Live activity updates leave the graph in place.

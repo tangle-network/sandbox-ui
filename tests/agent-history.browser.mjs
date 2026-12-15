@@ -14,7 +14,7 @@ const row = (seq, text, extra = {}) => ({ seq, at: new Date(Date.UTC(2026, 9, 30
 async function bundle(scratch) {
   const entry = resolve(scratch, 'history.jsx')
   await writeFile(entry, `import React,{useLayoutEffect,useState}from'react';import{createRoot}from'react-dom/client';import{useAgentStream}from'@tangle-network/sandbox-ui/run';
-function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent'),[replay,setReplay]=useState();const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive,supportsHead:agent==='offsets'},replay);useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button><button onClick={()=>setReplay(undefined)}>Unfreeze</button><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>setAgent('offsets')}>Archived offsets</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
+function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent'),[replay,setReplay]=useState();const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive,supportsHead:agent==='offsets',onLiveTail:rows=>(window.tails??=[]).push(rows.at(-1)?.seq)},replay);useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button><button onClick={()=>setReplay(undefined)}>Unfreeze</button><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>setAgent('offsets')}>Archived offsets</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
   const built = await build({ configFile: false, logLevel: 'silent', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: { write: false, lib: { entry, formats: ['es'], fileName: () => 'host.js' }, rollupOptions: { output: { chunkFileNames: 'host/[name]-[hash].js' } } } })
   return new Map((Array.isArray(built) ? built : [built]).flatMap(result => result.output).map(item => [item.fileName, item.type === 'chunk' ? item.code : item.source]))
 }
@@ -54,6 +54,7 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     await wait(page, () => { const s = JSON.parse(document.querySelector('[data-state]').textContent); return !s.history.loading && s.entries.length === 200 })
     assert.equal((await state(page)).entries[0].content, 'Original row 1860')
     assert.equal((await state(page)).lastSeq, 2059)
+    assert.deepEqual(await page.evaluate(() => window.tails), [2059])
     const readCount = wire.requests.filter(item => item.path === '/history').length
     await page.waitForTimeout(1200)
     assert.equal(wire.requests.filter(item => item.path === '/history').length, readCount, 'a live tail does not poll HTTP')
@@ -78,6 +79,7 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     await page.getByRole('button', { name: 'Beginning', exact: true }).click()
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Original row 0')
     assert.equal((await state(page)).entries.length, 200)
+    assert.deepEqual(await page.evaluate(() => window.tails), [2059], 'historical reads cannot signal live activity')
     await page.getByRole('button', { name: 'Newer', exact: true }).click()
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries.length === 400)
     assert.equal((await state(page)).entries.at(-1).content, 'Original row 399')

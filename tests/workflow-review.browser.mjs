@@ -231,9 +231,18 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await data.waitFor()
     const left = await graph.boundingBox(), right = await data.boundingBox()
     assert.ok(left && right && left.x + left.width <= right.x)
+    const camera = page.locator('.wr-map .react-flow__viewport')
+    const initial = await camera.getAttribute('style')
+    await page.getByRole('button', { name: 'Zoom In' }).click()
+    await page.waitForFunction(([el, before]) => el.getAttribute('style') !== before, [await camera.elementHandle(), initial])
+    const zoomed = await camera.getAttribute('style')
     await page.keyboard.press('Escape')
     await graph.waitFor({ state: 'hidden' })
     await data.waitFor()
+    assert.equal(await camera.boundingBox(), null)
+    await page.getByRole('button', { name: 'Graph', exact: true }).click()
+    await current.waitFor()
+    assert.equal(await camera.getAttribute('style'), zoomed)
 
     // A closed run can still have a worker with no final journal entry.
     const interrupted = { ...workers[0], status: 'running', endedAt: undefined }

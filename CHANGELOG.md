@@ -1,3 +1,7 @@
+## 11.0.36
+
+- The workflow graph keeps your zoom and position when you open a file or conversation and return to the graph.
+
 ## 11.0.35
 
 - Set `initialPage: "latest"` in the history options for `useAgentStream` to open a finished agent at the end of its recording. Earlier pages and the beginning remain available. Other history views still start with the first page.

@@ -183,7 +183,7 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
         exitCode: state.metadata?.exitCode,
         result: both ? { error: reason, output } : error ? reason ?? output : output,
         heartbeatId: done && part.id ? heartbeat(part.id) : undefined,
-        durationMs: start != null && end != null && Number.isFinite(end - start) ? Math.max(0, end - start) : undefined,
+        durationMs: start != null && end != null && end >= start && Number.isFinite(end - start) ? end - start : undefined,
       }
     }
   }
@@ -291,7 +291,12 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       // A result-only page records the result at observation time. state.time.start
       // measures duration and must not backdate output to before it was available.
       const started = existing?.at ?? at
-      const duration = event.durationMs ?? (existing && event.atBasis !== "carried" && Number.isFinite(at - started) ? Math.max(0, at - started) : undefined)
+      // A journal can write a call and its result in the same flush. The
+      // matching timestamps tell us nothing about how long the tool ran.
+      const elapsed = at - started
+      const duration = event.durationMs != null && event.durationMs >= 0 && Number.isFinite(event.durationMs)
+        ? event.durationMs
+        : existing && event.atBasis !== "carried" && elapsed > 0 && Number.isFinite(elapsed) ? elapsed : undefined
       const exitCode = done && typeof event.exitCode === "number" && Number.isSafeInteger(event.exitCode) ? event.exitCode : undefined
       const reportedError = event.status === "error" || (event.status === undefined && !event.nativeScope && failed(event.result))
       const error = event.isError || reportedError || (exitCode !== undefined && exitCode !== 0)

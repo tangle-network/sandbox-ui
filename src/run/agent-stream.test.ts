@@ -8,6 +8,17 @@ const at = (seconds: number) => new Date(Date.UTC(2026, 10, 2, 12, 0, seconds)).
 const row = (seq: number, event: AgentStreamRow['event']): AgentStreamRow => ({ seq, at: at(seq), attempt: 1, event })
 
 describe('foldAgentRows incremental folding', () => {
+  it('distinguishes a shared observation time from a reported zero duration across pages', () => {
+    const started = foldAgentRows([], [row(1, { kind: 'tool_call', toolCallId: 'read', toolName: 'read' })])
+    const event = { kind: 'tool_result', toolCallId: 'read', result: 'brief' }
+    const result = { ...row(2, event), at: at(1) }
+    const [paired] = foldAgentRows(started, [result])
+    expect(paired).toMatchObject({ kind: 'tool', call: { output: 'brief', status: 'success' } })
+    expect(paired?.kind === 'tool' && paired.call.duration).toBeUndefined()
+    const [measured] = foldAgentRows(started, [{ ...result, event: { ...event, durationMs: 0 } }])
+    expect(measured).toMatchObject({ kind: 'tool', call: { duration: 0 } })
+  })
+
   it('appending a page equals folding the merged window', () => {
     const first = [row(0, { kind: 'user', text: 'Retain the witness.' }), row(1, { kind: 'text_delta', text: 'Working ' })]
     const second = [row(2, { kind: 'text_delta', text: 'on it.' }), row(3, { kind: 'tool_call', toolCallId: 't1', toolName: 'bash', args: { command: 'make' } })]

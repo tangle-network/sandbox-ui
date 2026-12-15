@@ -134,6 +134,7 @@ const textOf = (value: unknown): string | undefined => value == null ? undefined
 type FoldEvent = AgentStreamRow["event"] & {
   nativeScope?: string
   snapshot?: boolean
+  partId?: string
   heartbeatId?: string
 }
 type NativeData = {
@@ -203,8 +204,9 @@ function codexTool(phase: string, item: NativeItem, scope: string): FoldEvent | 
     default: return
   }
   const reason = typeof item.error === "string" ? item.error : item.error?.message
+  const mcp = item.type === "mcp_tool_call" ? item.result as { isError?: unknown; is_error?: unknown } | null : null
   const error = item.status === "failed" || item.status === "declined" || item.error != null ||
-    (item.type === "mcp_tool_call" && (item.result as { isError?: boolean } | null)?.isError === true)
+    mcp?.isError === true || mcp?.is_error === true
   return {
     kind: done ? "tool-result" : "tool-call", toolCallId: item.id, toolName, nativeScope: scope, args, exitCode,
     isError: done && error, result: done ? result ?? reason : undefined,
@@ -234,12 +236,12 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
     if (part.type === "text" || part.type === "reasoning" || part.type === "thinking") {
       // Sparse pages can omit many intermediate deltas. part.text already includes them all.
       // Some producers rotate messageID on every token, others reuse every ID after a tool.
-      // Scope one *contiguous* run by its part, keeping the first row's key and timestamp.
+      // Only identified snapshots can continue an earlier paragraph across tool rows.
       const snapshot = typeof part.text === "string"
       const text = snapshot ? part.text : props.delta ?? source.delta
       if (typeof text !== "string") return undefined
       const kind = part.type !== "text" ? "reasoning" : (part.role ?? props.info?.role) === "user" ? "user" : "text"
-      return { kind, text, snapshot, nativeScope: JSON.stringify([...session, part.id ?? part.messageID]) }
+      return { kind, text, snapshot, partId: part.id, nativeScope: JSON.stringify([...session, part.id ?? part.messageID]) }
     }
     const state = part.state
     if (part.type === "tool" && state) {
@@ -306,6 +308,8 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       for (const [i, entry] of next.entries()) {
         if (entry.kind === "tool") positions.set(entry.repeatOf?.id ?? entry.id, i)
         else if (entry.provenance === "tool-heartbeat") positions.set(entry.id, i)
+        else if (entry.kind === "message" && entry.role === "assistant" && entry.scope && !entry.sealed)
+          positions.set(`text:${entry.scope}`, i)
       }
     }
     return positions
@@ -321,8 +325,18 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       // A background heartbeat can arrive between two updates of the same paragraph.
       let index = next.length - 1
       while (next[index]?.provenance === "tool-heartbeat") --index
-      const last = next[index]
       const text = event.text
+      // A sampled paragraph can continue many tools later. Only resume its
+      // latest occurrence if the new snapshot includes the entire old text.
+      // Deltas and fresh items keep their place after the intervening tools.
+      if (kind === "text" && event.snapshot && event.partId && index >= 0 && next[index].scope !== scope) {
+        const earlier = byId().get(`text:${scope}`)
+        if (earlier !== undefined) {
+          const previous = next[earlier]
+          if (previous.kind === "message" && text.startsWith(previous.content)) index = earlier
+        }
+      }
+      const last = next[index]
       const merge = (previous: string) => event.snapshot ? text : previous + text
       if (kind === "reasoning") {
         if (last?.kind === "reasoning" && last.scope === scope) next[index] = { ...last, text: merge(last.text) }
@@ -331,7 +345,10 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         const role = kind === "user" ? "user" : "assistant"
         if (last?.kind === "message" && last.role === role && !last.sealed && last.scope === scope && !event.sealed && (role === "assistant" || event.nativeScope))
           next[index] = { ...last, content: merge(last.content) }
-        else if (event.text) next.push({ ...base, kind: "message", role, content: event.text, sealed: event.sealed ? true : undefined })
+        else if (event.text) {
+          if (role === "assistant" && !event.sealed) positions?.set(`text:${scope}`, next.length)
+          next.push({ ...base, kind: "message", role, content: event.text, sealed: event.sealed ? true : undefined })
+        }
       }
     } else if (kind === "notice" && event.text) {
       if (event.provenance === "tool-heartbeat") {

@@ -1385,8 +1385,10 @@ const REVEAL_DEADLINE_MS = 600;
  * effect would never see it — leaving the canvas unmeasured and ELK unrun.
  */
 function useCanvasAspect(
-  fitHeight?: number,
-): [number | null, number | null, (el: HTMLDivElement | null) => void] {
+  fitHeight: number | undefined,
+  measureRun: boolean,
+) {
+  const [height, setHeight] = useState<number | null>(null);
   const [aspect, setAspect] = useState<number | null>(null);
   const [width, setWidth] = useState<number | null>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
@@ -1399,7 +1401,8 @@ function useCanvasAspect(
       if (width === 0 || height === 0) return;
       const raw = width / (fitHeight ?? height);
       setAspect(raw < 0.9 ? 0.6 : raw < 1.6 ? 1.2 : 2.2);
-      if (fitHeight) setWidth(Math.round(width));
+      if (fitHeight || measureRun) setWidth(Math.round(width));
+      if (measureRun) setHeight(Math.round(height));
     };
     measure();
     if (typeof ResizeObserver === "undefined") {
@@ -1408,8 +1411,8 @@ function useCanvasAspect(
     }
     observerRef.current = new ResizeObserver(measure);
     observerRef.current.observe(el);
-  }, [fitHeight]);
-  return [aspect, width, attach];
+  }, [fitHeight, measureRun]);
+  return [aspect, width, height, attach] as const;
 }
 
 /** "4 agents in parallel" when each lane is one agent; "4 parallel lanes ·
@@ -2095,7 +2098,8 @@ export function WorkflowCanvas({
   // The canvas wrapper — measured when reframing, since the viewport math needs
   // the frame's real width/height and the RF instance doesn't expose them.
   const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const [canvasAspect, canvasWidth, measureCanvas] = useCanvasAspect(fitHeight);
+  const measureRun = typeof source !== "string" && !compact && !directionProp && !fitHeight;
+  const [canvasAspect, canvasWidth, runHeight, measureCanvas] = useCanvasAspect(fitHeight, measureRun);
   // Whether the graph has been framed against a REAL canvas yet. Until it has,
   // the camera is still ours to set; afterwards it belongs to the reader, and
   // only a relayout moves it.
@@ -2143,6 +2147,12 @@ export function WorkflowCanvas({
     }),
     [hasRunOverlay, compact, foldTo, insertArmed, declaredEdges, itemCounts],
   );
+  // Recorded runs share a resizable panel with the inspector. Compare the two
+  // actual fits, including the toolbars, without rebuilding either on resize.
+  const runLayouts = useMemo(() => measureRun ? {
+    LR: buildFlowGraph(source, { ...layoutOptions, direction: "LR" }),
+    TB: buildFlowGraph(source, { ...layoutOptions, direction: "TB" }),
+  } : null, [measureRun, source, layoutOptions]);
   // Unpinned, the flow follows the canvas: left to right in a panel, top to
   // bottom on a phone, where a left-to-right pipeline could only be read by
   // panning sideways through it. A fitHeight canvas runs top to bottom when
@@ -2154,11 +2164,18 @@ export function WorkflowCanvas({
         contentZoom(graphBounds(buildFlowGraph(source, { ...layoutOptions, direction: d })), canvasWidth, fitHeight);
       return zoom("TB") > zoom("LR") * 1.05 ? "TB" : "LR"; // margin: a scrollbar must not flip it
     }
+    if (runLayouts && canvasWidth && runHeight) {
+      const zoom = (d: WfDirection) =>
+        openingViewport(runLayouts[d], canvasWidth, runHeight, false, d).zoom;
+      const down = zoom("TB"), across = zoom("LR");
+      if (down > across * 1.05) return "TB";
+      if (across > down * 1.05) return "LR";
+    }
     return canvasAspect !== null && canvasAspect < 0.9 ? "TB" : "LR";
-  }, [directionProp, fitHeight, canvasWidth, source, layoutOptions, canvasAspect]);
+  }, [directionProp, fitHeight, canvasWidth, source, layoutOptions, canvasAspect, runLayouts, runHeight]);
   const firstLayout = useMemo(
-    () => buildFlowGraph(source, { ...layoutOptions, direction }),
-    [source, layoutOptions, direction],
+    () => runLayouts?.[direction] ?? buildFlowGraph(source, { ...layoutOptions, direction }),
+    [source, layoutOptions, direction, runLayouts],
   );
   // Everything below reads the ELK-laid graph once it exists; see useElkLayout.
   const { graph: structural, ready: elkReady } = useElkLayout(

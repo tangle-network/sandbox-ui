@@ -1,3 +1,10 @@
+## 11.0.34
+
+- Recorded workflow maps now choose the direction that keeps cards legible beside the inspector. An explicit layout direction still wins.
+- Conversation panes can import `foldAgentRows`, `useAgentStream` and `replyLabel` from `/run/record` without loading the terminal or graph. Timeline panes can load `TraceWorkspace` and `TraceWaterfall` separately from `/run/trace`.
+- When an agent continues a paragraph after several tool calls, the transcript updates that paragraph once. New messages still appear in order.
+- Codex MCP results with an explicit `is_error` flag now show the same failure as results with `isError`.
+
 ## 11.0.33
 
 - Open a step beside the workflow map on wide screens. On a phone the step replaces the map, leaving room for the conversation. Links reopen the same step, tab and file.

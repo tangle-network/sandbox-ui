@@ -7,6 +7,8 @@ import * as canonicalUtils from "@tangle-network/ui/utils";
 import * as chat from "@tangle-network/sandbox-ui/chat";
 import * as canonicalChat from "@tangle-network/ui/chat";
 import * as run from "@tangle-network/sandbox-ui/run";
+import * as record from "@tangle-network/sandbox-ui/run/record";
+import * as trace from "@tangle-network/sandbox-ui/run/trace";
 import * as canonicalRun from "@tangle-network/ui/run";
 import * as openui from "@tangle-network/sandbox-ui/openui";
 import * as canonicalOpenui from "@tangle-network/ui/openui";
@@ -34,6 +36,8 @@ function match(actual, expected, names, entry) {
   }
 }
 
+match(record, run, ["foldAgentRows", "useAgentStream", "replyLabel", "timelineItems"], "run/record");
+match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark"], "run/trace");
 match(primitives, ui, Object.keys(ui).filter(name => name !== "Logo" && name !== "TangleKnot"), "primitives");
 match(root, ui, [
   "Heading", "PageHeader", "PageShell", "Card", "CardHeader", "CardContent",

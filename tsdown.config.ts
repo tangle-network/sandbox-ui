@@ -8,6 +8,7 @@ export default defineConfig({
     workflows: "src/workflows/index.ts",
     run: "src/run/index.ts",
     "run/record": "src/run/record/index.ts",
+    "run/trace": "src/run/trace.ts",
     record: "src/record/index.ts",
     "record/ResearchReport": "src/record/ResearchReport.tsx",
     "run/live": "src/run/live.tsx",

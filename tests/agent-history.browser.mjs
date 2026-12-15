@@ -14,7 +14,7 @@ const row = (seq, text, extra = {}) => ({ seq, at: new Date(Date.UTC(2026, 9, 30
 async function bundle(scratch) {
   const entry = resolve(scratch, 'history.jsx')
   await writeFile(entry, `import React,{useLayoutEffect,useState}from'react';import{createRoot}from'react-dom/client';import{useAgentStream}from'@tangle-network/sandbox-ui/run';
-function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent'),[replay,setReplay]=useState();const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive,supportsHead:agent==='offsets',onLiveTail:rows=>(window.tails??=[]).push(rows.at(-1)?.seq)},replay);useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button><button onClick={()=>setReplay(undefined)}>Unfreeze</button><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>setAgent('offsets')}>Archived offsets</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
+function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent'),[replay,setReplay]=useState(),[initialPage,startAt]=useState();const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive,initialPage,supportsHead:agent==='offsets',onLiveTail:rows=>(window.tails??=[]).push(rows.at(-1)?.seq)},replay);useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button><button onClick={()=>setReplay(undefined)}>Unfreeze</button><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>setAgent('offsets')}>Archived offsets</button><button onClick={()=>startAt('latest')}>Open outcome</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
   const built = await build({ configFile: false, logLevel: 'silent', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: { write: false, lib: { entry, formats: ['es'], fileName: () => 'host.js' }, rollupOptions: { output: { chunkFileNames: 'host/[name]-[hash].js' } } } })
   return new Map((Array.isArray(built) ? built : [built]).flatMap(result => result.output).map(item => [item.fileName, item.type === 'chunk' ? item.code : item.source]))
 }
@@ -250,6 +250,28 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     assert.equal(continuation.generation, 'offsets')
     assert.equal(continuation.head, undefined)
     assert.equal((await state(page)).history.more, false)
+    // Open the same settled agent at its outcome. It should require one
+    // request even when there are more than 2,000 rows in the recording.
+    wire.reset('long', Array.from({ length: 2507 }, (_, i) => row(i * 204, 'Part ' + i)))
+    const prior = wire.requests.length
+    const liveTails = await page.evaluate(() => window.tails)
+    await page.getByRole('button', { name: 'Open outcome' }).click()
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries.at(-1)?.content === 'Part 2506')
+    assert.deepEqual(wire.requests.slice(prior), [{ path: '/history', query: { node: 'offsets', limit: '200' } }])
+    const outcome = await state(page)
+    assert.equal(outcome.alive, false)
+    assert.equal(outcome.history.earlier, true)
+    assert.equal(outcome.entries[0].content, 'Part 2307')
+    await page.getByRole('button', { name: 'Older' }).click()
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Part 2107')
+    assert.equal(wire.requests.at(-1).query.before, String(2307 * 204))
+    assert.equal(wire.requests.at(-1).query.generation, 'long')
+    await page.getByRole('button', { name: 'Beginning' }).click()
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Part 0')
+    await page.getByRole('button', { name: 'Latest' }).click()
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries.at(-1)?.content === 'Part 2506')
+    assert.deepEqual(await page.evaluate(() => window.tails), liveTails)
+    assert.equal(wire.clients.size, 0)
     await page.getByRole('button', { name: 'Select other', exact: true }).click()
     const first = await page.evaluate(() => window.commits.find(commit => commit.agent === 'other'))
     assert.equal(first.agent, 'other'); assert.deepEqual(first.ids, []); assert.equal(first.generation, undefined); assert.equal(first.loading, true)

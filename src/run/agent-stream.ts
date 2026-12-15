@@ -72,6 +72,9 @@ export interface AgentStreamPage {
 export interface AgentStreamHistory {
   url: string
   alive: boolean
+  /** Where to open a settled recording. Defaults to the first page.
+   * Live sessions still follow the tail and retain it at settlement. */
+  initialPage?: "first" | "latest"
   /** The producer accepts head=1 to read forward from its first record.
    * Use this for opaque cursors such as byte offsets. */
   supportsHead?: boolean
@@ -476,7 +479,8 @@ async function readPage(history: AgentStreamHistory, direction: Direction, befor
 }
 
 function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
-  const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead]) : undefined
+  const latest = history?.initialPage === "latest"
+  const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead, latest]) : undefined
   const [stored, put] = useState(() => empty(identity, history)), current = useRef(stored)
   const state = stored.identity === identity ? stored : empty(identity, history)
   const [head, begin] = useState<string>(), [revision, reload] = useState(0)
@@ -488,7 +492,7 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
     previous.current = { identity, alive: history?.alive }
     if (!retain) update(empty(identity, history))
     if (!url || !history) return
-    const controller = new AbortController(), fromHead = beginning || (!history.alive && !retain)
+    const controller = new AbortController(), fromHead = beginning || (!history.alive && !retain && !latest)
     let cancelled = false, pending = false
     const load = async (direction: Direction) => {
       if (cancelled || pending) return
@@ -510,7 +514,7 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
     pageReader.current = direction => { if (direction === "before") update({ ...current.current, reading: true }); void load(direction) }
     void load(retain && current.current.lastSeq >= 0 ? "after" : fromHead ? "head" : "tail")
     return () => { cancelled = true; controller.abort(); pageReader.current = () => {} }
-  }, [identity, history?.alive, beginning, revision]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [identity, history?.alive, latest, beginning, revision]) // eslint-disable-line react-hooks/exhaustive-deps
   return { state, current, update, beginning, begin, reload, pageReader }
 }
 

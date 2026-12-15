@@ -1,3 +1,8 @@
+## 11.0.35
+
+- Set `initialPage: "latest"` in the history options for `useAgentStream` to open a finished agent at the end of its recording. Earlier pages and the beginning remain available. Other history views still start with the first page.
+- The conversation timeline imports tool names from the Charts presentation module so it can load independently of the agent graph.
+
 ## 11.0.34
 
 - Recorded workflow maps now choose the direction that keeps cards legible beside the inspector. An explicit layout direction still wins.

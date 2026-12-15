@@ -1,5 +1,6 @@
 ## 11.0.32
 
+- SeatMark can show the harness name alongside the harness and model logos. Pass `harnessLabel` for a named pair or use it with an empty model for a harness column.
 - A reconnected agent conversation clears its connection warning as soon as the stream opens, even if the agent has no new output. A warning from the producer stays visible until data returns.
 
 ## 11.0.31

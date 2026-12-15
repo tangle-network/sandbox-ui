@@ -1,14 +1,15 @@
 import { formatSpanDuration as spanLabel, formatUtcTime as utcTime } from '@tangle-network/charts'
 import { toolLabel } from '@tangle-network/charts/react/agent-graph'
-import type { CSSProperties } from 'react'
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
+import { CircleDashed } from 'lucide-react'
 import { AgentTimelineStep, type AgentTimelineItem, type AgentTimelineStepKind } from '@tangle-network/ui/chat/agent-timeline'
 import { InlineThinkingItem } from '@tangle-network/ui/run/inline-thinking-item'
-import type { ToolCallType } from '@tangle-network/ui/run'
+import { RunRowShell, type ToolCallType } from '@tangle-network/ui/run'
 import type { ToolPart } from '@tangle-network/ui/types'
 import { getToolCategory, getToolDisplayMetadata } from '@tangle-network/ui/utils'
 import { delegatedRequest, promptText } from './prompt-text.js'
 import { precedingProse, RecordedResult } from './recorded-result.js'
-import type { AgentTranscriptEntry } from '../agent-stream.js'
+import { replyLabel, type AgentTranscriptEntry } from '../agent-stream.js'
 
 /** A live agent's transcript as the kit's timeline items: its words, its tool calls folded between them, idle replies folded. */
 
@@ -103,6 +104,33 @@ export function recordingNotice(entry: AgentTranscriptEntry) {
     entry.text === 'Full conversation capture has not been verified in this progress tail.'
 }
 
+type ToolEntry = Extract<AgentTranscriptEntry, { kind: 'tool' }>
+
+export const ReplyActions = createContext<((id: string, name: string) => ReactNode) | undefined>(undefined)
+
+/** A poll or interruption contains evidence but promises no future updates. */
+function RecordedReply({ entry }: { entry: ToolEntry }) {
+  const actions = useContext(ReplyActions)
+  const name = entry.name ?? entry.call.label
+  if (!entry.responseStatus) return null
+  return <RunRowShell status="idle" icon={<CircleDashed aria-hidden size={14} />}
+    title={replyLabel(entry.responseStatus)} description={name} descriptionMono
+    durationMs={entry.call.duration} actions={actions?.(entry.id, name)}>
+    <ReplyDetail entry={entry} />
+  </RunRowShell>
+}
+
+export function ReplyDetail({ entry }: { entry: ToolEntry }) {
+  const input = entry.call.detail ?? (typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input))
+  return <div className="grid min-w-0 gap-2 p-3 text-sm">
+    {entry.command && <span>Recorded exit code {entry.command.exitCode}</span>}
+    <span className="font-mono [overflow-wrap:anywhere]">{entry.name ?? entry.call.label}</span>
+    {[['Input', input], ['Recorded reply', entry.call.output]].map(([title, raw]) => raw !== undefined &&
+      <pre key={title} tabIndex={0} aria-label={title}
+        className="m-0 max-h-[min(22rem,40dvh)] overflow-auto overscroll-contain whitespace-pre-wrap rounded-lg bg-muted p-3 font-mono text-xs leading-relaxed text-foreground [overflow-wrap:anywhere]">{raw}</pre>)}
+  </div>
+}
+
 export function timelineItems(entries: readonly AgentTranscriptEntry[], streaming: boolean, opened?: ReadonlySet<string>): AgentTimelineItem[] {
   // Two or more identical idle replies in a row fold into one row; any other entry breaks the run.
   const rows: Array<{ entry: AgentTranscriptEntry; idle?: AgentTranscriptEntry[] }> = []
@@ -135,6 +163,7 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
       return { id: entry.id, kind: 'message', role: entry.role, content: short ? `${body.slice(0, 280).trimEnd()}…` : body, isStreaming: streaming && index === rows.length - 1, ...(entry.role === 'user' ? { ...(opened ? {} : { collapsedLines: 6 }), ...(Number.isFinite(entry.at) ? { timestamp: new Date(entry.at) } : {}) } : {}) }
     }
     if (entry.kind === 'tool') {
+      if (entry.responseStatus) return { id: entry.id, kind: 'custom', content: <RecordedReply entry={entry} /> }
       const input = entry.input === undefined ? entry.call.detail : typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input)
       const state = entry.call.status === 'error' ? 'error' : entry.call.status === 'running' ? streaming ? 'pending' : 'missing' : 'returned'
       return toolItem(entry.id, { id: entry.id, command: entry.command, name: entry.name ?? entry.call.label, input },

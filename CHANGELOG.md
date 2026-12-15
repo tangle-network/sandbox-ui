@@ -1,5 +1,6 @@
 ## 11.0.32
 
+- Model logos stay in place as tool events stream into a live team. On a replay, worker names include their assigning agent for screen readers.
 - Set `AgentStreamHistory.supportsHead` for producers that take `head=1`. The first page can now count events even when cursors are byte offsets.
 - `AgentStreamHistory.onLiveTail` gives the host the latest live page before the stream opens. A host can show progress already reported on that page.
 - When the journal saves a tool call and reply together, the reader only shows zero milliseconds if the tool reported it.

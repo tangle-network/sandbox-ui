@@ -130,6 +130,8 @@ type FoldEvent = AgentStreamRow["event"] & {
 }
 type NativeData = {
   type?: string
+  backend?: string
+  item?: NativeItem
   properties?: NativeData
   event?: NativeData
   sessionID?: string
@@ -143,12 +145,62 @@ type NativeData = {
     type?: string; text?: unknown; tool?: string; callID?: string
     state?: {
       status?: string; input?: unknown; output?: unknown; error?: unknown
-      metadata?: { input?: unknown; output?: unknown; error?: unknown; exitCode?: number; exit?: number | null; argsCaptured?: boolean; outputCaptured?: boolean }
+      metadata?: {
+        input?: unknown; output?: unknown; error?: unknown; exitCode?: number; exit?: number | null
+        argsCaptured?: boolean; outputCaptured?: boolean
+      }
       time?: { start?: number; end?: number }
     }
   }
   delta?: unknown
   text?: unknown
+}
+
+type NativeItem = {
+  id?: string; type?: string; status?: string; tool?: string; server?: string
+  command?: string; exit_code?: number | null; aggregated_output?: string
+  arguments?: unknown; result?: unknown; error?: { message?: string } | string
+  query?: string; action?: unknown; changes?: unknown; results?: unknown
+}
+
+/** Older Codex executions retain item snapshots, either directly in data or
+ * under data.event. Only tool items can enter the transcript through this path. */
+function codexTool(phase: string, item: NativeItem, scope: string): FoldEvent | undefined {
+  if (!item.id || typeof item.id !== "string") return
+  const done = phase === "item.completed"
+  if (!done && phase !== "item.started" && phase !== "item.updated") return
+  let toolName: string, args: unknown, result: unknown, exitCode: number | undefined
+  switch (item.type) {
+    case "command_execution":
+      toolName = "command_execution"
+      args = typeof item.command === "string" ? { command: item.command } : undefined
+      result = item.aggregated_output
+      if (done && typeof item.exit_code === "number" && Number.isSafeInteger(item.exit_code)) exitCode = item.exit_code
+      break
+    case "web_search":
+      toolName = "web_search"
+      args = { query: item.query, action: item.action }
+      result = item.results
+      break
+    case "file_change":
+      toolName = "file_change"
+      args = { changes: item.changes }
+      break
+    case "mcp_tool_call":
+    case "collab_tool_call":
+      toolName = [item.server, item.tool].filter(value => typeof value === "string" && value).join("/") || item.type
+      args = item.arguments
+      result = item.result
+      break
+    default: return
+  }
+  const reason = typeof item.error === "string" ? item.error : item.error?.message
+  const error = item.status === "failed" || item.status === "declined" || item.error != null ||
+    (item.type === "mcp_tool_call" && (item.result as { isError?: boolean } | null)?.isError === true)
+  return {
+    kind: done ? "tool-result" : "tool-call", toolCallId: item.id, toolName, nativeScope: scope, args, exitCode,
+    isError: done && error, result: done ? result ?? reason : undefined,
+  }
 }
 
 function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
@@ -159,6 +211,9 @@ function nativeEventOf(row: ProducerRow): FoldEvent | undefined {
   const props = source.properties ?? source
   const part = props.part
   const session = [row.stream, row.attempt, part?.sessionID ?? props.info?.sessionID ?? source.sessionID ?? source.sessionId]
+  if ((row.type === "raw" || data.type === "raw") && type && source.item && (!data.backend || data.backend === "codex")) {
+    return codexTool(type, source.item, JSON.stringify(session))
+  }
   const heartbeat = (id: string) => `heartbeat:${JSON.stringify([row.stream, row.attempt, id])}`
   if (type === "tool-heartbeat") {
     // The heartbeat identifies a part, not a new call. A redacted beat has no displayable facts.
@@ -303,7 +358,7 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       const existing = !restarted && prior?.kind === "tool" ? prior : undefined
       const id = existing?.id ?? (restarted ? sourceId + ":" + row.seq : sourceId)
       const name = existing?.name ?? event.toolName ?? (done ? "Tool result" : "tool")
-      const type = name.toLowerCase()
+      const type = name === "command_execution" ? "bash" : name.toLowerCase()
       const input = event.args ?? existing?.input
       // A result-only page records the result at observation time. state.time.start
       // measures duration and must not backdate output to before it was available.

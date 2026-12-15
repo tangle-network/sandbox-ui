@@ -1,3 +1,8 @@
+## 11.0.34
+
+- When an agent continues a paragraph after several tool calls, the transcript updates that paragraph once. New messages still appear in order.
+- Codex MCP results with an explicit `is_error` flag now show the same failure as results with `isError`.
+
 ## 11.0.33
 
 - Open a step beside the workflow map on wide screens. On a phone the step replaces the map, leaving room for the conversation. Links reopen the same step, tab and file.

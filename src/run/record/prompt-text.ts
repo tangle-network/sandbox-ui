@@ -17,16 +17,20 @@ export function promptText(text: string): string {
   }
 }
 
-/** Runtime keeps the original task in Context. Only a recorded graph handoff has this frame. */
+/** Only call for delegated-input. Runtime keeps the sender and exact handoff in Context. */
 export function delegatedRequest(text: string): string | undefined {
   const header = /^Request from [^\n]+\n/.exec(text)
   if (!header) return
+  const task = text.slice(header[0].length)
+  if (!task.trim()) return
+  if (!task.trimStart().startsWith('{')) return task
   try {
-    const { from, evidence } = JSON.parse(text.slice(header[0].length))
-    if (typeof from?.node !== 'string' || !Object.hasOwn(evidence ?? {}, from.node)) return
+    const { from, evidence } = JSON.parse(task)
+    if (typeof from?.node !== 'string' || !Object.hasOwn(evidence ?? {}, from.node)) return task
     const request = (from.result?.json ?? from.result)?.request
     if (typeof request === 'string' && request.trim()) return request
   } catch {
-    // An incomplete or plain-text task stays visible as recorded.
+    // Keep a partial assignment readable even if it is not complete JSON.
   }
+  return task
 }

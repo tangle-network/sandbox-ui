@@ -130,6 +130,10 @@ test('a narrow agent preview returns to the other files, even after a read fails
     const limit = 'Workspace preview exceeds the 25 MiB limit'
     host.limitPreview(limit)
     await page.goto(link)
+    // A first step has a plain task and the run ID as its sender. Retain
+    // user-written wording that happens to repeat the delivery prefix.
+    const plain = 'Request from support\nReview the public exports.'
+    host.handoff.text = 'Request from wfrun_check-A\n' + plain
     await page.reload()
     const limited = page.getByRole('region', { name: 'Workspace preview' })
     await limited.getByText(limit, { exact: true }).waitFor()
@@ -139,6 +143,11 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.getByRole('button', { name: 'Conversation', exact: true }).click()
     await result.waitFor()
     assert.equal(await page.getByText(limit, { exact: true }).count(), 0)
+    assert.ok((await log.innerText()).includes('Request from support'))
+    assert.ok(!(await log.innerText()).includes('wfrun_check-A'))
+    await page.getByRole('button', { name: 'Context', exact: true }).click()
+    await context.getByText('Original handoff', { exact: true }).click()
+    assert.equal(await original.textContent(), host.handoff.text)
 
     // Replay the requests leading up to the denied file as a recorded workflow.
     const denial = requests.findIndex(({ status }) => status === 403)

@@ -13,12 +13,12 @@ function compounds(selector) {
 
 function argumentsOf(pseudo) {
   const selectors = []
-  walk(pseudo, {
-    visit: "Selector",
-    enter(selector) {
-      selectors.push(selector)
-      return walk.skip
-    },
+  // css-tree's visit filter discards walk.skip. Stop at each direct argument
+  // so nested selectors are checked only with their own compound's scope.
+  walk(pseudo, (node) => {
+    if (node.type !== "Selector") return
+    selectors.push(node)
+    return walk.skip
   })
   return selectors
 }

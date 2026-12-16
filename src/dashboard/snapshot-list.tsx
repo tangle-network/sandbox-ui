@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Camera, Clock, HardDrive, Plus, RotateCcw } from "lucide-react"
-import { DataTableFrame, Tag } from "@tangle-network/ui/primitives"
+import { DataTableFrame, StatusPill, Tag } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { focusField } from "@tangle-network/ui/utils"
 
@@ -11,6 +11,8 @@ export interface SnapshotInfo {
   createdAt: string
   sizeBytes?: number
   tags?: string[]
+  /** Pass null for an unavailable upload state. Older lists may omit the field. */
+  remoteSync?: "synced" | "pending" | "failed" | null
 }
 
 export interface SnapshotListProps {
@@ -18,8 +20,17 @@ export interface SnapshotListProps {
   onCreate: (tags?: string[]) => void
   onRestore: (snapshotId: string) => void
   onSaveAsTemplate?: (snapshotId: string) => void
+  /** Override the empty message, or pass null when a list error is already visible. */
+  emptyState?: React.ReactNode
   loading?: boolean
   className?: string
+}
+
+function SnapshotUpload({ state }: { state: SnapshotInfo["remoteSync"] }) {
+  if (state === "synced") return <StatusPill tone="success">Uploaded</StatusPill>
+  if (state === "pending") return <StatusPill tone="running">Upload pending</StatusPill>
+  if (state === "failed") return <StatusPill tone="danger">Upload failed</StatusPill>
+  return <span className="text-xs font-normal text-muted-foreground">Upload status unavailable</span>
 }
 
 function formatBytes(bytes?: number): string {
@@ -37,9 +48,10 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 
-export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate, loading = false, className }: SnapshotListProps) {
+export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate, emptyState, loading = false, className }: SnapshotListProps) {
   const [showCreate, setShowCreate] = React.useState(false)
   const [tags, setTags] = React.useState("")
+  const showUploads = snapshots.some((snapshot) => snapshot.remoteSync !== undefined)
 
   const handleCreate = () => {
     const tagList = tags.trim() ? tags.trim().split(",").map((t) => t.trim()).filter(Boolean) : undefined
@@ -100,7 +112,7 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
           <p className="text-sm text-muted-foreground">Loading snapshots…</p>
         </div>
       ) : snapshots.length > 0 ? (
-        <DataTableFrame label="Snapshots">
+        <DataTableFrame label="Snapshots" layout="stack">
             <thead>
               <tr>
                 <th scope="col">ID</th>
@@ -113,22 +125,27 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
             <tbody>
               {snapshots.map((s) => (
                 <tr key={s.id}>
-                  <td className="font-mono text-xs text-foreground">{s.id.slice(0, 12)}</td>
-                  <td className="text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="h-3 w-3" />
+                  <td data-primary="">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <code className="whitespace-nowrap font-mono text-xs" title={s.id}>{s.id.slice(0, 12)}</code>
+                      {showUploads && <SnapshotUpload state={s.remoteSync} />}
+                    </div>
+                  </td>
+                  <td data-label="Created" className="text-xs text-muted-foreground">
+                    <span className="inline-flex min-w-20 items-center gap-1.5 text-balance">
+                      <Clock className="h-3 w-3 shrink-0" />
                       {formatDate(s.createdAt)}
                     </span>
                   </td>
-                  <td className="text-xs text-muted-foreground">
+                  <td data-label="Size" className="text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                       <HardDrive className="h-3 w-3" />
                       {formatBytes(s.sizeBytes)}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Tags">
                     {s.tags?.length ? (
-                      <div className="flex items-center gap-1 flex-wrap">
+                      <div className="flex flex-wrap items-center gap-1 @max-[40rem]:justify-end">
                         {s.tags.map((tag) => (
                           <Tag key={tag}>{tag}</Tag>
                         ))}
@@ -138,11 +155,11 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
                     )}
                   </td>
                   <td data-align="end">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-2 @max-[48rem]:flex-col @max-[48rem]:items-stretch @max-[40rem]:[&>button]:min-h-11">
                       <button
                         type="button"
                         onClick={() => onRestore(s.id)}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-surface-container-high px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface-container-highest transition-colors border border-[var(--md3-outline-variant)]"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-md bg-surface-container-high px-2.5 py-1 text-xs font-medium text-foreground hover:bg-surface-container-highest transition-colors border border-[var(--md3-outline-variant)]"
                         title="Restore to new sandbox"
                       >
                         <RotateCcw className="h-3 w-3" />
@@ -152,7 +169,7 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
                         <button
                           type="button"
                           onClick={() => onSaveAsTemplate(s.id)}
-                          className="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-primary/20 transition-colors border border-primary/20"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-[var(--accent-text)] hover:bg-primary/20 transition-colors border border-primary/20"
                           title="Save as reusable template"
                         >
                           Save as template
@@ -164,7 +181,7 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
               ))}
             </tbody>
         </DataTableFrame>
-      ) : (
+      ) : emptyState !== undefined ? emptyState : (
         <div className="rounded-lg border border-[var(--md3-outline-variant)] bg-surface-container p-6 text-center">
           <Camera className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
           <p className="text-sm text-muted-foreground">No snapshots yet</p>

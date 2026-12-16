@@ -119,6 +119,28 @@ for (const flow of flows) {
   }
 }
 
+for (const [viewportName, viewport] of Object.entries(viewports)) {
+  test(`snapshot actions stay in view and address the full snapshot ID ${viewportName}`, async ({ page, baseURL }) => {
+    await openStory(page, 'dashboard-snapshotlist--restore-point-history', 'light', viewport, baseURL)
+    const row = page.getByRole('row').filter({ hasText: 'snap-8c29f0' })
+    const restore = row.getByRole('button', { name: 'Restore', exact: true })
+    const publish = row.getByRole('button', { name: 'Save as template' })
+    // Click would scroll a clipped action into view and hide the regression.
+    await expect(restore).toBeInViewport({ ratio: 1 })
+    await expect(publish).toBeInViewport({ ratio: 1 })
+    await expect(row).toContainText('Uploaded')
+    await expect(page.getByRole('row').filter({ hasText: 'snap-4a11b7' })).toContainText('Upload failed')
+    await expect(page.getByRole('row').filter({ hasText: 'snap-5f144e' })).toContainText('Upload status unavailable')
+    await restore.click()
+    await expect(page.getByText('Restore requested for snap-8c29f0-a8e4')).toBeVisible()
+    await publish.click()
+    await expect(page.getByText('Template requested for snap-8c29f0-a8e4')).toBeVisible()
+    await page.getByRole('button', { name: 'Create snapshot' }).click()
+    await page.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(page.getByText('Upload pending')).toBeVisible()
+  })
+}
+
 // Real layout geometry: the mobile header spans the viewport and the desktop
 // layout reserves no header row at all; collapsing the rail widens the content.
 for (const theme of themes) {

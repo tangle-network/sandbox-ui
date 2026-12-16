@@ -21,6 +21,8 @@ export interface AgentStreamRow {
     args?: unknown
     result?: unknown
     exitCode?: number
+    /** On a unique tool call only. A retained process exit is independent of model-visible output. */
+    recordedExit?: { exitCode: number; startedAtMs: number; completedAtMs: number }
     status?: "ok" | "error"
     /** On a tool-result, a producer may distinguish a recorded reply from a final outcome. */
     responseStatus?: string
@@ -44,12 +46,12 @@ export type AgentTranscriptEntry =
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
       seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
-      /** Result row time in epoch milliseconds. Omitted for carried clocks and pending calls. */
+      /** Result or independently recorded completion time in epoch milliseconds. Omitted for carried clocks and pending calls. */
       resultAt?: number
       /** A reply was recorded without a final outcome. Check before call.status, which stays pending ("running"). */
       responseStatus?: UnresolvedReply
       /** The process outcome, separate from the untouched call output and any JSON it contains. */
-      command?: { exitCode: number; output?: string }
+      command?: { exitCode: number; output?: string; recorded?: true }
       /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
       repeatOf?: { id: string; at: number }
     }
@@ -415,6 +417,22 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
           status: !done ? "running" : error ? "error" : unresolved ? "running" : "success",
           ...(done ? { output, duration } : {}) },
+      }
+      // A process can outlive its turn. Preserve the original call, never invent
+      // output, and let an actual result on a later page take precedence.
+      const exit = event.recordedExit
+      if (exit && !done && !prior && !event.nativeScope && event.toolCallId && event.atBasis !== "carried" &&
+          Number.isSafeInteger(exit.exitCode) && Number.isSafeInteger(exit.startedAtMs) &&
+          Number.isSafeInteger(exit.completedAtMs) && exit.startedAtMs > 0 && exit.startedAtMs <= at &&
+          at <= exit.completedAtMs && exit.completedAtMs <= 8_640_000_000_000_000) {
+        tool.command = { exitCode: exit.exitCode, recorded: true }
+        tool.resultAt = exit.completedAtMs
+        tool.isError = exit.exitCode !== 0
+        tool.call.status = tool.isError ? "error" : "success"
+        tool.call.duration = exit.completedAtMs - exit.startedAtMs
+      } else if (done && existing?.command?.recorded && exitCode === undefined) {
+        delete tool.command
+        if (event.atBasis === "carried" || !Number.isFinite(at)) delete tool.resultAt
       }
       if (unresolved && !error) tool.responseStatus = status
       else if (existing?.responseStatus) delete tool.responseStatus

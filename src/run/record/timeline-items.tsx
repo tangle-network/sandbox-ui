@@ -78,10 +78,11 @@ function toolItem(id: string, call: ToolCall, output: string | undefined, state:
   const name = toolName(call.name), status = state === 'error' ? 'error' : state === 'pending' || (state === 'missing' && live) ? 'running' : 'completed'
   const command = getToolCategory(name) === 'command' ? call.command : undefined
   const note = state === 'missing' && !live ? 'Result not captured' :
+    call.command?.recorded ? 'Exit ' + call.command.exitCode + ' · saved session' :
     call.command && !command ? 'Exit ' + call.command.exitCode : undefined
   const duration = durationMs !== null && durationMs >= 0 ? durationMs : undefined
   const part: ToolPart = { type: 'tool', id, tool: name, state: {
-    status, input: inputOf(call.input), ...(command ? { output: command } : toolResult(output, status, name)),
+    status, input: inputOf(call.input), ...(command ? { output: command.recorded ? { exitCode: command.exitCode } : command } : toolResult(output, status, name)),
     ...(duration !== undefined ? { time: { start: 0, end: duration } } : {}),
     metadata: { ...(note ? { note } : {}), ...(cost !== undefined ? { costUsd: cost } : {}) },
   } }

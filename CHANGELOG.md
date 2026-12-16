@@ -1,3 +1,7 @@
+## 11.0.39
+
+- Stylesheet checks now accept scoped `:has()` rules when a minifier groups them inside `:is()`. The check still rejects rules that inspect the whole page.
+
 ## 11.0.38
 
 - Snapshot lists show when an upload is pending, complete, or failed. On narrow screens, Restore and Save as template are both visible without scrolling sideways.

@@ -17,6 +17,14 @@ import {
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..")
 
 describe("validateBuiltCss", () => {
+  it("keeps :has() attached to its row when a minifier groups selectors", () => {
+    const row = ".pane .row:not(:has(.quiet)) .end"
+    const grouped = `:is(.pane [data-cost] .end,${row}) { color: red }`
+    expect(() => validateBuiltCss(grouped)).not.toThrow()
+    // The scoped .end is a descendant. It cannot qualify a bare :has() on an ancestor.
+    expect(() => validateBuiltCss(grouped.replace(".row", "*"))).toThrow(/Unscoped :has/)
+  })
+
   it("passes on a CSS bundle with no URL @imports", () => {
     const css = `:root { --brand: blue; }\n@layer base { body { margin: 0; } }\n`
     expect(() => validateBuiltCss(css)).not.toThrow()

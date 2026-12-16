@@ -98,7 +98,9 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
           {entry.call.duration !== undefined && <span>{formatSpanDuration(entry.call.duration)}</span>}
         </header>
         {entry.call.status === 'running' && <p role="status">{conversation.ended ? 'Result not captured' : 'Waiting for the result…'}</p>}
-        {entry.call.status === 'success' && entry.call.output === undefined && <p>Completed. No output was recorded.</p>}
+        {entry.command?.recorded
+          ? <p>Exit {entry.command.exitCode} from the saved session. No tool reply was recorded.</p>
+          : entry.call.status === 'success' && entry.call.output === undefined && <p>Completed. No output was recorded.</p>}
         <ExpandedToolDetail part={item.part} />
         {entry.name && item.call.label !== entry.name &&
           <RecordedText title="Original tool name" raw={entry.name} />}

@@ -21,6 +21,8 @@ export interface AgentStreamRow {
     args?: unknown
     result?: unknown
     exitCode?: number
+    /** On a unique tool call only. A retained process exit is independent of model-visible output. */
+    recordedExit?: { exitCode: number; startedAtMs: number; completedAtMs: number }
     status?: "ok" | "error"
     /** On a tool-result, a producer may distinguish a recorded reply from a final outcome. */
     responseStatus?: string
@@ -44,12 +46,12 @@ export type AgentTranscriptEntry =
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
       seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
-      /** Result row time in epoch milliseconds. Omitted for carried clocks and pending calls. */
+      /** Result or independently recorded completion time in epoch milliseconds. Omitted for carried clocks and pending calls. */
       resultAt?: number
       /** A reply was recorded without a final outcome. Check before call.status, which stays pending ("running"). */
       responseStatus?: UnresolvedReply
       /** The process outcome, separate from the untouched call output and any JSON it contains. */
-      command?: { exitCode: number; output?: string }
+      command?: { exitCode: number; output?: string; recorded?: true }
       /** First retained occurrence in this stream and attempt. Reuse alone does not prove re-execution. */
       repeatOf?: { id: string; at: number }
     }
@@ -416,6 +418,22 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
           status: !done ? "running" : error ? "error" : unresolved ? "running" : "success",
           ...(done ? { output, duration } : {}) },
       }
+      // A process can outlive its turn. Preserve the original call, never invent
+      // output, and let an actual result on a later page take precedence.
+      const exit = event.recordedExit
+      if (exit && !done && !prior && !event.nativeScope && event.toolCallId && event.atBasis !== "carried" &&
+          Number.isSafeInteger(exit.exitCode) && Number.isSafeInteger(exit.startedAtMs) &&
+          Number.isSafeInteger(exit.completedAtMs) && exit.startedAtMs > 0 && exit.startedAtMs <= at &&
+          at <= exit.completedAtMs && exit.completedAtMs <= 8_640_000_000_000_000) {
+        tool.command = { exitCode: exit.exitCode, recorded: true }
+        tool.resultAt = exit.completedAtMs
+        tool.isError = exit.exitCode !== 0
+        tool.call.status = tool.isError ? "error" : "success"
+        tool.call.duration = exit.completedAtMs - exit.startedAtMs
+      } else if (done && existing?.command?.recorded && exitCode === undefined) {
+        delete tool.command
+        if (event.atBasis === "carried" || !Number.isFinite(at)) delete tool.resultAt
+      }
       if (unresolved && !error) tool.responseStatus = status
       else if (existing?.responseStatus) delete tool.responseStatus
       next[index] = tool
@@ -518,6 +536,40 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
   return { state, current, update, beginning, begin, reload, pageReader }
 }
 
+/** Replay original rows before folding. A process can finish after the call
+ * and even after the turn. For an immutable history this view is unchanged
+ * throughout [from, before), so a moving cursor can reuse the same entries. */
+export function agentRowsThrough(rows: readonly AgentStreamRow[], through: number): { rows: AgentStreamRow[]; from: number; before: number }
+export function agentRowsThrough(rows: readonly ProducerRow[], through: number): { rows: ProducerRow[]; from: number; before: number }
+export function agentRowsThrough(history: readonly ProducerRow[], through: number) {
+  const rows: ProducerRow[] = []
+  let from = -Infinity, before = Infinity
+  if (!Number.isFinite(through)) return { rows, from: NaN, before: NaN }
+  for (const row of history) {
+    if (row.event?.atBasis === "carried") continue
+    const at = Date.parse(row.at ?? "")
+    if (!Number.isFinite(at)) continue
+    if (at > through) {
+      before = Math.min(before, at)
+      continue
+    }
+    from = Math.max(from, at)
+    const event = row.event
+    if (event?.recordedExit) {
+      const { recordedExit, ...request } = event
+      const end = recordedExit.completedAtMs
+      if (!Number.isSafeInteger(end) || end > through) {
+        if (Number.isSafeInteger(end)) before = Math.min(before, end)
+        rows.push({ ...row, event: request })
+        continue
+      }
+      from = Math.max(from, end)
+    }
+    rows.push(row)
+  }
+  return { rows, from, before }
+}
+
 /** Selection is presentation only. Keep the full bounded window and producer
  * cursor so returning to live never needs a reconnect. Use epoch milliseconds
  * when available, or an offset from the first entry for an unanchored trace. */
@@ -554,7 +606,7 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
     try {
       // A carried timestamp orders a row but cannot establish that its
       // reply (or its cost) was already known at this moment.
-      const rows = through === undefined ? state.rows : state.rows.filter(row => row.event?.atBasis !== "carried" && Date.parse(row.at ?? "") <= through)
+      const rows = through === undefined ? state.rows : agentRowsThrough(state.rows, through).rows
       return { entries: foldAgentRows([], project ? project(rows) : rows) }
     } catch (cause) {
       // Raw entries may contain material excluded by the host projection.

@@ -80,15 +80,15 @@ export const GraphView: StoryObj<typeof meta> = {
 /** The Graph view's grid layout: every agent's card at once, root first, in reading order, with no edges or camera. */
 export const GridView: StoryObj<typeof meta> = { ...GraphView, args: { ...GraphView.args, agentGraph: { defaultLayout: "grid" } } };
 
-/** Producer timestamps reach the internal Graph without an agentCards clock adapter. */
+const epoch = Date.parse("2026-11-04T10:00:00Z");
+/** The recording ended 29 minutes after the last root event, regardless of when it is opened. */
 export const RecordedActivity: StoryObj<typeof meta> = {
   ...GraphView,
-  args: { trace: { ...trace, spans: trace.spans.map(span => span.id === "root" ? { ...span, activityAt: [0, 30_000, 60_000], medianEventGapMs: 30_000 } : span) }, startedAt: Date.now() - trace.totalMs, live: false, defaultView: "agents" },
+  args: { trace: { ...trace, spans: trace.spans.map(span => span.id === "root" ? { ...span, activityAt: [0, 30_000, 60_000], medianEventGapMs: 30_000 } : span) }, startedAt: epoch, live: false, defaultView: "agents" },
 };
 
 /** Synthetic long failure metadata; the conversation is intentionally not its source. */
 const fullFailure = "Checkout tests failed. " + "The retained compiler diagnostic identifies the affected integration boundary and the original exit status. ".repeat(10) + "Final retained diagnostic.";
-const epoch = Date.parse("2026-11-04T10:00:00Z");
 /** What each agent said and ran, as its producer streams it: commission, reasoning, tool calls and results, its answer. */
 const transcripts: Record<string, { rows: ReplayRow[]; ends: boolean }> = {
   verifier: { ends: true, rows: [

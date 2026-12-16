@@ -181,7 +181,15 @@ export function TraceWorkspace({
   for (const [label, value] of [["Recorded result", selectedNode?.result], ["Activity", selectedNode?.turn]] as const) {
     if (value && !facts.some(fact => fact.value === value)) facts.push({ label, value })
   }
-  const graphNow = cursor !== null && waterfall.startedAt !== undefined ? waterfall.startedAt + cursor : undefined
+  // A recording can stop while some sessions are still open. Use the same
+  // observed extent as the waterfall so their age stops with the recording.
+  const recordedEnd = useMemo(() => {
+    if (waterfall.live !== false || !Number.isFinite(waterfall.startedAt)) return null
+    return trace.spans.reduce((end, span) => Number.isFinite(span.endMs) ? Math.max(end, span.endMs) : end,
+      Number.isFinite(trace.totalMs) ? Math.max(0, trace.totalMs) : 0)
+  }, [trace, waterfall.live, waterfall.startedAt])
+  const graphTime = cursor ?? recordedEnd
+  const graphNow = graphTime !== null && waterfall.startedAt !== undefined ? waterfall.startedAt + graphTime : undefined
 
   // Follow the newest output unless the reader scrolled up; then offer a "New output" pill instead of jumping.
   const scroller = useRef<HTMLDivElement>(null)
@@ -206,7 +214,7 @@ export function TraceWorkspace({
             layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
             externalAgentReader={conversationOpen === false && onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
-            live={cursor === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
+            live={graphTime === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
             className={cn("min-h-0 flex-1", graphOptions.className)} />
         </section>} />
       </div>

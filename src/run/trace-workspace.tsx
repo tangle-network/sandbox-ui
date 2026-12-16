@@ -190,6 +190,9 @@ export function TraceWorkspace({
   }, [trace, waterfall.live, waterfall.startedAt])
   const graphTime = cursor ?? recordedEnd
   const graphNow = graphTime !== null && waterfall.startedAt !== undefined ? waterfall.startedAt + graphTime : undefined
+  // An open session at the end of a recording still has an activity card.
+  // Only scrubbing changes its presentation. The fixed clock above owns its age.
+  const showActivity = cursor === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))
 
   // Follow the newest output unless the reader scrolled up; then offer a "New output" pill instead of jumping.
   const scroller = useRef<HTMLDivElement>(null)
@@ -214,7 +217,7 @@ export function TraceWorkspace({
             layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
             externalAgentReader={conversationOpen === false && onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
-            live={graphTime === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
+            live={showActivity}
             className={cn("min-h-0 flex-1", graphOptions.className)} />
         </section>} />
       </div>

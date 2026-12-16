@@ -248,8 +248,8 @@ const COLOR_MARK_PROVIDERS: ReadonlySet<string> = new Set([
 export function BrandLogo({ brand, size, className }: { brand: ModelBrandInfo; size: "xs" | "sm" | "md"; className?: string }) {
   if (!hasRealLogo(brand)) return null;
   const pixelSize = size === "xs" ? 14 : size === "sm" ? 16 : 28;
-  // Near-black marks (xai #000, moonshot #16191E) stay inside the light
-  // `bg-background` ring chip so they remain visible against dark themes.
+  // The chip keeps its own background inside selected rows. Pair it with
+  // its foreground so the Moonshot and xAI paths work in either theme.
   const useColorMark =
     brand.logo !== "tangle" && COLOR_MARK_PROVIDERS.has(brand.key);
   return (
@@ -257,7 +257,7 @@ export function BrandLogo({ brand, size, className }: { brand: ModelBrandInfo; s
       title={brand.label}
       aria-label={brand.label}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-background shadow-sm ring-1 ring-border",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-background text-foreground shadow-sm ring-1 ring-border",
         size === "xs" && "h-3.5 w-3.5",
         size === "sm" && "h-4 w-4",
         size === "md" && "h-7 w-7",

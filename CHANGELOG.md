@@ -1,3 +1,7 @@
+## 11.0.40
+
+- Moonshot and xAI logos stay visible in dark model pickers, including the selected row.
+
 ## 11.0.39
 
 - Stylesheet checks now accept scoped `:has()` rules when a minifier groups them inside `:is()`. The check still rejects rules that inspect the whole page.

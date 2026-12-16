@@ -1,3 +1,11 @@
+## 11.0.37
+
+- A dated recording keeps the graph clock at the end of the trace. Reopening a session that was running when recording stopped no longer adds days of apparent inactivity.
+- Earlier graph positions show the agent’s recorded steps when its recent activity falls after the cursor. The inspector and timeline leave unverified totals and replies out of paused views.
+- Pausing on a running agent's last observation keeps its current price and result out of the replay. Completed agents retain their price labels and lower bounds.
+- Pass `renderAgentSeat` to `TraceWorkspace` to show the same harness and model marks in the graph and the agent reader. Use `SeatMark` from the dashboard entry for a compact label. Charts 4.0.53 and later render the slot. Older peers retain the plain text.
+- The bundled flow waterfall styles come from Charts 4.0.52. They no longer contain an unscoped `:has()` selector, so host checks for scoped `:has()` (such as Sandbox web's build) accept them.
+
 ## 11.0.36
 
 - The workflow graph keeps your zoom and position when you open a file or conversation and return to the graph.

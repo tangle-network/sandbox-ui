@@ -60,6 +60,9 @@ export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" |
   agentGraph?: Partial<Pick<AgentGraphProps, "edges" | "tools" | "calls" | "you" | "direction" | "title" | "className" | "wholeClaims">> & { defaultLayout?: AgentGraphProps["layout"] }
   /** Render the host's agent identity in every layout. Omit to keep the shared agent mark. */
   renderAgentMark?: AgentGraphProps["renderAgentMark"]
+  /** Compact harness and model names with marks, alongside the agent's own identity.
+   * Charts 4.0.53 and later use this slot. Older peers keep their text labels. */
+  renderAgentSeat?: (agent: AgentGraphNode) => ReactNode
   className?: string
 }
 
@@ -71,19 +74,28 @@ function agentOf(span: FlowSpan, byId: Map<string, FlowSpan>): FlowSpan | undefi
   return undefined
 }
 
+// An approximate pipeline can end at the last observation. It has no
+// verified settlement time to compare to the playhead.
+function totalsVisible(agent: FlowSpan | undefined, at: number | null) {
+  return at === null || Boolean(agent && !agent.approx && agent.status !== "running" && agent.endMs <= at)
+}
+
 /** The trace's agents as a spawn tree at the cursor: an agent not started by then is left out, one that ends after it is
  *  still running, so the Graph and the Timeline always show the same moment. */
-function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = []) {
+function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = []) {
+  const { spans } = trace
   const nodes: AgentGraphNode[] = [], edges: AgentGraphEdge[] = [], seen = new Set<string>()
   const timed = new Set(spans.flatMap(span => span.kind === "pipeline" && span.id ? [span.id] : []))
   const recorded = new Map<string, AgentGraphEvent[]>()
   for (const [index, span] of spans.entries()) {
-    if (span.kind === "pipeline" || (at !== null && span.startMs > at)) continue
+    // Waiting spans describe elapsed gaps. Their boundaries are not
+    // observations and must never wake a quiet agent or displace a tool.
+    if (span.kind === "pipeline" || span.kind === "waiting" || (at !== null && span.startMs > at)) continue
     const owner = agentOf(span, byId)
     if (!owner?.id) continue
     const events = recorded.get(owner.id) ?? []
     const endpoints = [{ suffix: "start", label: "Started ", time: span.startMs }]
-    if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", label: "Recorded ", time: span.endMs })
+    if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", label: span.status === "failed" ? "Failed " : "", time: span.endMs })
     for (const endpoint of endpoints) events.push({ id: (span.id ?? String(index)) + ":" + endpoint.suffix, label: endpoint.label + span.name, at: epoch == null || !Number.isFinite(epoch) ? undefined : epoch + endpoint.time })
     recorded.set(owner.id, events)
   }
@@ -91,23 +103,36 @@ function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, a
     if (span.kind !== "pipeline" || !span.id || seen.has(span.id) || (at !== null && span.startMs > at)) continue
     seen.add(span.id)
     const card = cards?.[span.id]
-    const state = at !== null && (span.endMs > at || span.status === "running") ? "running" : runStatus(span.status ?? "unknown")
+    const showTotals = totalsVisible(span, at)
+    const state = showTotals ? runStatus(span.status ?? "unknown") : "running"
     const activity = (span.activityAt ?? []).reduce((last, time) => Number.isFinite(time) && (at === null || time <= at) ? Math.max(last, time) : last, -Infinity)
-    const events = (card?.events ?? recorded.get(span.id) ?? []).filter(event => at === null || epoch != null && event.at != null && event.at <= epoch + at).sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    // A host can provide just the newest few events. When rewinding past
+    // that window, use the timed steps instead of showing an empty card.
+    const host = card?.events?.filter(event => at === null || epoch != null && event.at != null && event.at <= epoch + at) ?? []
+    const steps = recorded.get(span.id) ?? []
+    // At equal times prefer the host's more specific wording. Keep separate
+    // calls at the same timestamp, even when their labels are identical.
+    const hostTimes = new Set(host.map(event => event.at))
+    const events = (at === null && host.length ? host : [...steps.filter(step => !hostTimes.has(step.at)), ...host])
+      .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+    const observed = epoch != null && Number.isFinite(epoch) && Number.isFinite(activity) ? epoch + activity : at === null ? card?.lastActivityAt : undefined
     const timing = activityTiming({ events,
-      lastActivityAt: epoch != null && Number.isFinite(epoch) && Number.isFinite(activity) ? epoch + activity : at === null ? card?.lastActivityAt : undefined,
+      lastActivityAt: observed == null ? undefined : Math.max(observed, events.at(-1)?.at ?? observed),
       medianEventGapMs: span.medianEventGapMs ?? (at === null ? card?.medianEventGapMs : undefined),
     })
-    // A marker may use the host's identity, but must not receive current
-    // activity, facts or other final totals while reviewing a prior moment.
-    const visible = at === null || span.endMs <= at && state !== "running"
-      ? card : { harness: card?.harness, role: card?.role }
+    const visible = showTotals ? card : { harness: card?.harness, role: card?.role }
+    const cardPrice = at === null ? card?.costUsd : undefined
+    // The graph can describe floors, but has no representation for a ceiling.
+    const price = cardPrice ?? (showTotals && span.costBound !== "upper" ? span.costUsd : undefined)
+    const lower = span.costBound === "lower" || trace.costBound === "lower"
     nodes.push({ ...visible, id: span.id, label: card?.label ?? span.name, model: card?.model ?? span.detail,
       status: at === null && card?.status ? card.status : state,
-      costUsd: at === null ? card?.costUsd ?? span.costUsd : span.endMs <= at ? span.costUsd : undefined,
+      costUsd: price,
+      costBasis: price == null ? undefined : cardPrice != null ? card?.costBasis : trace.costBasis ?? card?.costBasis,
+      costBound: price == null ? undefined : cardPrice == null && lower ? "lower" : card?.costBound,
       startedAt: epoch == null || !Number.isFinite(epoch) ? at === null ? card?.startedAt : undefined : epoch + span.startMs,
       ...timing, events: events.slice(-4),
-      turn: at === null ? card?.turn : undefined, result: at === null ? card?.result ?? span.output : span.endMs <= at ? span.output : undefined,
+      turn: at === null ? card?.turn : undefined, result: at === null ? card?.result ?? span.output : showTotals ? span.output : undefined,
       commits: at === null ? card?.commits : undefined, tokens: at === null ? card?.tokens : undefined,
     })
     const parent = span.parentId ? byId.get(span.parentId) : undefined, spawner = parent && agentOf(parent, byId)
@@ -128,7 +153,7 @@ function agentGraphAt(spans: readonly FlowSpan[], byId: Map<string, FlowSpan>, a
  * every panel shows what was true at the cursor, and the conversation shows what had been said by then.
  */
 export function TraceWorkspace({
-  trace, streamUrl, openEventSource, events, onTimeChange, files, scoreboard, selectedAgentId, conversationOpen, onSelectAgent, renderAgentDrawer, conversationContext, transcriptNote, docked, commission, agentCards, agentGraph, renderAgentMark, graphControls, className, ...waterfall
+  trace, streamUrl, openEventSource, events, onTimeChange, files, scoreboard, selectedAgentId, conversationOpen, onSelectAgent, renderAgentDrawer, conversationContext, transcriptNote, docked, commission, agentCards, agentGraph, renderAgentMark, renderAgentSeat, graphControls, className, ...waterfall
 }: TraceWorkspaceProps) {
   const byId = useMemo(() => new Map(trace.spans.flatMap((span) => (span.id ? [[span.id, span] as const] : []))), [trace])
   const [ownSelection, setOwnSelection] = useState<string>()
@@ -149,14 +174,22 @@ export function TraceWorkspace({
     { cursor, startedAt: waterfall.startedAt, agentStartMs: agent?.startMs, silent: agentId ? transcriptNote?.(agentId) : undefined })
   const { shown, items, live, note, silent } = conversation
   const showContextInConversation = note !== undefined && note === silent
-  const graph = useMemo(() => agentGraphAt(trace.spans, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges), [trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges])
+  const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges), [trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges])
   const selectedNode = graph.nodes.find(node => node.id === agentId)
-  const complete = cursor === null || Boolean(agent && agent.endMs <= cursor)
+  const complete = totalsVisible(agent, cursor)
   const facts = complete ? [...(agent?.facts ?? [])] : []
   for (const [label, value] of [["Recorded result", selectedNode?.result], ["Activity", selectedNode?.turn]] as const) {
     if (value && !facts.some(fact => fact.value === value)) facts.push({ label, value })
   }
-  const graphNow = cursor !== null && waterfall.startedAt !== undefined ? waterfall.startedAt + cursor : undefined
+  // A recording can stop while some sessions are still open. Use the same
+  // observed extent as the waterfall so their age stops with the recording.
+  const recordedEnd = useMemo(() => {
+    if (waterfall.live !== false || !Number.isFinite(waterfall.startedAt)) return null
+    return trace.spans.reduce((end, span) => Number.isFinite(span.endMs) ? Math.max(end, span.endMs) : end,
+      Number.isFinite(trace.totalMs) ? Math.max(0, trace.totalMs) : 0)
+  }, [trace, waterfall.live, waterfall.startedAt])
+  const graphTime = cursor ?? recordedEnd
+  const graphNow = graphTime !== null && waterfall.startedAt !== undefined ? waterfall.startedAt + graphTime : undefined
 
   // Follow the newest output unless the reader scrolled up; then offer a "New output" pill instead of jumping.
   const scroller = useRef<HTMLDivElement>(null)
@@ -177,10 +210,11 @@ export function TraceWorkspace({
         graphControls={<><SegmentedControl aria-label="Graph layout" value={graphLayout} onValueChange={setGraphLayout}
           options={[{ value: "grid", label: "Grid" }, { value: "tree", label: "Tree" }, { value: "hub", label: "Hub" }]} />{graphControls}</>}
         graph={<section className="relative flex min-h-[320px] flex-1 flex-col" style={graphLayout !== "hub" && typeof waterfall.maxHeight === "number" ? { height: waterfall.maxHeight } : undefined} aria-label="Agent graph">
-          <AgentGraph {...graphOptions} {...(renderAgentMark && { renderAgentMark })} layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
+          <AgentGraph {...graphOptions} {...(renderAgentMark && { renderAgentMark })} {...(renderAgentSeat && { renderAgentSeat })}
+            layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
             externalAgentReader={conversationOpen === false && onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
-            live={cursor === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
+            live={graphTime === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
             className={cn("min-h-0 flex-1", graphOptions.className)} />
         </section>} />
       </div>
@@ -200,7 +234,7 @@ export function TraceWorkspace({
           <span aria-hidden className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:bg-[hsl(var(--ring))] group-focus-visible:w-0.5 group-focus-visible:bg-[hsl(var(--ring))]" />
           <span aria-hidden className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
         </div>}
-        <AgentInspector name={agentName ?? agentId} model={agentModel && !/^not recorded$/i.test(agentModel) ? agentModel : undefined} status={status} span={agent} live={live}
+        <AgentInspector name={agentName ?? agentId} model={agentModel && !/^not recorded$/i.test(agentModel) ? agentModel : undefined} status={status} span={complete ? agent : undefined} live={live}
           failure={failure} silent={note !== undefined && note === silent} commission={said(commission?.text) ? { by: commission?.by } : commission} facts={facts} tools={complete ? agent?.tools : undefined} detail={conversationContext && !showContextInConversation ? <>{detail}{conversationContext}</> : detail} scroller={scroller} unseen={unseen} onJump={() => jump()}
           onClose={() => select(undefined)} mode={mode} style={mode === "docked" ? { width: split.width } : undefined}>
           {showContextInConversation && conversationContext}

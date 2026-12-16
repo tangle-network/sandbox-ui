@@ -62,15 +62,25 @@ test('phone overview preserves known cost and failure evidence', async ({ page }
   expect(await done.textContent()).toContain('$0.41')
 })
 
-test('trace graph uses recorded activity and leaves missing activity unknown', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/iframe.html?id=run-traceworkspace--recorded-activity&viewMode=story&globals=sandboxTheme:dark')
-  if (await page.getByRole('radio', { name: 'Graph', exact: true }).getAttribute('aria-checked') !== 'true') await page.getByRole('radio', { name: 'Graph', exact: true }).click()
-  await expect(page.locator('.agent-graph[data-layout="ready"]')).toBeVisible()
-  await expect(page.locator('.agent-graph [data-activity="quiet"]')).toHaveCount(1)
-  await expect(page.locator('.ag-live-card[data-activity="quiet"]')).toContainText('Quiet 29m')
-  await expect(page.locator('.ag-live-card[data-activity="quiet"]')).toContainText('root')
-})
+for (const live of [false, true]) {
+  test(`trace graph uses recorded activity and leaves missing activity unknown (${live ? 'live' : 'reopened'})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    // The recording starts at 10:00 and stops at 10:30. Reopen it a week later.
+    await page.clock.setFixedTime(new Date(live ? '2026-11-04T10:30:00Z' : '2026-11-11T10:30:00Z'))
+    const story = '/iframe.html?id=run-traceworkspace--recorded-activity&viewMode=story&globals=sandboxTheme:dark'
+    await page.goto(live ? story + '&args=live:true' : story)
+    const graph = page.getByRole('radio', { name: 'Graph', exact: true })
+    if (await graph.getAttribute('aria-checked') !== 'true') await graph.click()
+    await expect(page.locator('.agent-graph[data-layout="ready"]')).toBeVisible()
+    await expect(page.locator('.agent-graph [data-activity="quiet"]')).toHaveCount(1)
+    const cards = page.locator(live ? '.ag-live-card' : '.ag-agent-card')
+    await expect(cards).toHaveCount(5)
+    const quiet = cards.filter({ hasText: 'Quiet 29m' })
+    await expect(quiet).toHaveAttribute('data-activity', 'quiet')
+    await expect(quiet).toContainText('root')
+    await expect(cards.filter({ hasText: 'bench-ladder' })).not.toHaveAttribute('data-activity', 'quiet')
+  })
+}
 
 test('one run view control preserves selection and exposes both graph layouts', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })

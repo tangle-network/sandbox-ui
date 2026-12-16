@@ -1,3 +1,8 @@
+## 11.0.38
+
+- Snapshot lists show when an upload is pending, complete, or failed. On narrow screens, Restore and Save as template are both visible without scrolling sideways.
+- A replay can show the verified exit code of a command whose reply was lost. The code appears when the replay reaches the recorded completion time.
+
 ## 11.0.37
 
 - A dated recording keeps the graph clock at the end of the trace. Reopening a session that was running when recording stopped no longer adds days of apparent inactivity.

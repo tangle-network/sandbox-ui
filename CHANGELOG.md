@@ -1,3 +1,7 @@
+## 11.0.40
+
+- Set `initialPage: "window"` on `useAgentStream` history to open a settled recording with up to 2,000 rows in order. The reader starts at the most recent page and collects earlier pages before displaying the conversation. Live streams and existing opening modes are unchanged.
+
 ## 11.0.39
 
 - Stylesheet checks now accept scoped `:has()` rules when a minifier groups them inside `:is()`. The check still rejects rules that inspect the whole page.

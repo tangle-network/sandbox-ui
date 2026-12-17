@@ -74,9 +74,10 @@ export interface AgentStreamPage {
 export interface AgentStreamHistory {
   url: string
   alive: boolean
-  /** Where to open a settled recording. Defaults to the first page.
-   * Live sessions still follow the tail and retain it at settlement. */
-  initialPage?: "first" | "latest"
+  /** Where to open a settled recording. "window" collects contiguous
+   * history backwards from the latest page before displaying it. Live
+   * sessions still follow the tail and retain it at settlement. */
+  initialPage?: "first" | "latest" | "window"
   /** The producer accepts head=1 to read forward from its first record.
    * Use this for opaque cursors such as byte offsets. */
   supportsHead?: boolean
@@ -94,7 +95,7 @@ export interface AgentStreamState {
   lastSeq: number
   alive: boolean
   error?: string
-  history?: { loading: boolean; earlier: boolean; more: boolean; reading: boolean; beginning: boolean; emptyTail: boolean; older(): void; newer(): void; latest(): void; beginningPage(): void }
+  history?: { loading: boolean; firstSeq?: number | null; earlier: boolean; more: boolean; reading: boolean; beginning: boolean; emptyTail: boolean; older(): void; newer(): void; latest(): void; beginningPage(): void }
 }
 
 export function replyLabel(status: UnresolvedReply) {
@@ -451,6 +452,7 @@ type Window = {
   earlier: boolean; more: boolean; reading: boolean; error?: string; disconnected?: boolean
 }
 const empty = (identity: string | undefined, history?: AgentStreamHistory): Window => ({ identity, rows: [], entries: [], first: null, lastSeq: -1, alive: !!identity && (history?.alive ?? true), ended: false, loading: !!history, ready: !history, earlier: false, more: false, reading: false })
+const windowLimit = 2000
 function receive(prior: Window, page: AgentStreamPage, direction: Direction, fromHead: boolean): Window {
   if (!Array.isArray(page.events)) throw new Error("Invalid agent rows stream")
   const fresh = direction === "tail" || direction === "head" || page.reset || page.generation !== undefined && page.generation !== prior.generation
@@ -461,12 +463,12 @@ function receive(prior: Window, page: AgentStreamPage, direction: Direction, fro
     fresh ? page.events : [...page.events, ...prior.rows]
   const ordered = [...new Map(incoming.map(row => [row.seq, row])).values()].sort((a, b) => a.seq - b.seq)
   let rows = appending ? [...prior.rows, ...ordered] : ordered
-  const trimmed = rows.length > 2000
+  const trimmed = rows.length > windowLimit
   // Keep the edge the reader just requested. A backward page may evict the
   // newest rows, so Newer must resume from the last row still on screen.
   const prepending = !fresh && direction === "before"
   const trimEnd = trimmed && (prepending || direction === "head")
-  if (trimmed) rows = trimEnd ? rows.slice(0, 2000) : rows.slice(-2000)
+  if (trimmed) rows = trimEnd ? rows.slice(0, windowLimit) : rows.slice(-windowLimit)
   const first = (trimmed ? undefined : appending ? prior.first : page.firstSeq) ?? rows[0]?.seq ?? null
   const tail = Math.max(page.lastSeq ?? -1, rows.at(-1)?.seq ?? -1)
   const lastSeq = trimEnd ? rows.at(-1)!.seq : fresh ? tail : appending ? Math.max(prior.lastSeq, tail) : prior.lastSeq
@@ -481,10 +483,14 @@ function receive(prior: Window, page: AgentStreamPage, direction: Direction, fro
     alive: page.alive ?? prior.alive, ended: page.alive === false, loading: false, ready: true, disconnected: false, error: undefined }
 }
 
-async function readPage(history: AgentStreamHistory, direction: Direction, before: Window, signal: AbortSignal): Promise<AgentStreamPage> {
+class HistoryReadError extends Error {
+  constructor(readonly status: number) { super(`Transcript unavailable (HTTP ${status})`) }
+}
+
+async function readPage(history: AgentStreamHistory, direction: Direction, before: Window, signal: AbortSignal, limit = 200): Promise<AgentStreamPage> {
   const query = new URL(history.url, location.href)
   const cursor = direction === "after" ? before.lastSeq : direction === "before" ? before.first : null
-  query.searchParams.set("limit", "200")
+  query.searchParams.set("limit", String(limit))
   if (direction === "head") {
     if (history.supportsHead) query.searchParams.set("head", "1")
     else query.searchParams.set("before", "200")
@@ -492,13 +498,13 @@ async function readPage(history: AgentStreamHistory, direction: Direction, befor
   if (cursor !== null && cursor >= 0) query.searchParams.set(direction, String(cursor))
   if (before.generation !== undefined && cursor !== null) query.searchParams.set("generation", String(before.generation))
   const response = await fetch(query, { credentials: "same-origin", signal })
-  if (!response.ok) throw new Error(`Transcript unavailable (HTTP ${response.status})`)
+  if (!response.ok) throw new HistoryReadError(response.status)
   return response.json() as Promise<AgentStreamPage>
 }
 
 function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
-  const latest = history?.initialPage === "latest"
-  const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead, latest]) : undefined
+  const initial = history?.initialPage ?? "first"
+  const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead, initial]) : undefined
   const [stored, put] = useState(() => empty(identity, history)), current = useRef(stored)
   const state = stored.identity === identity ? stored : empty(identity, history)
   const [head, begin] = useState<string>(), [revision, reload] = useState(0)
@@ -510,29 +516,59 @@ function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
     previous.current = { identity, alive: history?.alive }
     if (!retain) update(empty(identity, history))
     if (!url || !history) return
-    const controller = new AbortController(), fromHead = beginning || (!history.alive && !retain && !latest)
+    const controller = new AbortController(), fromHead = beginning || (!history.alive && !retain && initial === "first")
     let cancelled = false, pending = false
     const load = async (direction: Direction) => {
       if (cancelled || pending) return
       pending = true
       const cursor = current.current.lastSeq
+      let saved = current.current
       try {
-        const page = await readPage(history, direction, current.current, controller.signal)
+        const recording = initial === "window" && !history.alive && direction === "tail"
+        const page = await readPage(history, direction, saved, controller.signal, recording ? 500 : 200)
         if (cancelled) return
         if (direction === "head" && !history.supportsHead && !page.events.length) { queueMicrotask(() => void load("tail")); return }
-        const next = receive(current.current, page, direction, fromHead)
-        if (direction === "tail" && history.alive && next.alive && !page.hasMore && !fromHead) {
+        // Keep one render boundary. Inserting each older page under a
+        // reader's pointer moves both prose and the controls for a call.
+        // Forward pages may carry every transient sample. The producer
+        // can compact them in history without changing the stream cursor.
+        saved = receive(current.current, page, direction, fromHead)
+        if (recording && !page.hasMore) {
+          for (let reads = 1; reads < 10 && saved.earlier && saved.first != null && saved.rows.length < windowLimit; reads++) {
+            const edge = saved.first
+            const older = await readPage(history, "before", saved, controller.signal, Math.min(500, windowLimit - saved.rows.length))
+            if (cancelled) return
+            const next = receive(saved, older, "before", false)
+            // A reset replaces the entire recording. Never mix generations,
+            // loop on a repeated cursor, or evict the requested last reply.
+            if (next.generation === saved.generation && !older.reset && (next.more || next.first == null || next.first >= edge)) break
+            saved = next
+          }
+        }
+        if (direction === "tail" && history.alive && saved.alive && !page.hasMore && !fromHead) {
           history.onLiveTail?.(page.events)
         }
-        update(next)
+        update(saved)
         if (!fromHead && direction !== "before" && !history.alive && page.hasMore && current.current.lastSeq !== cursor) queueMicrotask(() => void load("after"))
-      } catch (cause) { if (!cancelled && !controller.signal.aborted) update({ ...current.current, loading: false, error: cause instanceof Error ? cause.message : String(cause) }) }
+      } catch (cause) {
+        if (!cancelled && !controller.signal.aborted) {
+          const refused = cause instanceof HistoryReadError && [401, 403, 404, 410].includes(cause.status)
+          const kept = refused ? empty(identity, history) : initial === "window" && !history.alive ? saved : current.current
+          update({ ...kept, loading: false, error: cause instanceof Error ? cause.message : String(cause) })
+        }
+      }
       finally { pending = false }
     }
-    pageReader.current = direction => { if (direction === "before") update({ ...current.current, reading: true }); void load(direction) }
+    pageReader.current = direction => {
+      if (pending || cancelled) return
+      if (direction === "before" || initial === "window") {
+        update({ ...current.current, reading: direction === "before" || current.current.reading, loading: initial === "window" })
+      }
+      void load(direction)
+    }
     void load(retain && current.current.lastSeq >= 0 ? "after" : fromHead ? "head" : "tail")
     return () => { cancelled = true; controller.abort(); pageReader.current = () => {} }
-  }, [identity, history?.alive, latest, beginning, revision]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [identity, history?.alive, initial, beginning, revision]) // eslint-disable-line react-hooks/exhaustive-deps
   return { state, current, update, beginning, begin, reload, pageReader }
 }
 
@@ -615,6 +651,6 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
   }, [project, state.rows, state.entries, through])
   const error = state.error ?? (state.disconnected && !state.ended ? "The agent stream is unreachable; the viewer may be closed." : undefined)
   return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error, ...view,
-    ...(history ? { history: { loading: state.loading, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
+    ...(history ? { history: { loading: state.loading, firstSeq: state.first, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
       older: () => { if (current.current.identity === state.identity) pageReader.current("before") }, newer: () => { if (current.current.identity === state.identity) pageReader.current("after") }, latest: () => { begin(undefined); reload(value => value + 1) }, beginningPage: () => begin(state.identity) } } : {}) }
 }

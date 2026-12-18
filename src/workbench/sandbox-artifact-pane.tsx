@@ -100,12 +100,13 @@ export function SandboxArtifactPane({
     [hasDiff, artifact.baselineContent, artifact.content],
   )
 
-  // Copy yields the patch on the Diff surface, the file contents elsewhere.
+  // CodeView owns copying source. Only Diff needs a separate action for its patch.
+  const [toolsHost, setToolsHost] = React.useState<HTMLDivElement | null>(null)
+  const switchable = tabs.length > 1
   const copyText = React.useMemo(() => {
     if (view === "diff" && hasDiff) {
       return buildUnifiedPatch(artifact.filename, artifact.baselineContent ?? "", artifact.content)
     }
-    if (view === "code" || view === "diff") return artifact.content
     return undefined
   }, [view, hasDiff, artifact.filename, artifact.baselineContent, artifact.content])
 
@@ -113,32 +114,39 @@ export function SandboxArtifactPane({
     <div
       className={cn(
         "flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--md3-outline-variant)] bg-surface-container shadow-[var(--shadow-card)]",
+        view === "code" && "@container/artifact-tools",
         className,
       )}
       style={style}
     >
       <PanelHeader
         filename={artifact.filename}
+        path={artifact.path}
         gitStatus={activeGitStatus}
         stats={view === "diff" ? stats : undefined}
         copyText={copyText}
-      />
+      >
+        {view === "code" && <div ref={setToolsHost} />}
+      </PanelHeader>
 
-      <div className="flex min-w-0 items-center overflow-x-auto border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest px-3 py-1.5">
-        <PillTabs
-          items={tabs}
-          value={view}
-          onChange={selectView}
-          aria-label="Artifact view"
-          idPrefix={tabIdPrefix}
-          panelId={panelId}
-        />
-      </div>
+      {switchable && (
+        <div className="flex min-w-0 items-center overflow-x-auto border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest px-3 py-1.5">
+          <PillTabs
+            items={tabs}
+            value={view}
+            onChange={selectView}
+            aria-label="Artifact view"
+            idPrefix={tabIdPrefix}
+            panelId={panelId}
+          />
+        </div>
+      )}
 
       <div
         id={panelId}
-        role="tabpanel"
-        aria-labelledby={`${tabIdPrefix}-${view}`}
+        role={switchable ? "tabpanel" : "region"}
+        aria-label={switchable ? undefined : artifact.filename}
+        aria-labelledby={switchable ? `${tabIdPrefix}-${view}` : undefined}
         tabIndex={0}
         className={`min-h-0 flex-1 ${focusRingInset}`}
       >
@@ -150,7 +158,8 @@ export function SandboxArtifactPane({
             language={artifact.language}
             paths={paths}
             gitStatus={gitStatus}
-            showTree={showTree}
+            showTree={showTree ?? paths?.some(path => path !== artifact.path) ?? false}
+            toolsHost={toolsHost}
             onFileSelect={onFileSelect}
           />
         )}

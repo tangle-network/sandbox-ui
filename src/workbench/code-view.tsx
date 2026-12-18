@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { ArrowDown, ArrowUp, Search, WrapText, X } from "lucide-react"
 import { Button, CopyButton, Input } from "@tangle-network/ui/primitives"
 import { focusRing } from "@tangle-network/ui/utils"
@@ -28,6 +29,8 @@ export interface CodeViewProps {
   showTree?: boolean
   /** Supply file context in place of the breadcrumb when the host already shows the name. */
   toolbarStart?: React.ReactNode
+  /** Mount the editor controls in an existing file header. null waits for the header ref. */
+  toolsHost?: HTMLElement | null
   /** Describe what is copied when the host displays an excerpt or an extracted block. */
   copyLabel?: string
   /** Keep the same line and wrap mode when a file moves between panes. Reset the state when changing files. */
@@ -55,6 +58,7 @@ export function CodeView({
   onFileSelect,
   showTree = true,
   toolbarStart,
+  toolsHost,
   copyLabel = "Copy file",
   view,
   defaultWrap = false,
@@ -107,7 +111,9 @@ export function CodeView({
     if (!finding || !owner) return
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return
-      if (!editor.current || !event.composedPath().includes(editor.current)) return
+      const path = event.composedPath()
+      const tools = opener.current?.form
+      if (!editor.current || !(path.includes(editor.current) || (tools && path.includes(tools)))) return
       event.preventDefault()
       event.stopPropagation()
       closeFind()
@@ -130,6 +136,25 @@ export function CodeView({
     const list = paths && paths.length > 0 ? paths : [path]
     return list.includes(path) ? list : [...list, path]
   }, [paths, path])
+
+  const tools = (
+    <form onSubmit={goToLine} data-mobile-hidden={showTree && narrowPane === "files"}
+      className={cn("sandbox-code-view-tools ml-auto flex shrink-0 items-center gap-0.5", toolsHost === undefined && "py-1 pr-1")}>
+      <Input key={path} ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
+        aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => { if (line !== undefined) update({ wrap }) }}
+        className="h-8 w-16 bg-transparent px-1.5 font-mono text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+      <Button type="button" variant="ghost" size="icon-sm" ref={opener} aria-pressed={finding}
+        aria-keyshortcuts="Control+f Meta+f" aria-label="Find in file" title="Find in file"
+        onClick={() => { if (finding) closeFind(); else setQuery("") }}>
+        <Search aria-hidden />
+      </Button>
+      <Button type="button" variant="ghost" size="icon-sm" aria-pressed={wrap} aria-label="Wrap lines" title="Wrap lines" onClick={() => update({ wrap: !wrap, line })}
+        className={wrap ? "bg-surface-container-high text-foreground" : undefined}>
+        <WrapText aria-hidden />
+      </Button>
+      <CopyButton key={path} text={content} label={copyLabel} className="h-8 w-8 justify-center gap-0 p-0 [&>span]:sr-only" />
+    </form>
+  )
 
   return (
     <div className={cn("sandbox-code-view h-full min-h-0 w-full", className)}>
@@ -169,26 +194,14 @@ export function CodeView({
               else { findInput.current?.focus(); findInput.current?.select() }
             }
           }}>
-          <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
-            {toolbarStart === undefined
-              ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0" />
-              : <div className="min-w-0 grow">{toolbarStart}</div>}
-            <form onSubmit={goToLine} className="ml-auto flex shrink-0 items-center gap-0.5 py-1 pr-1">
-              <Input key={path} ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
-                aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => { if (line !== undefined) update({ wrap }) }}
-                className="h-8 w-16 bg-transparent px-1.5 font-mono text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
-              <Button type="button" variant="ghost" size="icon-sm" ref={opener} aria-pressed={finding}
-                aria-keyshortcuts="Control+f Meta+f" aria-label="Find in file" title="Find in file"
-                onClick={() => { if (finding) closeFind(); else setQuery("") }}>
-                <Search aria-hidden />
-              </Button>
-              <Button type="button" variant="ghost" size="icon-sm" aria-pressed={wrap} aria-label="Wrap lines" title="Wrap lines" onClick={() => update({ wrap: !wrap, line })}
-                className={wrap ? "bg-surface-container-high text-foreground" : undefined}>
-                <WrapText aria-hidden />
-              </Button>
-              <CopyButton key={path} text={content} label={copyLabel} className="h-8 w-8 justify-center gap-0 p-0 [&>span]:sr-only" />
-            </form>
-          </div>
+          {toolsHost === undefined ? (
+            <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
+              {toolbarStart === undefined
+                ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0" />
+                : <div className="min-w-0 grow">{toolbarStart}</div>}
+              {tools}
+            </div>
+          ) : toolsHost && createPortal(tools, toolsHost)}
           {finding && (
             <div role="search" aria-label="Find in file" className="flex shrink-0 items-center gap-1 border-b border-border p-1">
               <Input ref={findInput} value={query} aria-label="Find matching lines" placeholder="Find" size="sm"

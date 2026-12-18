@@ -10,6 +10,8 @@ export interface WorkspaceFilesPreview {
   path: string;
   content: ReactNode;
   actions?: ReactNode;
+  /** The preview shows its own filename. Keep open tabs, but omit the repeated title above the file. */
+  showsFilename?: boolean;
   /** The same file at an earlier point, such as the previous release, usually a DiffView: adds a File | Diff toggle. */
   compare?: { label: string; content: ReactNode };
 }
@@ -406,7 +408,9 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
             className="h-full flex-1 px-[var(--files-inset)]"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={path}>{path && baseName(path)}</span>
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+            {path && (!preview?.showsFilename || (mode === "diff" && compare)) && <span title={path}>{baseName(path)}</span>}
+          </span>
         )}
         {split && comparison}
         {preview?.actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{preview.actions}</div>}

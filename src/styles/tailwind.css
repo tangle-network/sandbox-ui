@@ -176,6 +176,7 @@
   }
   .sandbox-code-view-tree { display: none; width: 100%; min-height: 0; flex: 1; border-right: 0; }
   .sandbox-code-view-tree[data-mobile-open="true"] { display: flex; }
+  .sandbox-code-view-tools[data-mobile-hidden="true"],
   .sandbox-code-view-editor[data-mobile-hidden="true"] { display: none; }
 }
 

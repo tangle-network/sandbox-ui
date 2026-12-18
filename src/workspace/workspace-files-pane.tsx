@@ -393,11 +393,12 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Stacked, the row has no neighbour to line up with: on a phone the File | Diff toggle wraps under it instead of clipping. */}
-      <div className={cn(HEADER_ROW, "sticky top-0 z-10 gap-2 pr-[var(--files-inset)]", !(tabs && shown.length > 0) && "pl-[var(--files-inset)]", !split && "h-auto min-h-11 flex-wrap py-1.5 pointer-coarse:h-auto")}>
+      <div className={cn(HEADER_ROW, !split && preview?.showsFilename && "@container/stacked-preview", "sticky top-0 z-10 gap-2 pr-[var(--files-inset)]", !(tabs && shown.length > 0) && "pl-[var(--files-inset)]", !split && "h-auto min-h-11 flex-wrap py-1.5 pointer-coarse:h-auto")}>
         {onBack && !split && preview && (
-          <Button ref={backRef} type="button" variant="ghost" size="sm" onClick={onBack} className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground">
+          <Button ref={backRef} type="button" variant="ghost" size="sm" aria-label="Back to files" onClick={onBack} className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground">
             <ArrowLeft aria-hidden="true" />
-            Back to files
+            <span className="@max-[22rem]/stacked-preview:hidden">Back to files</span>
+            <span className="hidden @max-[22rem]/stacked-preview:inline">Files</span>
           </Button>
         )}
         {tabs && shown.length > 0 ? (

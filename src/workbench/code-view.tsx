@@ -95,7 +95,7 @@ export function CodeView({
     if (input && (line !== undefined || input.ownerDocument.activeElement !== input)) {
       input.value = line === undefined ? "" : String(line)
     }
-  }, [line, path])
+  }, [line, path, toolsHost])
   React.useLayoutEffect(() => {
     if (finding) findInput.current?.focus({ preventScroll: true })
   }, [finding])
@@ -139,10 +139,10 @@ export function CodeView({
 
   const tools = (
     <form onSubmit={goToLine} data-mobile-hidden={showTree && narrowPane === "files"}
-      className={cn("sandbox-code-view-tools ml-auto flex shrink-0 items-center gap-0.5", toolsHost === undefined && "py-1 pr-1")}>
+      className={cn("sandbox-code-view-tools ml-auto flex shrink-0 items-center gap-0.5 @max-[25rem]:pointer-coarse:gap-0", toolsHost === undefined && "py-1 pr-1")}>
       <Input key={path} ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
         aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => { if (line !== undefined) update({ wrap }) }}
-        className="h-8 w-16 bg-transparent px-1.5 font-mono text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+        className="h-8 w-16 bg-transparent px-1.5 font-mono text-xs @max-[25rem]:pointer-coarse:w-12 @max-[25rem]:pointer-coarse:px-0.5 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
       <Button type="button" variant="ghost" size="icon-sm" ref={opener} aria-pressed={finding}
         aria-keyshortcuts="Control+f Meta+f" aria-label="Find in file" title="Find in file"
         onClick={() => { if (finding) closeFind(); else setQuery("") }}>
@@ -197,7 +197,7 @@ export function CodeView({
           {toolsHost === undefined ? (
             <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
               {toolbarStart === undefined
-                ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0" />
+                ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0 @max-[22rem]:pointer-coarse:pr-1" />
                 : <div className="min-w-0 grow">{toolbarStart}</div>}
               {tools}
             </div>

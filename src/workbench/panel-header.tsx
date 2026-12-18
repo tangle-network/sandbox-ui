@@ -18,7 +18,7 @@ const GIT_STATUS_META: Record<RichFileTreeGitStatus, { label: string; tone: Stat
 export function GitStatusBadge({ status }: { status: RichFileTreeGitStatus }) {
   const meta = GIT_STATUS_META[status]
   return (
-    <StatusPill tone={meta.tone} title={meta.label}>
+    <StatusPill tone={meta.tone} title={meta.label} className="@max-[25rem]/artifact-tools:pointer-coarse:px-1">
       <span className="@max-[22rem]/artifact-tools:sr-only">{meta.label}</span>
     </StatusPill>
   )

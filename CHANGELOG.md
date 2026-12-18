@@ -1,5 +1,7 @@
 ## 11.0.40
 
+- Keyboard navigation keeps the selected workbench tab and its focus ring visible after a swipe. The scroll correction stays inside the tab strip.
+
 - Set `initialPage: "window"` on `useAgentStream` history to open a settled recording with up to 2,000 rows in order. The reader starts at the most recent page and collects earlier pages before displaying the conversation. Live streams and existing opening modes are unchanged.
 
 ## 11.0.39

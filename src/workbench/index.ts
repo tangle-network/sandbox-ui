@@ -14,7 +14,7 @@ export type {
 export { PillTabs, type PillTabItem, type PillTabsProps } from "./pill-tabs"
 export { PanelHeader, GitStatusBadge, DiffStatsBadge, type PanelHeaderProps } from "./panel-header"
 export { FileBreadcrumb, type FileBreadcrumbProps } from "./file-breadcrumb"
-export { CodeView, type CodeViewProps } from "./code-view"
+export { CodeView, type CodeViewProps, type CodeViewState } from "./code-view"
 export { JsonView, type JsonViewProps } from "./json-view"
 export { DiffView, type DiffViewProps } from "./diff-view"
 export { PreviewView, type PreviewViewProps } from "./preview-view"

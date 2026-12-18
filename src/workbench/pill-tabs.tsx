@@ -137,18 +137,26 @@ export function PillTabs<T extends string>({
               const container = containerRef.current
               if (!nextTab || !container) return
               nextTab.focus({ preventScroll: true })
-              const padding = getComputedStyle(container)
-              const target = nextTab.getBoundingClientRect()
-              const targetLeft = target.left - (Number.parseFloat(padding.paddingLeft) || 0)
-              const targetRight = target.right + (Number.parseFloat(padding.paddingRight) || 0)
-              for (let scrollport: HTMLElement | null = container; scrollport; scrollport = scrollport.parentElement) {
-                if (!["auto", "scroll", "hidden"].includes(getComputedStyle(scrollport).overflowX)) continue
-                const bounds = scrollport.getBoundingClientRect()
-                const left = bounds.left + scrollport.clientLeft
-                const right = left + scrollport.clientWidth
-                scrollport.scrollLeft += targetLeft < left ? targetLeft - left : targetRight > right ? targetRight - right : 0
-                break
+              // Compositor momentum can arrive after a key press, even
+              // when the selected tab was already focused (Home / End).
+              // Reconcile once after that scroll, without moving outer panes.
+              const reveal = () => {
+                if (document.activeElement !== nextTab || !container.contains(nextTab)) return
+                const padding = getComputedStyle(container)
+                const target = nextTab.getBoundingClientRect()
+                const targetLeft = target.left - (Number.parseFloat(padding.paddingLeft) || 0)
+                const targetRight = target.right + (Number.parseFloat(padding.paddingRight) || 0)
+                for (let port: HTMLElement | null = container; port; port = port.parentElement) {
+                  if (!["auto", "scroll", "hidden"].includes(getComputedStyle(port).overflowX)) continue
+                  const left = port.getBoundingClientRect().left + port.clientLeft
+                  const right = left + port.clientWidth
+                  const delta = targetLeft < left ? targetLeft - left : targetRight > right ? targetRight - right : 0
+                  if (delta) port.scrollBy({ left: delta, behavior: "instant" })
+                  break
+                }
               }
+              reveal()
+              requestAnimationFrame(reveal)
             }}
             className={cn(
               "relative z-10 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap",

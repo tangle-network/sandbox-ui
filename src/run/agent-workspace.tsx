@@ -112,6 +112,7 @@ export function AgentWorkspace({ agent, source, cursor = null, startedAt, transc
   const files = listing?.state === "read" ? listing.value : undefined
   const preview = path && file ? {
     path,
+    showsFilename: file.state === "read",
     content: file.state === "read" ? <CodeView path={path} filename={name} content={file.value.content} language={file.value.language} showTree={false} className="h-full" />
       : <Note>{file.state === "reading" ? `Reading ${name}…` : file.why}</Note>,
     compare: file.state === "read" && file.value.baseline != null ? { label: file.value.baselineLabel ?? "before", content: <DiffView filename={name} baseline={file.value.baseline} current={file.value.content} showFileHeader={false} /> } : undefined,

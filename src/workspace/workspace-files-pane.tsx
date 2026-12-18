@@ -10,6 +10,8 @@ export interface WorkspaceFilesPreview {
   path: string;
   content: ReactNode;
   actions?: ReactNode;
+  /** The preview shows its own filename. Keep open tabs, but omit the repeated title above the file. */
+  showsFilename?: boolean;
   /** The same file at an earlier point, such as the previous release, usually a DiffView: adds a File | Diff toggle. */
   compare?: { label: string; content: ReactNode };
 }
@@ -372,6 +374,7 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
     else onBack?.();
   };
   const compare = preview?.compare;
+  const headingPath = preview?.showsFilename && !(mode === "diff" && compare) ? undefined : path;
   const comparison = compare && (
     <SegmentedControl
       aria-label="View"
@@ -390,11 +393,12 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Stacked, the row has no neighbour to line up with: on a phone the File | Diff toggle wraps under it instead of clipping. */}
-      <div className={cn(HEADER_ROW, "sticky top-0 z-10 gap-2 pr-[var(--files-inset)]", !(tabs && shown.length > 0) && "pl-[var(--files-inset)]", !split && "h-auto min-h-11 flex-wrap py-1.5 pointer-coarse:h-auto")}>
+      <div className={cn(HEADER_ROW, !split && preview?.showsFilename && "@container/stacked-preview", "sticky top-0 z-10 gap-2 pr-[var(--files-inset)]", !(tabs && shown.length > 0) && "pl-[var(--files-inset)]", !split && "h-auto min-h-11 flex-wrap py-1.5 pointer-coarse:h-auto")}>
         {onBack && !split && preview && (
-          <Button ref={backRef} type="button" variant="ghost" size="sm" onClick={onBack} className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground">
+          <Button ref={backRef} type="button" variant="ghost" size="sm" aria-label="Back to files" onClick={onBack} className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground">
             <ArrowLeft aria-hidden="true" />
-            Back to files
+            <span className="@max-[22rem]/stacked-preview:hidden">Back to files</span>
+            <span className="hidden @max-[22rem]/stacked-preview:inline">Files</span>
           </Button>
         )}
         {tabs && shown.length > 0 ? (
@@ -406,7 +410,7 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
             className="h-full flex-1 px-[var(--files-inset)]"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={path}>{path && baseName(path)}</span>
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={headingPath}>{headingPath && baseName(headingPath)}</span>
         )}
         {split && comparison}
         {preview?.actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{preview.actions}</div>}

@@ -43,12 +43,12 @@ export interface SandboxArtifactPaneProps {
   artifact: SandboxArtifact
   /**
    * Flat list of canonical paths for the file-tree rail in the Code view.
-   * Defaults to `[artifact.path]` when omitted (single-file tree).
+   * Defaults to `[artifact.path]` when omitted.
    */
   paths?: ReadonlyArray<string>
   /** Per-path git-status decorations for the file tree. */
   gitStatus?: ReadonlyArray<RichFileTreeGitEntry>
-  /** Show the Code view's file-tree rail. Off for single-file embeds where the host owns navigation/tabs. */
+  /** Show the Code view's file-tree rail. Defaults to true when another path can be selected. */
   showTree?: boolean
   /** Exposed ports; presence enables the Ports tab. */
   ports?: ExposedPort[]

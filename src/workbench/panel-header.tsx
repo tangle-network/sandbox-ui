@@ -17,7 +17,11 @@ const GIT_STATUS_META: Record<RichFileTreeGitStatus, { label: string; tone: Stat
 
 export function GitStatusBadge({ status }: { status: RichFileTreeGitStatus }) {
   const meta = GIT_STATUS_META[status]
-  return <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
+  return (
+    <StatusPill tone={meta.tone} title={meta.label} className="@max-[25rem]/artifact-tools:pointer-coarse:px-1">
+      <span className="@max-[22rem]/artifact-tools:sr-only">{meta.label}</span>
+    </StatusPill>
+  )
 }
 
 /** `+added −removed` line counts in mono; the same pair the Changes list prints per file. */
@@ -32,6 +36,8 @@ export function DiffStatsBadge({ stats, className }: { stats: DiffStats; classNa
 
 export interface PanelHeaderProps {
   filename: string
+  /** Canonical path when the visible name is a short label. */
+  path?: string
   gitStatus?: RichFileTreeGitStatus
   /** Added/removed line counts; rendered only when provided (Diff view). */
   stats?: DiffStats
@@ -48,7 +54,7 @@ export interface PanelHeaderProps {
  * blueprint-agent's `PanelHeader` (min-h, hairline bottom border, dense
  * horizontal rhythm), retoned to the sandbox-ui surface ladder.
  */
-export function PanelHeader({ filename, gitStatus, stats, copyText, children, className }: PanelHeaderProps) {
+export function PanelHeader({ filename, path, gitStatus, stats, copyText, children, className }: PanelHeaderProps) {
   return (
     <div
       className={cn(
@@ -56,8 +62,10 @@ export function PanelHeader({ filename, gitStatus, stats, copyText, children, cl
         className,
       )}
     >
-      <span dir="rtl" title={filename} className="min-w-0 truncate text-left font-mono text-xs text-foreground">
-        <bdi>{filename}</bdi>
+      <span dir="rtl" title={path ?? filename} className="min-w-0 truncate text-left font-mono text-xs text-foreground">
+        <bdi>{path && path.endsWith(`/${filename}`) && (
+          <span className="sr-only text-muted-foreground @min-[32rem]/artifact-tools:not-sr-only">{path.slice(0, -filename.length)}</span>
+        )}{filename}</bdi>
       </span>
       {gitStatus && <GitStatusBadge status={gitStatus} />}
       <div className="relative ml-auto flex shrink-0 items-center gap-3">

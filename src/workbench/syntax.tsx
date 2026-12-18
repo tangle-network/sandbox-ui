@@ -96,6 +96,9 @@ export function CodeSurface({
       theme: CODE_THEME,
       themeType: latestTheme.current,
       overflow: wrap ? "wrap" : "scroll",
+      // Compact JSON results often fit in one line. Keep the overall
+      // tokenizer limit and the normal guard for other grammars.
+      tokenizeMaxLineLength: (language === "json" || (!language && /\.json$/i.test(filename))) ? 16_384 : undefined,
       disableFileHeader: true,
       disableLineNumbers: !showLineNumbers,
       onPostRender: () => reveal(),
@@ -118,8 +121,9 @@ export function CodeSurface({
 
   React.useLayoutEffect(() => {
     pendingLine.current = line
-    reveal()
-  }, [line, reveal])
+    if (line === undefined) instanceRef.current?.setSelectedLines(null)
+    else reveal()
+  }, [code, filename, language, showLineNumbers, wrap, line, reveal])
 
   return (
     <div

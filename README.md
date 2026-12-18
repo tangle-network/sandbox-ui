@@ -43,6 +43,19 @@ export default function ReviewChange() {
 
 Import the subpath for the feature you use. The [integration guide](https://github.com/tangle-network/sandbox-ui/blob/main/docs/integration.md) covers optional dependencies, CSS imports, fonts, and theming. For the composed agent shell, composer, and pickers, see [component ownership](https://github.com/tangle-network/sandbox-ui/blob/main/UI-DIRECTION.md#canonical-ownership).
 
+## Read a file inside a document
+
+Import `CodeView` from `@tangle-network/sandbox-ui/workbench`. Supply the real filename for syntax highlighting and the exact source for Copy file. The viewer is read-only. If the host already shows the filename and directory, use `showTree={false}` and supply revision details in `toolbarStart` to replace the breadcrumb. Use `copyLabel` for an excerpt. Pass `view={{ state, onChange: setState }}` to retain the chosen line and wrap setting between inline and expanded readers. Store one `CodeViewState` per file and reset it when the revision changes.
+
+```tsx
+<div className="h-96 min-w-0">
+  <CodeView path={path} filename={filename} content={source}
+    showTree={false} defaultWrap toolbarStart={revision} />
+</div>
+```
+
+With focus in the editor, Ctrl or Command + F finds matching lines. Enter and Shift + Enter move through the matches. Ctrl or Command + G goes to a line number.
+
 ## Run the examples locally
 
 ```sh

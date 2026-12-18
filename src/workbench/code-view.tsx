@@ -111,9 +111,9 @@ export function CodeView({
     if (!finding || !owner) return
     const dismiss = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return
-      const path = event.composedPath()
+      const origin = event.composedPath()
       const tools = opener.current?.form
-      if (!editor.current || !(path.includes(editor.current) || (tools && path.includes(tools)))) return
+      if (!editor.current || (!origin.includes(editor.current) && !(tools && origin.includes(tools)))) return
       event.preventDefault()
       event.stopPropagation()
       closeFind()

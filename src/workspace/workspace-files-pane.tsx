@@ -374,6 +374,7 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
     else onBack?.();
   };
   const compare = preview?.compare;
+  const headingPath = preview?.showsFilename && !(mode === "diff" && compare) ? undefined : path;
   const comparison = compare && (
     <SegmentedControl
       aria-label="View"
@@ -408,9 +409,7 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
             className="h-full flex-1 px-[var(--files-inset)]"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-            {path && (!preview?.showsFilename || (mode === "diff" && compare)) && <span title={path}>{baseName(path)}</span>}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={headingPath}>{headingPath && baseName(headingPath)}</span>
         )}
         {split && comparison}
         {preview?.actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{preview.actions}</div>}

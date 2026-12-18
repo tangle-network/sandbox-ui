@@ -122,6 +122,7 @@ export function SandboxArtifactPane({
       <PanelHeader
         filename={artifact.filename}
         path={artifact.path}
+        className={view === "code" ? "gap-1 pr-1" : undefined}
         gitStatus={activeGitStatus}
         stats={view === "diff" ? stats : undefined}
         copyText={copyText}
@@ -143,11 +144,10 @@ export function SandboxArtifactPane({
       )}
 
       <div
-        id={panelId}
-        role={switchable ? "tabpanel" : "region"}
-        aria-label={switchable ? undefined : artifact.filename}
+        id={switchable ? panelId : undefined}
+        role={switchable ? "tabpanel" : undefined}
         aria-labelledby={switchable ? `${tabIdPrefix}-${view}` : undefined}
-        tabIndex={0}
+        tabIndex={switchable ? 0 : undefined}
         className={`min-h-0 flex-1 ${focusRingInset}`}
       >
         {view === "code" && (

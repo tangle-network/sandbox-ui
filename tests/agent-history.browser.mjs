@@ -50,6 +50,7 @@ function protocol(chunks) {
     const url = new URL(req.url, 'http://localhost')
     if (url.pathname.startsWith('/assets/')) { res.setHeader('content-type', 'text/javascript'); return res.end(chunks.get(url.pathname.slice(8))) }
     if (url.pathname === '/') return res.end('<!doctype html><div id="host"></div><script type="module" src="/assets/host.js"></script>')
+    if (url.pathname === '/favicon.ico') return res.writeHead(204).end()
     requests.push({ path: url.pathname, query: Object.fromEntries(url.searchParams) })
     if (url.pathname === '/history') {
       if (url.searchParams.get('node') === 'other') return setTimeout(()=>res.writeHead(403).end('refused'),250)
@@ -58,6 +59,7 @@ function protocol(chunks) {
         : before !== null ? rows.filter(item => item.seq < Number(before)).slice(-limit) : after !== null ? rows.filter(item => item.seq > Number(after)).slice(0, limit) : rows.slice(-limit)
       return setTimeout(() => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ generation, events: selected, firstSeq: selected[0]?.seq ?? null, lastSeq: selected.at(-1)?.seq ?? null, hasEarlier: !!selected[0]?.seq, hasMore: !!selected.length && selected.at(-1).seq < rows.at(-1).seq, alive })) }, delay)
     }
+    if (!['/agent', '/offsets', '/other'].includes(url.pathname)) return res.writeHead(404).end()
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); res.write(': connected\n\n')
     clients.add(res); res.on('close', () => clients.delete(res))
   })
@@ -83,7 +85,8 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     const readCount = wire.requests.filter(item => item.path === '/history').length
     await page.waitForTimeout(1200)
     assert.equal(wire.requests.filter(item => item.path === '/history').length, readCount, 'a live tail does not poll HTTP')
-    assert.equal(wire.clients.size, 1)
+    assert.equal(wire.clients.size, 1, JSON.stringify(wire.requests))
+    assert.equal(wire.requests.filter(item => item.path === '/agent').length, 1)
     await page.getByRole('button', { name: 'Older', exact: true }).click()
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries.length === 400)
     assert.equal((await state(page)).entries[0].content, 'Original row 1660')

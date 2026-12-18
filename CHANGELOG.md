@@ -1,4 +1,8 @@
-## 11.0.40
+## 11.0.41
+
+- Find matching lines in a file with the search button or Ctrl/Command+F. Move between lines with Enter and Shift+Enter. Line navigation and wrapping stay inside the editor on phones.
+- Pass `toolbarStart` to `CodeView` when the enclosing reader already names the file. The same bar can show the source or revision beside the shared line, search, wrap and copy controls.
+
 
 - Keyboard navigation keeps the selected workbench tab and its focus ring visible after a swipe. The scroll correction stays inside the tab strip.
 

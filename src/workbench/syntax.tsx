@@ -118,8 +118,9 @@ export function CodeSurface({
 
   React.useLayoutEffect(() => {
     pendingLine.current = line
-    reveal()
-  }, [line, reveal])
+    if (line === undefined) instanceRef.current?.setSelectedLines(null)
+    else reveal()
+  }, [code, filename, language, showLineNumbers, wrap, line, reveal])
 
   return (
     <div

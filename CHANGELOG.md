@@ -4,7 +4,7 @@
 - Preserve the selected line and wrapping when expanding a file with the optional `view` prop. Compact JSON lines under 16,384 characters now retain syntax colors.
 - Pass `toolbarStart` to `CodeView` when the enclosing reader already names the file. The same bar can show the source or revision beside the shared line, search, wrap and copy controls.
 - Keyboard navigation keeps the selected workbench tab and its focus ring visible after a swipe. The scroll correction stays inside the tab strip.
-- Set `initialPage: "window"` on `useAgentStream` history to open a settled recording with up to 2,000 rows in order. The reader starts at the most recent page and collects earlier pages before displaying the conversation. Live streams and existing opening modes are unchanged.
+- Set `initialPage: "latest", prefetchEarlier: true` on `useAgentStream` history to open a settled recording with up to 2,000 rows in order. The reader starts at the most recent page and collects earlier pages before displaying the conversation. Live streams and existing opening modes are unchanged.
 
 ## 11.0.39
 

@@ -151,6 +151,39 @@ export const ExpandableGroups: Story = {
 }
 
 /**
+ * Recent chats as a flush group: a plain heading, each row's state in the nav icons' column (an ink dot when something
+ * waits on the person, with its reason below; a turning ring while work runs; a bold title for a result not yet
+ * opened), neutral selection, and the light-tint primary action.
+ */
+export const RecentGroup: Story = {
+  args: {
+    ...base,
+    activeId: undefined,
+    navItems: [
+      { id: "new", icon: CirclePlus, label: "New chat", href: "/chat/new", variant: "primary" },
+      { id: "board", icon: LayoutGrid, label: "Board", href: "/board" },
+      { id: "approvals", icon: CheckCircle, label: "Approvals", href: "/approvals" },
+      {
+        id: "recent",
+        icon: History,
+        label: "Recent",
+        href: "/history",
+        expandable: true,
+        presentation: "group",
+        subActiveIds: ["c3"],
+        subItems: [
+          { id: "c1", label: "Replicate the heat-transfer benchmark", detail: "Stopped at its $1 cap", status: "attention", href: "/chat/c1" },
+          { id: "c2", label: "Chips as money in small groups", status: "running", href: "/chat/c2" },
+          { id: "c3", label: "A walk through the lab", href: "/chat/c3" },
+          { id: "c4", label: "Pricing page rewrite", unread: true, href: "/chat/c4" },
+          { id: "all", label: "All chats", href: "/history", emphasis: true },
+        ],
+      },
+    ],
+  },
+}
+
+/**
  * Phone. The rail is hidden by `hideBelow`, so the bar's menu button is the
  * ONLY way into Vault / Board / Approvals / History / Terminal.
  */

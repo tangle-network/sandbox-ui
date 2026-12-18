@@ -209,11 +209,16 @@ export interface RailButtonProps {
 const defaultBadgeLabel = (count: number) => `${count} new`
 /** Brand's list row: hover wash, and the selected tint with its inset ring on `aria-current="page"` or `data-state="active"`. */
 const RAIL_ROW = cn("text-muted-foreground hover:text-foreground", ixRow, ixSelected)
+const RAIL_PRIMARY = cn(
+  "font-medium text-[var(--accent-text)] bg-[hsl(var(--hsl-ring)/0.16)] hover:bg-[hsl(var(--hsl-ring)/0.22)] active:bg-[hsl(var(--hsl-ring)/0.28)]",
+  ixControl,
+)
 
 export function RailButton({ icon: Icon, label, isActive, badge, badgeLabel = defaultBadgeLabel, onClick, className, showLabel, description, asChild, children, variant = "normal", style, trailing }: RailButtonProps) {
   const classes = cn(
-    // A primary action is the brand primary Button even on its own route, never the selected row.
-    variant === "primary" ? cn(buttonVariants({ variant: "default" }), ixControl) : RAIL_ROW,
+    // A primary action is a light accent tint (about 16% of the accent) with accent text, even on its own route, never the
+    // selected row: on a chrome rail a solid fill outweighs the page it opens.
+    variant === "primary" ? RAIL_PRIMARY : RAIL_ROW,
     "relative flex shrink-0 items-center justify-center rounded-md transition-colors",
     MOTION_CONTROL,
     showLabel ? "w-full justify-start px-2.5 h-9 gap-2.5" : "w-9 h-9 justify-center",
@@ -383,6 +388,11 @@ export interface RailExpandableSubItem {
   isLoading?: boolean
   emphasis?: boolean
   unread?: boolean
+  /**
+   * The row's state, drawn in the icon column: `attention` (an ink dot: something waits on the person; put the reason
+   * in `detail`) or `running` (an accent ring turning). Distinct from `isLoading`, which means an agent is mid-reply.
+   */
+  status?: "attention" | "running"
   actions?: RailSubItemAction[]
 }
 
@@ -398,12 +408,31 @@ export interface RailExpandableProps {
   defaultOpen?: boolean
   activeSubIds?: string[]
   emptyLabel?: string
+  /**
+   * `disclosure` (default): a row with a chevron that opens an indented list. `group`: on the labeled rail, a plain
+   * heading with its rows flush under it, each row's icon column on the nav icons' column and its text on their labels.
+   */
+  presentation?: "disclosure" | "group"
   onNavigate?: () => void
   // biome-ignore lint/suspicious/noExplicitAny: support various router Link components
   LinkComponent?: React.ComponentType<any>
   className?: string
   style?: React.CSSProperties
 }
+const STATUS_TEXT = { attention: "Needs you", running: "Running" } as const
+
+/** The row's state in a 16px column, so titles align whether or not a row has one. */
+function StatusGlyph({ status }: { status?: RailExpandableSubItem["status"] }) {
+  return (
+    <span aria-hidden="true" data-status={status} className="flex size-4 shrink-0 items-center justify-center">
+      {status === "attention" && <span className="size-1.5 rounded-full bg-foreground" />}
+      {status === "running" && (
+        <span className="size-3 rounded-full border-2 border-[hsl(var(--hsl-ring)/0.25)] border-t-[hsl(var(--hsl-ring))] animate-spin [animation-duration:1.6s] motion-reduce:animate-none" />
+      )}
+    </span>
+  )
+}
+
 function useExpandableItems(
   subItems?: RailExpandableSubItem[],
   loadSubItems?: () => Promise<RailExpandableSubItem[]>,
@@ -444,13 +473,14 @@ function SubItemsSkeleton() {
 
 export function RailExpandable({
   icon: Icon, label, description, href, isActive, showLabel, subItems, loadSubItems,
-  activeSubIds, emptyLabel = "Nothing here yet", defaultOpen, onNavigate, LinkComponent, className, style,
+  activeSubIds, emptyLabel = "Nothing here yet", defaultOpen, presentation = "disclosure", onNavigate, LinkComponent, className, style,
 }: RailExpandableProps) {
+  const group = presentation === "group" && !!showLabel
   const Link = LinkComponent ?? DefaultLink
-  const [open, setOpen] = React.useState(defaultOpen ?? false)
+  const [open, setOpen] = React.useState((defaultOpen ?? false) || (presentation === "group" && !!showLabel))
   const { items, loading, ensureLoaded } = useExpandableItems(subItems, loadSubItems)
-  React.useEffect(() => { if (defaultOpen) ensureLoaded() }, [defaultOpen, ensureLoaded])
-  const [everOpened, setEverOpened] = React.useState(defaultOpen ?? false)
+  React.useEffect(() => { if (defaultOpen || group) ensureLoaded() }, [defaultOpen, group, ensureLoaded])
+  const [everOpened, setEverOpened] = React.useState((defaultOpen ?? false) || group)
   const discloseRef = React.useRef<HTMLDivElement>(null)
   const discloseId = React.useId()
   React.useEffect(() => {
@@ -485,34 +515,40 @@ export function RailExpandable({
         title={name}
         {...(item.prefetch !== undefined ? { prefetch: item.prefetch } : {})}
         className={cn(
-          "flex min-w-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors",
-          item.detail ? "min-h-12 py-1.5" : "h-8 pointer-coarse:min-h-11",
+          "flex min-w-0 items-center rounded-md px-2.5 text-sm transition-colors",
+          group ? "gap-2.5" : "gap-2",
+          item.detail ? "min-h-12 py-1.5" : group ? "h-9 pointer-coarse:min-h-11" : "h-8 pointer-coarse:min-h-11",
           MOTION_CONTROL,
           showLabel && item.actions?.length
             ? cn("flex-1 pointer-coarse:pr-11", item.detail ? "pr-8" : "group-hover/sub:pr-8 group-has-[button:focus-visible,[data-state=open]]/sub:pr-8")
             : "w-full flex-none",
+          // Selection is neutral (the ink's selected layer), like the nav rows above; the accent marks values, not places.
           active
-            ? "bg-[var(--accent-surface-strong)] font-medium text-[var(--accent-text)]"
+            ? "bg-[var(--state-selected)] font-medium text-foreground"
             : item.emphasis
-              ? "font-medium text-[var(--accent-text)] hover:underline"
-              : "text-muted-foreground hover:bg-[var(--accent-surface-soft)] hover:text-foreground",
+              ? "font-medium text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground"
+              : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
         )}
       >
-        {item.unread && !item.isLoading && !active && (
+        {!group && item.unread && !item.isLoading && !active && (
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
         )}
-        {FIcon ? <FIcon className="h-4 w-4 shrink-0" /> : null}
+        {group ? (FIcon && !item.status ? <FIcon className="h-4 w-4 shrink-0" /> : <StatusGlyph status={item.status} />)
+          : FIcon ? <FIcon className="h-4 w-4 shrink-0" /> : item.status ? <StatusGlyph status={item.status} /> : null}
         <span className="min-w-0 flex-1">
           <span
             className={cn(
               "block truncate",
               item.isLoading && "agent-shimmer",
-              (item.unread || item.detail) && !active && "font-medium text-foreground",
+              (item.unread || item.detail || item.status === "attention") && !active && "font-medium text-foreground",
+              group && item.unread && !active && "font-semibold",
             )}
             {...(item.isLoading ? { role: "status", "aria-label": "Agent responding" } : {})}
           >
             {item.label}
           </span>
+          {item.status && <span className="sr-only">, {STATUS_TEXT[item.status]}</span>}
+          {group && item.unread && !item.status && <span className="sr-only">, new result</span>}
           {item.detail && (
             <span className="block text-sm font-normal tabular-nums text-muted-foreground [overflow-wrap:anywhere]">{item.detail}</span>
           )}
@@ -533,7 +569,7 @@ export function RailExpandable({
               type="button"
               aria-label={name ? `Chat actions for ${name}` : "Chat actions"}
               className={cn(
-                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--accent-surface-soft)] text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:size-10 pointer-coarse:bg-transparent pointer-coarse:opacity-100 data-[state=open]:bg-[var(--accent-surface-strong)] data-[state=open]:opacity-100",
+                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-[var(--state-hover)] hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 data-[state=open]:bg-[var(--state-pressed)] data-[state=open]:opacity-100",
                 MOTION_CONTROL,
               )}
             >
@@ -640,6 +676,15 @@ export function RailExpandable({
             document.body,
           )}
       </div>
+    )
+  }
+  if (group) {
+    const headingId = `${discloseId}-heading`
+    return (
+      <section aria-labelledby={headingId} className={cn("mt-3 w-full", className)} style={style}>
+        <h2 id={headingId} className="px-2.5 pb-1 text-xs font-medium text-muted-foreground select-none" aria-description={description}>{label}</h2>
+        <div className="flex flex-col gap-0.5">{list}</div>
+      </section>
     )
   }
   const toggle = () => {

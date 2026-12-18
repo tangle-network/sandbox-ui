@@ -171,9 +171,9 @@ export function CodeView({
           }}>
           <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
             {toolbarStart === undefined
-              ? <FileBreadcrumb path={path} className="min-w-0 flex-1 border-b-0" />
+              ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0" />
               : <div className="min-w-0 grow">{toolbarStart}</div>}
-            <form onSubmit={goToLine} className="ml-auto flex shrink-0 items-center gap-0.5 pr-1">
+            <form onSubmit={goToLine} className="ml-auto flex shrink-0 items-center gap-0.5 py-1 pr-1">
               <Input key={path} ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
                 aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => { if (line !== undefined) update({ wrap }) }}
                 className="h-8 w-16 bg-transparent px-1.5 font-mono text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />

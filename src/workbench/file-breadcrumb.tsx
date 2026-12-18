@@ -24,19 +24,21 @@ export function FileBreadcrumb({ path, className }: FileBreadcrumbProps) {
 
   return (
     <div
+      title={path}
       className={cn(
         "flex min-h-8 items-center gap-1 overflow-hidden border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest px-3 text-xs text-muted-foreground",
         className,
       )}
     >
-      <FileCode2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      <span className="sr-only">{path}</span>
+      <FileCode2 aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       {parents.map((seg, i) => (
         <React.Fragment key={`${seg}-${i}`}>
-          <span className="truncate font-mono">{seg}</span>
-          <ChevronRight className="h-3 w-3 shrink-0 opacity-50" />
+          <span aria-hidden className="sandbox-code-parent truncate font-mono">{seg}</span>
+          <ChevronRight aria-hidden className="sandbox-code-parent h-3 w-3 shrink-0 opacity-50" />
         </React.Fragment>
       ))}
-      <span className="truncate font-mono text-foreground">{leaf}</span>
+      <span aria-hidden className="truncate font-mono text-foreground">{leaf}</span>
     </div>
   )
 }

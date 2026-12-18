@@ -148,6 +148,12 @@
 
 .sandbox-code-view { container-type: inline-size; }
 .sandbox-code-view-mobile-toolbar { display: none; }
+/* Measure the space left by the controls and the tree, not the viewport.
+   At narrow widths the filename is more useful than three ellipses. */
+.sandbox-code-path { container: sandbox-code-path / inline-size; }
+@container sandbox-code-path (max-width: 16rem) {
+  .sandbox-code-parent { display: none; }
+}
 
 @container (max-width: 560px) {
   .sandbox-code-view-layout { flex-direction: column; }

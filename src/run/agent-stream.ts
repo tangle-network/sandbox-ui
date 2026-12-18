@@ -74,10 +74,12 @@ export interface AgentStreamPage {
 export interface AgentStreamHistory {
   url: string
   alive: boolean
-  /** Where to open a settled recording. "window" collects contiguous
-   * history backwards from the latest page before displaying it. Live
-   * sessions still follow the tail and retain it at settlement. */
-  initialPage?: "first" | "latest" | "window"
+  /** Where to open a settled recording. Defaults to the first page.
+   * Live sessions still follow the tail and retain it at settlement. */
+  initialPage?: "first" | "latest"
+  /** With initialPage "latest", load earlier pages of a settled recording
+   * before the first render, up to the 2,000-row history limit. */
+  prefetchEarlier?: boolean
   /** The producer accepts head=1 to read forward from its first record.
    * Use this for opaque cursors such as byte offsets. */
   supportsHead?: boolean
@@ -503,7 +505,8 @@ async function readPage(history: AgentStreamHistory, direction: Direction, befor
 }
 
 function useAgentWindow(url: string | undefined, history?: AgentStreamHistory) {
-  const initial = history?.initialPage ?? "first"
+  const initial = history?.initialPage === "latest" && history.prefetchEarlier
+    ? "window" : history?.initialPage ?? "first"
   const identity = url ? JSON.stringify([url, history?.url, !!history?.supportsHead, initial]) : undefined
   const [stored, put] = useState(() => empty(identity, history)), current = useRef(stored)
   const state = stored.identity === identity ? stored : empty(identity, history)

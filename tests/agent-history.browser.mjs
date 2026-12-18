@@ -14,7 +14,32 @@ const row = (seq, text, extra = {}) => ({ seq, at: new Date(Date.UTC(2026, 9, 30
 async function bundle(scratch) {
   const entry = resolve(scratch, 'history.jsx')
   await writeFile(entry, `import React,{useLayoutEffect,useState}from'react';import{createRoot}from'react-dom/client';import{useAgentStream}from'@tangle-network/sandbox-ui/run';
-function Host(){const[alive,setAlive]=useState(true),[agent,setAgent]=useState('agent'),[replay,setReplay]=useState(),[initialPage,startAt]=useState();const state=useAgentStream('/'+agent,undefined,{url:'/history?node='+agent,alive,initialPage,supportsHead:agent==='offsets',onLiveTail:rows=>(window.tails??=[]).push(rows.at(-1)?.seq)},replay);useLayoutEffect(()=>{(window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})},[agent,state]);return <><output data-state>{JSON.stringify(state)}</output><button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button><button onClick={()=>setReplay(undefined)}>Unfreeze</button><button onClick={()=>state.history?.beginningPage()}>Beginning</button><button onClick={()=>state.history?.latest()}>Latest</button><button onClick={()=>state.history?.older()}>Older</button><button onClick={()=>state.history?.newer()}>Newer</button><button onClick={()=>setAlive(false)}>Settle</button><button onClick={()=>setAgent('offsets')}>Archived offsets</button><button onClick={()=>startAt('latest')}>Open outcome</button><button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button></>}createRoot(document.getElementById('host')).render(<Host/>);`)
+function Host() {
+  const [alive,setAlive]=useState(true), [agent,setAgent]=useState('agent'), [replay,setReplay]=useState()
+  const [initialPage,startAt]=useState(), [prefetchEarlier,includeEarlier]=useState(false)
+  const state=useAgentStream('/'+agent,undefined,{
+    url:'/history?node='+agent,alive,initialPage,prefetchEarlier,supportsHead:agent==='offsets',
+    onLiveTail:rows=>(window.tails??=[]).push(rows.at(-1)?.seq)
+  },replay)
+  useLayoutEffect(()=>{
+    (window.commits??=[]).push({agent,ids:state.entries.map(item=>item.id),generation:state.generation,loading:state.history?.loading})
+  },[agent,state])
+  return <>
+    <output data-state>{JSON.stringify(state)}</output>
+    <button onClick={()=>setReplay({through:Date.UTC(2026,9,30,0,0,9)})}>Through 9</button>
+    <button onClick={()=>setReplay(undefined)}>Unfreeze</button>
+    <button onClick={()=>state.history?.beginningPage()}>Beginning</button>
+    <button onClick={()=>state.history?.latest()}>Latest</button>
+    <button onClick={()=>state.history?.older()}>Older</button>
+    <button onClick={()=>state.history?.newer()}>Newer</button>
+    <button onClick={()=>setAlive(false)}>Settle</button>
+    <button onClick={()=>setAgent('offsets')}>Archived offsets</button>
+    <button onClick={()=>startAt('latest')}>Open outcome</button>
+    <button onClick={()=>includeEarlier(true)}>Include earlier pages</button>
+    <button onClick={()=>{setAlive(true);setAgent('other')}}>Select other</button>
+  </>
+}
+createRoot(document.getElementById('host')).render(<Host/>);`)
   const built = await build({ configFile: false, logLevel: 'silent', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: { write: false, lib: { entry, formats: ['es'], fileName: () => 'host.js' }, rollupOptions: { output: { chunkFileNames: 'host/[name]-[hash].js' } } } })
   return new Map((Array.isArray(built) ? built : [built]).flatMap(result => result.output).map(item => [item.fileName, item.type === 'chunk' ? item.code : item.source]))
 }
@@ -270,6 +295,20 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Part 0')
     await page.getByRole('button', { name: 'Latest' }).click()
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries.at(-1)?.content === 'Part 2506')
+    // Changing only the preload preference must open the full bounded
+    // recording in one visible step, without moving the outcome.
+    const startRead = wire.requests.length
+    const startFrame = await page.evaluate(() => window.commits.length)
+    await page.getByRole('button', { name: 'Include earlier pages' }).click()
+    await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Part 507')
+    const recording = await state(page)
+    assert.equal(recording.entries.length, 2000)
+    assert.equal(recording.entries.at(-1).content, 'Part 2506')
+    assert.equal(recording.history.earlier, true)
+    assert.deepEqual(wire.requests.slice(startRead).map(item => item.query.before),
+      [undefined, ...[2007, 1507, 1007].map(index => String(index * 204))])
+    const visible = await page.evaluate(i => window.commits.slice(i).map(c => c.ids.length).filter(Boolean), startFrame)
+    assert.deepEqual([...new Set(visible)], [2000])
     assert.deepEqual(await page.evaluate(() => window.tails), liveTails)
     assert.equal(wire.clients.size, 0)
     await page.getByRole('button', { name: 'Select other', exact: true }).click()

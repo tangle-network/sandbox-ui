@@ -9,6 +9,12 @@ import { cn } from "../lib/utils"
 import { CodeSurface } from "./syntax"
 import { FileBreadcrumb } from "./file-breadcrumb"
 
+/** The selection and wrapping of one document, shared across presentations. */
+export interface CodeViewState {
+  line?: number
+  wrap: boolean
+}
+
 export interface CodeViewProps {
   path: string
   filename: string
@@ -24,7 +30,9 @@ export interface CodeViewProps {
   toolbarStart?: React.ReactNode
   /** Describe what is copied when the host displays an excerpt or an extracted block. */
   copyLabel?: string
-  /** Start with long lines wrapped. */
+  /** Keep the same line and wrap mode when a file moves between panes. Reset the state when changing files. */
+  view?: { state: CodeViewState; onChange: (state: CodeViewState) => void }
+  /** Start with long lines wrapped when this view manages its own state. */
   defaultWrap?: boolean
   /** Defaults to the host's Brand theme. */
   themeType?: "light" | "dark"
@@ -48,13 +56,15 @@ export function CodeView({
   showTree = true,
   toolbarStart,
   copyLabel = "Copy file",
+  view,
   defaultWrap = false,
   themeType,
   className,
 }: CodeViewProps) {
   const [narrowPane, setNarrowPane] = React.useState<"code" | "files">("code")
-  const [wrap, setWrap] = React.useState(defaultWrap)
-  const [line, setLine] = React.useState<number>()
+  const [localState, setLocalState] = React.useState<CodeViewState>({ wrap: defaultWrap })
+  const { line, wrap } = view?.state ?? localState
+  const update = view?.onChange ?? setLocalState
   const [query, setQuery] = React.useState<string>()
   const [index, setIndex] = React.useState(0)
   const editor = React.useRef<HTMLDivElement>(null)
@@ -72,19 +82,24 @@ export function CodeView({
   const position = index < matches.length ? index : 0
   const finding = query !== undefined
   React.useLayoutEffect(() => {
-    setLine(undefined)
+    setLocalState(previous => previous.line === undefined ? previous : { wrap: previous.wrap })
     setIndex(0)
     setQuery(undefined)
-    if (lineInput.current) lineInput.current.value = ""
   }, [path])
+  React.useLayoutEffect(() => {
+    const input = lineInput.current
+    if (input && (line !== undefined || input.ownerDocument.activeElement !== input)) {
+      input.value = line === undefined ? "" : String(line)
+    }
+  }, [line, path])
   React.useLayoutEffect(() => {
     if (finding) findInput.current?.focus({ preventScroll: true })
   }, [finding])
   const closeFind = React.useCallback(() => {
     setQuery(undefined)
-    setLine(matches[position] ?? line)
+    update({ wrap, line: matches[position] ?? line })
     opener.current?.focus({ preventScroll: true })
-  }, [matches, position, line])
+  }, [matches, position, line, wrap, update])
   // Modal hosts can handle Escape at document capture, before React sees it.
   // Only intercept the first press originating inside this editor's own pane.
   React.useEffect(() => {
@@ -108,7 +123,7 @@ export function CodeView({
     const value = lineInput.current?.valueAsNumber
     if (value && Number.isInteger(value) && value > 0 && value <= lines.length) {
       setQuery(undefined)
-      setLine(value)
+      update({ wrap, line: value })
     }
   }
   const treePaths = React.useMemo(() => {
@@ -159,15 +174,15 @@ export function CodeView({
               ? <FileBreadcrumb path={path} className="min-w-0 flex-1 border-b-0" />
               : <div className="min-w-0 grow">{toolbarStart}</div>}
             <form onSubmit={goToLine} className="ml-auto flex shrink-0 items-center gap-0.5 pr-1">
-              <Input ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
-                aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => setLine(undefined)}
+              <Input key={path} ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
+                aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => { if (line !== undefined) update({ wrap }) }}
                 className="h-8 w-16 bg-transparent px-1.5 font-mono text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
               <Button type="button" variant="ghost" size="icon-sm" ref={opener} aria-pressed={finding}
                 aria-keyshortcuts="Control+f Meta+f" aria-label="Find in file" title="Find in file"
                 onClick={() => { if (finding) closeFind(); else setQuery("") }}>
                 <Search aria-hidden />
               </Button>
-              <Button type="button" variant="ghost" size="icon-sm" aria-pressed={wrap} aria-label="Wrap lines" title="Wrap lines" onClick={() => setWrap((value) => !value)}
+              <Button type="button" variant="ghost" size="icon-sm" aria-pressed={wrap} aria-label="Wrap lines" title="Wrap lines" onClick={() => update({ wrap: !wrap, line })}
                 className={wrap ? "bg-surface-container-high text-foreground" : undefined}>
                 <WrapText aria-hidden />
               </Button>

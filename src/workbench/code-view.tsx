@@ -22,6 +22,8 @@ export interface CodeViewProps {
   showTree?: boolean
   /** Supply file context in place of the breadcrumb when the host already shows the name. */
   toolbarStart?: React.ReactNode
+  /** Describe what is copied when the host displays an excerpt or an extracted block. */
+  copyLabel?: string
   /** Start with long lines wrapped. */
   defaultWrap?: boolean
   /** Defaults to the host's Brand theme. */
@@ -45,6 +47,7 @@ export function CodeView({
   onFileSelect,
   showTree = true,
   toolbarStart,
+  copyLabel = "Copy file",
   defaultWrap = false,
   themeType,
   className,
@@ -54,6 +57,7 @@ export function CodeView({
   const [line, setLine] = React.useState<number>()
   const [query, setQuery] = React.useState<string>()
   const [index, setIndex] = React.useState(0)
+  const editor = React.useRef<HTMLDivElement>(null)
   const lineInput = React.useRef<HTMLInputElement>(null)
   const findInput = React.useRef<HTMLInputElement>(null)
   const opener = React.useRef<HTMLButtonElement>(null)
@@ -76,11 +80,26 @@ export function CodeView({
   React.useLayoutEffect(() => {
     if (finding) findInput.current?.focus({ preventScroll: true })
   }, [finding])
-  const closeFind = () => {
+  const closeFind = React.useCallback(() => {
     setQuery(undefined)
     setLine(matches[position] ?? line)
     opener.current?.focus({ preventScroll: true })
-  }
+  }, [matches, position, line])
+  // Modal hosts can handle Escape at document capture, before React sees it.
+  // Only intercept the first press originating inside this editor's own pane.
+  React.useEffect(() => {
+    const owner = editor.current?.ownerDocument.defaultView
+    if (!finding || !owner) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return
+      if (!editor.current || !event.composedPath().includes(editor.current)) return
+      event.preventDefault()
+      event.stopPropagation()
+      closeFind()
+    }
+    owner.addEventListener("keydown", dismiss, true)
+    return () => owner.removeEventListener("keydown", dismiss, true)
+  }, [finding, closeFind])
   const move = (delta: number) => {
     if (matches.length) setIndex((position + delta + matches.length) % matches.length)
   }
@@ -121,13 +140,8 @@ export function CodeView({
             />
           </div>
         )}
-        <div className="sandbox-code-view-editor flex min-h-0 min-w-0 flex-1 flex-col bg-surface-container" data-mobile-hidden={showTree && narrowPane === "files"}
+        <div ref={editor} className="sandbox-code-view-editor flex min-h-0 min-w-0 flex-1 flex-col bg-surface-container" data-mobile-hidden={showTree && narrowPane === "files"}
           onKeyDown={(event) => {
-            if (event.key === "Escape" && finding) {
-              event.preventDefault()
-              event.stopPropagation()
-              closeFind()
-            }
             if (!(event.metaKey || event.ctrlKey) || event.altKey) return
             if (event.key.toLowerCase() === "g") {
               event.preventDefault()
@@ -143,7 +157,7 @@ export function CodeView({
           <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
             {toolbarStart === undefined
               ? <FileBreadcrumb path={path} className="min-w-0 flex-1 border-b-0" />
-              : <div className="min-w-0 grow basis-56">{toolbarStart}</div>}
+              : <div className="min-w-0 grow">{toolbarStart}</div>}
             <form onSubmit={goToLine} className="ml-auto flex shrink-0 items-center gap-0.5 pr-1">
               <Input ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
                 aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => setLine(undefined)}
@@ -157,7 +171,7 @@ export function CodeView({
                 className={wrap ? "bg-surface-container-high text-foreground" : undefined}>
                 <WrapText aria-hidden />
               </Button>
-              <CopyButton key={path} text={content} label="Copy file" className="h-8 w-8 justify-center gap-0 p-0 [&>span]:sr-only" />
+              <CopyButton key={path} text={content} label={copyLabel} className="h-8 w-8 justify-center gap-0 p-0 [&>span]:sr-only" />
             </form>
           </div>
           {finding && (

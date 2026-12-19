@@ -522,12 +522,9 @@ export function RailExpandable({
           showLabel && item.actions?.length
             ? cn("flex-1 pointer-coarse:pr-11", item.detail ? "pr-8" : "group-hover/sub:pr-8 group-has-[button:focus-visible,[data-state=open]]/sub:pr-8")
             : "w-full flex-none",
-          // Selection is neutral (the ink's selected layer), like the nav rows above; the accent marks values, not places.
-          active
-            ? "bg-[var(--state-selected)] font-medium text-foreground"
-            : item.emphasis
-              ? "font-medium text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground"
-              : "text-muted-foreground hover:bg-[var(--state-hover)] hover:text-foreground",
+          // Selection is brand's neutral selected row on aria-current, the same as the nav rows above; the accent marks values, not places.
+          RAIL_ROW,
+          active ? "font-medium text-foreground" : item.emphasis && "font-medium",
         )}
       >
         {!group && item.unread && !item.isLoading && !active && (
@@ -569,7 +566,8 @@ export function RailExpandable({
               type="button"
               aria-label={name ? `Chat actions for ${name}` : "Chat actions"}
               className={cn(
-                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-[var(--state-hover)] hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 data-[state=open]:bg-[var(--state-pressed)] data-[state=open]:opacity-100",
+                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100 data-[state=open]:text-foreground data-[state=open]:opacity-100",
+                ixControl,
                 MOTION_CONTROL,
               )}
             >

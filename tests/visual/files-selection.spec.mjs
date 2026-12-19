@@ -18,7 +18,7 @@ test("selecting lines in the source reports them, and Preview | Source switches 
   await expect(readout).toHaveText("claims/run-plan.md · lines 7-9 · edit")
   await page.screenshot({ path: testInfo.outputPath("selected-lines.png") })
   // A click in the source collapses it.
-  await page.mouse.click(a.x + 4, a.y + a.height / 2)
+  await page.mouse.click(a.x + Math.min(a.width / 2, 200), a.y + a.height / 2)
   await expect(readout).toHaveText("Nothing selected")
   await page.getByRole("radio", { name: "Preview" }).click()
   await expect(page.locator("[data-primary-content]")).toHaveAttribute("data-preview-mode", "view")

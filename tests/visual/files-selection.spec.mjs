@@ -28,4 +28,5 @@ test("selecting lines in the source reports them, and Preview | Source switches 
   await expect(page.locator("[data-primary-content]")).toHaveAttribute("data-preview-mode", "view")
   await expect(page.getByRole("radio", { name: "Source" })).toHaveAttribute("aria-checked", "false")
   await page.waitForTimeout(800)
+  await page.screenshot({ path: testInfo.outputPath("preview-mode.png") })
 })

@@ -118,6 +118,7 @@ export function useFilesSelection(
     const doc = element.ownerDocument;
     let reported = "";
     let frame = 0;
+    let touched = false;
     const report = (next: WorkspaceFilesSelection | null) => {
       const key = next ? JSON.stringify([next.path, next.text, next.startLine, next.endLine, next.mode]) : "";
       if (key === reported) return;
@@ -127,17 +128,22 @@ export function useFilesSelection(
     const read = () => {
       frame = 0;
       const next = path ? readFilesSelection(element, path, mode) : null;
+      // A click or key in the preview that leaves no selection in it has cleared the selection, even where the
+      // engine drops the selection altogether and so names no place for it.
       if (next !== undefined) report(next);
+      else if (touched) report(null);
+      touched = false;
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(read); };
+    const scheduleFromPreview = () => { touched = true; schedule(); };
     doc.addEventListener("selectionchange", schedule);
     // Some engines do not raise selectionchange for a selection inside a shadow root.
-    element.addEventListener("pointerup", schedule);
-    element.addEventListener("keyup", schedule);
+    element.addEventListener("pointerup", scheduleFromPreview);
+    element.addEventListener("keyup", scheduleFromPreview);
     return () => {
       doc.removeEventListener("selectionchange", schedule);
-      element.removeEventListener("pointerup", schedule);
-      element.removeEventListener("keyup", schedule);
+      element.removeEventListener("pointerup", scheduleFromPreview);
+      element.removeEventListener("keyup", scheduleFromPreview);
       if (frame) cancelAnimationFrame(frame);
       report(null);
     };

@@ -68,6 +68,18 @@ describe("WorkspaceFilesPane selection", () => {
     expect(seen).toHaveLength(1);
   });
 
+  it("reports null when a click in the preview leaves no selection in it", async () => {
+    const seen: Array<WorkspaceFilesSelection | null> = [];
+    setup({}, (selection) => seen.push(selection));
+    const lines = screen.getByTestId("source").querySelectorAll("[data-line] span");
+    selectText(lines[1]!.firstChild!, 0, lines[1]!.firstChild!, 8);
+    await waitFor(() => expect(seen).toHaveLength(1));
+    act(() => { document.getSelection()!.removeAllRanges(); });
+    fireEvent.pointerUp(screen.getByTestId("source"));
+    await waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen[1]).toBeNull();
+  });
+
   it("reports text without lines for a preview that does not number them, and null for a new file", async () => {
     const seen: Array<WorkspaceFilesSelection | null> = [];
     const { openOther } = setup({}, (selection) => seen.push(selection));

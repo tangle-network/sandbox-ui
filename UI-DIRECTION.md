@@ -18,13 +18,7 @@ credentials, focus behavior, lifecycle semantics, or approval controls.
 
 ## Canonical ownership
 
-| Layer | Owns | Does not own |
-| --- | --- | --- |
-| `@tangle-network/brand` | Foundation and semantic tokens, supported themes, typography, motion and density contracts | React components, product policy |
-| `@tangle-network/ui` | Generic accessible controls, focus helpers, dialogs, menus, tabs and generic document primitives | Sandbox API calls, agent orchestration, product navigation |
-| `@tangle-network/sandbox-ui` | Technical rendering: terminal, code, changes, artifacts, runtime status and composable pane primitives | Another composer, model/effort/harness picker, or composed application shell |
-| `@tangle-network/agent-app` | Canonical composed agent shell, transcript, composer, model/effort/harness controls and assistant | Product billing policy, workspace authorization, duplicate technical renderers |
-| Product adapter | Routes, authentication continuation, authoritative data, workspace scope, entitlements, cost and consent policy | Forks of shared components or client-only enforcement |
+Which package owns which piece is in Brand's [package boundary](https://github.com/tangle-network/brand/blob/main/docs/brand-guidelines.md#package-boundary), the one ownership table. This file keeps Sandbox UI's rendering contract.
 
 The dependency direction is brand → ui → sandbox-ui → agent-app → product.
 A product can use lower layers directly. sandbox-ui must not import agent-app to

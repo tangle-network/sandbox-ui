@@ -77,6 +77,8 @@ export interface SidebarLayoutNavItem {
   emptyLabel?: string
   /** Start an `expandable` item expanded on mount (labeled rail). */
   defaultOpen?: boolean
+  /** @see {@link RailExpandableProps.presentation}: `group` shows an `expandable` item as a heading with flush rows. */
+  presentation?: "disclosure" | "group"
   badge?: number
   /** @see {@link RailButtonProps.badgeLabel} */
   badgeLabel?: (count: number) => string
@@ -351,7 +353,7 @@ function SidebarLayoutInner({
             loadSubItems={item.loadSubItems}
             activeSubIds={item.subActiveIds}
             emptyLabel={item.emptyLabel}
-            defaultOpen={item.defaultOpen}
+            defaultOpen={item.defaultOpen} presentation={item.presentation}
             onNavigate={onNavigate}
             LinkComponent={LinkComponent}
           />

@@ -1,3 +1,10 @@
+## 11.0.42
+
+- Pass `presentation: "group"` on an `expandable` rail item to show it as a plain heading with flush rows: each row's icon column lines up with the nav icons and its text with their labels. The disclosure presentation stays the default.
+- Rail sub-items take `status`: `"attention"` draws an ink dot (put the reason in `detail`) and `"running"` a turning accent ring, in the icon column. It is separate from `isLoading`, which still means an agent is mid-reply.
+- The selected rail sub-item is neutral (the ink's selected layer, primary ink), matching the nav rows; the accent no longer marks places. The "view all" row is no longer an underlined accent link.
+- The rail's primary action is a light accent tint with accent text instead of a solid fill.
+
 ## 11.0.41
 
 - Find matching lines in a file with the search button or Ctrl/Command+F. Move between lines with Enter and Shift+Enter. On phones the toolbar keeps the filename visible and the full path is available to screen readers.

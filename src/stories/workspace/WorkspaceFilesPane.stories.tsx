@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
-import { WorkspaceFilesPane } from "../../workspace/workspace-files-pane";
+import { WorkspaceFilesPane, type WorkspaceFilesSelection } from "../../workspace/workspace-files-pane";
 import { WorkspaceArtifactView } from "../../workspace/workspace-artifact-view";
 import { CodeSurface } from "../../workbench/syntax";
 import { DiffView } from "../../workbench/diff-view";
@@ -106,3 +106,52 @@ function EditorFrame() {
 }
 
 export const RunEditorFrame: Story = { render: () => <EditorFrame /> };
+
+const plan = [
+  "# Run plan: judge-level bail and recidivism in Florida",
+  "",
+  "Question: Do Florida judges differ in the bail they set for comparable cases?",
+  "",
+  "## Method",
+  "1. One row per first-appearance hearing, 2019-2023.",
+  "2. Match each defendant to later bookings by name and county.",
+  "3. Re-arrest = any new booking within 24 months of release.",
+  "4. Fit bail ~ judge + charge + record + county + year.",
+].join("\n");
+
+/**
+ * The reader selects lines and the host offers them as context: `onSelectionChange` carries the text and the first and
+ * last line (CodeSurface marks each line with `data-line`), `preview.mode` and `onModeChange` switch Preview and Source.
+ */
+function SelectionAsContext() {
+  const [mode, setMode] = useState<"view" | "edit">("edit");
+  const [selection, setSelection] = useState<WorkspaceFilesSelection | null>(null);
+  const path = "claims/run-plan.md";
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <WorkspaceFilesPane
+        paths={[path, "data/judges.json"]}
+        selectedPath={path}
+        label="Files"
+        onSelectionChange={setSelection}
+        preview={{
+          path,
+          mode,
+          onModeChange: setMode,
+          modeLabels: { edit: "Source" },
+          content: mode === "edit"
+            ? <CodeSurface code={plan} filename={path} />
+            : <article className="prose p-4"><h1>Run plan</h1><p>Question: Do Florida judges differ in the bail they set?</p></article>,
+        }}
+        className="h-[420px] w-full"
+      />
+      <output data-selection-readout className="rounded-md border border-border px-3 py-2 text-sm">
+        {selection
+          ? `${selection.path} · ${selection.startLine === undefined ? "text" : `lines ${selection.startLine}-${selection.endLine}`} · ${selection.mode}`
+          : "Nothing selected"}
+      </output>
+    </div>
+  );
+}
+
+export const SelectionAsContextFrame: Story = { render: () => <SelectionAsContext /> };

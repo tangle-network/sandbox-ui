@@ -5,6 +5,9 @@ import { Button, EmptyState, Input, SegmentedControl } from "@tangle-network/ui/
 import { cn } from "../lib/utils";
 import { type FileChange, VaultTree } from "../vault-tree/vault-tree";
 import { fileTreeFromPaths, filterFileNodes } from "../vault-tree/tree-data";
+import { type WorkspaceFilesSelection, useFilesSelection } from "./files-selection";
+
+export type { WorkspaceFilesSelection } from "./files-selection";
 
 export interface WorkspaceFilesPreview {
   path: string;
@@ -14,6 +17,16 @@ export interface WorkspaceFilesPreview {
   showsFilename?: boolean;
   /** The same file at an earlier point, such as the previous release, usually a DiffView: adds a File | Diff toggle. */
   compare?: { label: string; content: ReactNode };
+  /**
+   * What `content` shows: `view` (default) is the rendered file, `edit` is its source or editor. The pane does not
+   * render the file for a mode; the host passes the matching `content`. The pane reports the mode with each selection
+   * and marks the content with `data-preview-mode`.
+   */
+  mode?: "view" | "edit";
+  /** Draws a mode toggle in the file's header row and calls this when the reader picks the other mode. Omit it to leave the mode to the host. */
+  onModeChange?: (mode: "view" | "edit") => void;
+  /** The toggle's labels. Default "Preview" and "Edit"; a read-only source view calls its second mode "Source". */
+  modeLabels?: { view?: string; edit?: string };
 }
 
 type WorkspaceFilesSource =
@@ -33,6 +46,14 @@ export type WorkspaceFilesPaneProps = WorkspaceFilesSource & {
    */
   onSelect?: (path: string, node?: FileNode) => void;
   preview?: WorkspaceFilesPreview;
+  /**
+   * Called with the text the reader selects in the open file, and with the first and last line when the preview
+   * marks its lines with `data-line` (CodeView and CodeSurface do), so a host can offer the selected lines as
+   * context. It reports each change once, and `null` when a click in the preview collapses the selection, the open
+   * file changes or the pane unmounts. A selection that moves out of the preview, to the host's composer, is not
+   * reported, so what the host built from it stays.
+   */
+  onSelectionChange?: (selection: WorkspaceFilesSelection | null) => void;
   onBack?: () => void;
   /** Supply loading, unavailable, or empty content from the authoritative adapter. */
   emptyState?: ReactNode;
@@ -181,6 +202,7 @@ export function WorkspaceFilesPane({
   selectedPath,
   onSelect,
   preview,
+  onSelectionChange,
   onBack,
   emptyState,
   expansionKey,
@@ -329,6 +351,7 @@ export function WorkspaceFilesPane({
       {(split || preview) && (
         <FilesViewer
           preview={preview}
+          onSelectionChange={onSelectionChange}
           split={split}
           tabs={split && tabs}
           files={index}
@@ -344,6 +367,7 @@ export function WorkspaceFilesPane({
 
 interface FilesViewerProps {
   preview?: WorkspaceFilesPreview;
+  onSelectionChange?: (selection: WorkspaceFilesSelection | null) => void;
   split: boolean;
   tabs: boolean;
   files: ReadonlyMap<string, FileNode>;
@@ -356,7 +380,7 @@ interface FilesViewerProps {
 const baseName = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
 
 /** The editor side of the pane: open-file tabs, a File | Diff toggle, the full-screen control, and the open file. */
-function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, expand }: FilesViewerProps) {
+function FilesViewer({ preview, onSelectionChange, split, tabs, files, backRef, onBack, onOpen, expand }: FilesViewerProps) {
   const path = preview?.path;
   const [open, setOpen] = useState<string[]>(() => (path ? [path] : []));
   useEffect(() => {
@@ -374,6 +398,9 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
     else onBack?.();
   };
   const compare = preview?.compare;
+  const previewMode = preview?.mode ?? "view";
+  const contentRef = useRef<HTMLDivElement>(null);
+  useFilesSelection(contentRef, path, previewMode, onSelectionChange);
   const headingPath = preview?.showsFilename && !(mode === "diff" && compare) ? undefined : path;
   const comparison = compare && (
     <SegmentedControl
@@ -386,6 +413,16 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
         "[&>button>span]:max-w-32 [&>button>span]:truncate",
         !split && preview?.actions && "basis-full [&>button]:flex-1",
       )}
+    />
+  );
+  const onModeChange = preview?.onModeChange;
+  const modeControl = onModeChange && !(mode === "diff" && compare) && (
+    <SegmentedControl
+      aria-label="Mode"
+      value={previewMode}
+      onValueChange={onModeChange}
+      options={[{ value: "view", label: preview.modeLabels?.view ?? "Preview" }, { value: "edit", label: preview.modeLabels?.edit ?? "Edit" }]}
+      className={cn("min-w-0 max-w-full flex-nowrap p-0.5 [&>button]:min-w-0 [&>button]:py-1", !split && preview?.actions && "basis-full [&>button]:flex-1")}
     />
   );
   const ExpandIcon = expand?.expanded ? Minimize2 : Maximize2;
@@ -412,6 +449,7 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
         ) : (
           <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={headingPath}>{headingPath && baseName(headingPath)}</span>
         )}
+        {split && modeControl}
         {split && comparison}
         {preview?.actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{preview.actions}</div>}
         {expand && (
@@ -421,10 +459,11 @@ function FilesViewer({ preview, split, tabs, files, backRef, onBack, onOpen, exp
             <ExpandIcon aria-hidden />
           </Button>
         )}
+        {!split && modeControl}
         {!split && comparison}
       </div>
       {preview ? (
-        <div data-primary-content="" className="flex min-h-0 flex-1 flex-col overflow-auto [&>*]:min-h-full">
+        <div ref={contentRef} data-primary-content="" data-preview-mode={previewMode} className="flex min-h-0 flex-1 flex-col overflow-auto [&>*]:min-h-full">
           {mode === "diff" && compare ? compare.content : preview.content}
         </div>
       ) : (

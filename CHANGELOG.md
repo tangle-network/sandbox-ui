@@ -1,3 +1,8 @@
+## 11.0.43
+
+- `WorkspaceFilesPane` takes `onSelectionChange`: it reports the text the reader selects in the open file, and the first and last line when the preview marks its lines with `data-line` (`CodeView` and `CodeSurface` do), so a host can offer the selected lines as context. Each change is reported once, `null` when a click in the preview collapses the selection, the open file changes or the pane unmounts, and nothing when the selection moves to the host's own controls, so what the host built from it stays.
+- `preview.mode` (`"view"` or `"edit"`) says what the preview's content shows and marks it with `data-preview-mode`. Add `preview.onModeChange` for a Preview | Edit toggle in the file's header row (`preview.modeLabels` renames the buttons, such as "Source" for a read-only source view). The host still passes the content for each mode.
+
 ## 11.0.42
 
 - Pass `presentation: "group"` on an `expandable` rail item to show it as a plain heading with flush rows: each row's icon column lines up with the nav icons and its text with their labels. The disclosure presentation stays the default.

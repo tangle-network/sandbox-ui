@@ -245,6 +245,10 @@ Both are exported from `@tangle-network/sandbox-ui/workspace`.
 />
 ```
 
+Pass `onSelectionChange` to receive what the reader selects in the open file: its text, and the first and last line when the preview marks each line with `data-line` (`CodeView` and `CodeSurface` do).
+Offer the selection as context, for example as a chip in the composer beside the pane. A selection that moves into the composer is not reported, so the chip stays.
+Set `preview.mode` to `"view"` or `"edit"` for what `content` shows, and add `preview.onModeChange` to draw a Preview | Edit toggle in the file's header row (`preview.modeLabels` renames the buttons).
+
 Pass either a recursive `root: FileNode` or canonical `paths`, including trailing slashes for empty folders.
 A root input returns its original node as the second `onSelect` argument; flat paths have no node metadata.
 The pane uses the shared searchable file tree and retains it while a preview is open.

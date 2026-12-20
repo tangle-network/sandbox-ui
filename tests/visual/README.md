@@ -12,6 +12,8 @@ bwrap --dev-bind / / --unshare-net pnpm test:visual
 
 To accept an intentional visual change, run `pnpm exec playwright test -g '<story-or-flow>' --update-snapshots=changed` after `pnpm build-storybook`.
 Review changed PNGs before committing them.
+The release compares against renderings from its own runner, and another Linux host can place text one pixel differently.
+When a release fails on a baseline you reviewed, take the `-actual.png` files from that run's `sandbox-ui-visual-diagnostics` artifact, review them, and commit those.
 Check both themes, mobile controls, long content, and the end of each pane.
 Run the complete gate without snapshot updates before pushing.
 New stories fail comparison until their screenshots are reviewed and added.

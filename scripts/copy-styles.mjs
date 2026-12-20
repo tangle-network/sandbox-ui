@@ -46,20 +46,24 @@ const result = await postcss([tailwindcss()]).process(globalsCss, { from })
 // resolver would also fail outright — `@tangle-network/ui` does not export
 // `./package.json`.
 const uiDir = join(rootDir, "node_modules", "@tangle-network", "ui")
-const uiSrcDir = join(uiDir, "src")
+const legacyUiDir = join(rootDir, "node_modules", "ui-11-floor")
 
 const manifest = JSON.parse(await readFile(join(rootDir, "package.json"), "utf8"))
-for (const packageName of ["@tangle-network/ui", "@tangle-network/brand"]) {
-  const peer = JSON.parse(await readFile(join(rootDir, "node_modules", packageName, "package.json"), "utf8"))
-  assertBuiltAgainstPeerFloor(peer.version, manifest.peerDependencies[packageName], {
-    exact: true,
-    packageName,
+const brand = JSON.parse(await readFile(join(rootDir, "node_modules/@tangle-network/brand/package.json"), "utf8"))
+assertBuiltAgainstPeerFloor(brand.version, manifest.peerDependencies["@tangle-network/brand"], {
+  exact: true, packageName: "@tangle-network/brand",
+})
+
+const [legacyFloor, currentFloor, ...otherFloors] = manifest.peerDependencies["@tangle-network/ui"].split("||").map(range => range.trim())
+if (!currentFloor || otherFloors.length) throw new Error("Provide a CSS source tree for each supported UI major")
+for (const [dir, range] of [[uiDir, currentFloor], [legacyUiDir, legacyFloor]]) {
+  const ui = JSON.parse(await readFile(join(dir, "package.json"), "utf8"))
+  assertBuiltAgainstPeerFloor(ui.version, range, { exact: true })
+  validateBuiltCss(result.css, {
+    from: join(distDir, "globals.css"),
+    requiredUtilities: collectForwardedTokenUtilities(join(dir, "src")),
   })
 }
-validateBuiltCss(result.css, {
-  from: join(distDir, "globals.css"),
-  requiredUtilities: collectForwardedTokenUtilities(uiSrcDir),
-})
 assertTextRamp(result.css)
 
 await writeFile(join(distDir, "globals.css"), result.css)

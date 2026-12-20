@@ -394,9 +394,9 @@ do:
       ...BASE,
       model: "anthropic/claude-sonnet-4-5",
     });
-    expect(container.querySelector('[aria-label="Anthropic"]')?.className).toContain(
-      "h-7",
-    );
+    const mark = container.querySelector<HTMLElement>('[aria-label="Anthropic"]');
+    expect(mark?.style.height).toBe("28px");
+    expect(mark?.style.width).toBe("28px");
   });
 
   it("leaves an integration node's PROVIDER mark alone", () => {

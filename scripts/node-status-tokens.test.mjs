@@ -1,6 +1,6 @@
 /**
  * Every design token the workflow node's status styling references must actually
- * be DECLARED by `@tangle-network/brand`. A `var(--typo)` does not throw — it
+ * be declared by Brand or the Charts graph stylesheet. A `var(--typo)` does not throw — it
  * silently resolves to nothing, so a node quietly loses its border, its status
  * colour, or its ring and nobody finds out until someone looks at a screenshot.
  * The status-map tests assert the class string CONTAINS the token name, which
@@ -18,13 +18,11 @@ import { STATUS_COLOR, STATUS_PILL, statusBorder } from "../src/workflows/node-u
 
 const STATUSES = ["queued", "running", "waiting", "succeeded", "failed"];
 
-/** Every declaration brand makes, as `--token` → [values, across theme blocks]. */
+/** Every declaration the workflow graph receives, as `--token` → [values, across theme blocks]. */
 const DECLARED = (() => {
   const require = createRequire(import.meta.url);
-  const css = readFileSync(
-    require.resolve("@tangle-network/brand/styles/tokens.css"),
-    "utf8",
-  );
+  const css = ["@tangle-network/brand/styles/tokens.css", "@tangle-network/charts/react/agent-graph.css"]
+    .map(entry => readFileSync(require.resolve(entry), "utf8")).join("\n");
   const out = new Map();
   for (const [, token, value] of css.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
     const values = out.get(token) ?? [];

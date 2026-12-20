@@ -133,11 +133,12 @@ export function peerFloor(peerRange) {
  */
 export function assertBuiltAgainstPeerFloor(resolvedVersion, peerRange, options = {}) {
   const packageName = options.packageName ?? "@tangle-network/ui"
-  const floor = peerFloor(peerRange)
+  const floors = peerRange.split("||").map(range => peerFloor(range.trim()))
   if (!/^\d+\.\d+\.\d+$/.test(resolvedVersion)) {
     throw new Error(`Invalid resolved version for ${packageName}: ${resolvedVersion}`)
   }
   const [rMajor, rMinor, rPatch] = resolvedVersion.split(".").map(Number)
+  const floor = floors.find(value => Number(value.split(".")[0]) === rMajor) ?? floors[0]
   const [fMajor, fMinor, fPatch] = floor.split(".").map(Number)
   const older = rMajor < fMajor ||
     (rMajor === fMajor && (rMinor < fMinor || (rMinor === fMinor && rPatch < fPatch)))

@@ -9,6 +9,7 @@
  * along with it.
  */
 
+import { SharedProductMark } from "../lib/shared-product-mark";
 import * as React from "react";
 
 /** Strip separators and common suffixes so "Outlook-Mail" / "stripe_pack" map to
@@ -368,6 +369,9 @@ export function ProviderIcon({
     setIndex(0);
   }
   const label = (displayName ?? id).trim();
+  if (SharedProductMark && (!iconUrl || index > 0)) {
+    return <SharedProductMark name={normalizeProviderId(id) || label} size={size} className={className} decorative />;
+  }
   const initial = label.charAt(0).toUpperCase() || "?";
   const src = candidates[index];
   // The catalog's default GitHub mark is monochrome black. Invert only that

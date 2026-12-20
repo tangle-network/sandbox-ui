@@ -233,6 +233,16 @@ describe("canonical presentation CSS coverage", () => {
     })).toThrow(/brand 1.9.0/)
   })
 
+  it("matches each supported UI major to its own exact floor", () => {
+    const range = "^11.51.91 || ^12.0.1"
+    for (const version of ["11.51.91", "12.0.1"]) {
+      expect(() => assertBuiltAgainstPeerFloor(version, range, { exact: true })).not.toThrow()
+    }
+    for (const version of ["11.52.0", "12.0.0", "13.0.1"]) {
+      expect(() => assertBuiltAgainstPeerFloor(version, range, { exact: true })).toThrow()
+    }
+  })
+
   it("rejects unknown range grammar and malformed installed versions", () => {
     for (const value of ["", "*", "latest", "^11", "^11.13.0 || ^12.0.0"]) {
       expect(() => peerFloor(value)).toThrow(/Unsupported peer floor/)

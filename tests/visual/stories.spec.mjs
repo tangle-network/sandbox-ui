@@ -43,6 +43,12 @@ for (const story of stories) {
     for (const [viewportName, viewport] of Object.entries(storyViewports)) {
       test(`${story.id} ${theme} ${viewportName}`, async ({ page, baseURL }, testInfo) => {
         await openStory(page, story.id, theme, viewport, baseURL)
+        if (story.id === 'workspace-sandboxworkbench--long-header' && viewportName === 'mobile') {
+          // Anchor the transcript after it wraps so the phone frame includes the end of the reply.
+          const lastReply = page.getByText(/Done\. The condition now accepts/)
+          await lastReply.evaluate(node => node.scrollIntoView({ block: 'end', behavior: 'instant' }))
+          await expect(lastReply).toBeInViewport()
+        }
         if (/^workbench-previewview--(local-app|verified-response|failed-check)$/.test(story.id) ||
           /^workbench-embeddedappview--(ready|verified-metadata)$/.test(story.id)) {
           const preview = page.frameLocator('iframe')

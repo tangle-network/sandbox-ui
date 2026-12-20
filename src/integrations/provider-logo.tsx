@@ -9,6 +9,7 @@
  * along with it.
  */
 
+import { SharedProductMark } from "../lib/shared-product-mark";
 import * as React from "react";
 
 /** Strip separators and common suffixes so "Outlook-Mail" / "stripe_pack" map to
@@ -355,6 +356,7 @@ export function ProviderIcon({
     [id, iconUrl],
   );
   const [index, setIndex] = React.useState(0);
+  const [missingMark, setMissingMark] = React.useState<string>();
   // Reset the candidate cursor when the inputs that build the chain change, so an
   // instance reused for a different provider — or the same id with a new iconUrl —
   // doesn't strand on the prior chain's exhausted cursor (or the monogram).
@@ -368,8 +370,20 @@ export function ProviderIcon({
     setIndex(0);
   }
   const label = (displayName ?? id).trim();
-  const initial = label.charAt(0).toUpperCase() || "?";
+  const markName = normalizeProviderId(id) || label;
   const src = candidates[index];
+  if (SharedProductMark && (!iconUrl || index > 0)) {
+    const mark = <SharedProductMark name={markName} size={size} className={className} decorative />;
+    if (!src) return mark;
+    if (missingMark !== markName) {
+      // UI 12 identifies its monogram on the rendered mark. Try the existing
+      // external artwork when no catalog image exists, keeping it off the network otherwise.
+      return <span className="inline-flex shrink-0" ref={(node) => {
+        if (node?.firstElementChild?.getAttribute("data-product-mark") === "fallback") setMissingMark(markName);
+      }}>{mark}</span>;
+    }
+  }
+  const initial = label.charAt(0).toUpperCase() || "?";
   // The catalog's default GitHub mark is monochrome black. Invert only that
   // derived mark for dark themes; caller-provided brand artwork keeps its
   // original colors.

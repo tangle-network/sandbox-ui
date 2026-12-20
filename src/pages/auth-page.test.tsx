@@ -57,8 +57,8 @@ describe("AuthPage theming", () => {
     ]
     for (const field of fields) {
       // --bg-input sat 2.6 L under a white card and the hairline edged it at 1.5:1.
-      expect(field.className).toContain("bg-[var(--field-surface,var(--well))]")
-      expect(field.className).toContain("border-[var(--field-border)]")
+      expect(field.className).toContain("bg-[var(--field-surface,var(--field-fill,var(--well)))]")
+      expect(field.className).toContain("border-[var(--field-edge,var(--field-border))]")
       // An inline outline: none hid Brand's focus line on every field.
       expect(field.style.outline).toBe("")
     }
@@ -72,15 +72,15 @@ describe("AuthPage theming", () => {
       screen.getByRole("button", { name: /create account with email/i }),
     ]
     for (const control of controls) {
-      expect(control.className).toContain("hover:shadow-[var(--ix-hover)]")
-      expect(control.className).toContain("active:shadow-[var(--ix-press)]")
+      expect(control.className).toContain("hover:border-[var(--ix-hover-border)]")
+      expect(control.className).toContain("focus-visible:outline-[var(--focus-border)]")
       // An inline border or box-shadow beats every class, which left these with no hover state.
       expect(control.style.border).toBe("")
       expect(control.style.borderColor).toBe("")
       expect(control.style.boxShadow).toBe("")
     }
     for (const field of [screen.getByRole("textbox", { name: "Name" }), screen.getByRole("textbox", { name: "Email" }), screen.getByLabelText("Password")]) {
-      expect(field.className).toContain("hover:shadow-[var(--shadow-well),var(--ix-hover)]")
+      expect(field.className).toContain("hover:border-[var(--ix-hover-border)]")
       expect(field.style.border).toBe("")
       expect(field.style.background).toBe("")
     }

@@ -44,11 +44,10 @@ async function loadPreviewStyles(page, port, emittedStyles) {
   }
 }
 
-export function presentationConsumerSpecs(manifest) {
+export function presentationConsumerSpecs(manifest, uiVersion = manifest.devDependencies["@tangle-network/ui"]) {
   return [
-    ...["@tangle-network/ui", "@tangle-network/brand"].map((name) =>
-      `${name}@${peerFloor(manifest.peerDependencies[name])}`,
-    ),
+    `@tangle-network/ui@${uiVersion}`,
+    `@tangle-network/brand@${peerFloor(manifest.peerDependencies["@tangle-network/brand"])}`,
     `tailwindcss@${peerFloor(manifest.devDependencies.tailwindcss)}`,
     `@types/react@${manifest.devDependencies["@types/react"]}`,
     `@types/react-dom@${manifest.devDependencies["@types/react-dom"]}`,
@@ -446,8 +445,8 @@ function assertEntryUtilities({ consumerDir, css }) {
   const markers = [
     // sandbox-ui's own components.
     { owner: "@tangle-network/sandbox-ui", candidate: "w-[268px]", selector: ".w-\\[268px\\]" },
-    // ui's Dialog panel: the class that went missing when apps scanned only sandbox-ui.
-    { owner: "@tangle-network/ui", candidate: "translate-x-[-50%]", selector: ".translate-x-\\[-50\\%\\]" },
+    // The shared work reader writes this measure on both supported UI majors.
+    { owner: "@tangle-network/ui", candidate: "max-w-[72ch]", selector: ".max-w-\\[72ch\\]" },
   ];
   for (const { owner, candidate, selector } of markers) {
     for (const [pkg, js] of Object.entries(owners)) {

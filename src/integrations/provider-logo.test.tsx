@@ -84,20 +84,12 @@ describe("providerLogoCandidates", () => {
 describe("ProviderIcon", () => {
   it("renders the resolved logo image for a known provider", () => {
     const { container } = render(<ProviderIcon id="github" size={16} />);
-    const img = container.querySelector("img");
-    expect(img).not.toBeNull();
-    expect(img?.getAttribute("src")).toBe(
-      "https://cdn.activepieces.com/pieces/github.png",
-    );
+    expect(container.querySelector('[data-product-mark="github"]')).not.toBeNull();
   });
 
-  it("uses a dark-theme-safe GitHub mark only when it derives the logo", () => {
-    const { container, rerender } = render(
-      <ProviderIcon id="GitHub-App" size={16} />,
-    );
-    expect(container.querySelector("img")).toHaveClass(
-      "[[data-sandbox-theme='']_&]:invert",
-    );
+  it("respects a supplied icon URL and normalizes a connector suffix", () => {
+    const { container, rerender } = render(<ProviderIcon id="GitHub-App" size={16} />);
+    expect(container.querySelector('[data-product-mark="github"]')).not.toBeNull();
 
     rerender(
       <ProviderIcon
@@ -106,14 +98,17 @@ describe("ProviderIcon", () => {
         size={16}
       />,
     );
-    expect(container.querySelector("img")).not.toHaveClass(
-      "[[data-sandbox-theme='']_&]:invert",
-    );
+    expect(container.querySelector("img")?.src).toBe("https://example.test/brand-github.png");
+  });
+
+  it("keeps an existing artwork source when the shared catalog has no mark", () => {
+    const { container } = render(<ProviderIcon id="attio" />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(providerLogoCandidates({ id: "attio" })[0]);
   });
 
   it("falls back to a monogram tile when no logo can resolve", () => {
     const { container } = render(
-      <ProviderIcon id="" displayName="Zapier" size={16} />,
+      <ProviderIcon id="" displayName="Zephyr" size={16} />,
     );
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toBe("Z");

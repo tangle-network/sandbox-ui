@@ -1,7 +1,8 @@
 "use client";
 
 import { Button, EmptyState, Input } from "@tangle-network/ui/primitives";
-import { Blocks, ChevronRight, Search } from "lucide-react";
+import { ProviderIcon } from "../integrations/provider-logo";
+import { ChevronRight, Search } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { cn } from "../lib/utils";
 import type { ConnectorCatalogEntry } from "./types";
@@ -47,15 +48,6 @@ function rowDetail(entry: ConnectorCatalogEntry): string {
   return parts.join(" · ");
 }
 
-/** Neutral leading chip used when the host supplies no brand icon. */
-function FallbackIcon() {
-  return (
-    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-container-high">
-      <Blocks className="size-5 text-muted-foreground" />
-    </div>
-  );
-}
-
 function FilterSelect({
   value,
   onChange,
@@ -92,7 +84,7 @@ export interface ConnectorCatalogListProps {
   getConnectorHref: (providerId: string) => string;
   /** SPA navigation: when provided, row clicks preventDefault and call this instead of following the href. */
   onOpenConnector?: (providerId: string) => void;
-  /** Host-owned brand icon per provider (e.g. platform's HubProviderIcon); fallback is a neutral chip. */
+  /** Host-owned brand icon per provider (e.g. platform's HubProviderIcon); defaults to the shared provider mark. */
   renderIcon?: (providerId: string) => ReactNode;
   /** "Request an integration" affordance, receives the current search text; button hidden when absent. */
   onRequestIntegration?: (prefill: string) => void;
@@ -289,7 +281,7 @@ export function ConnectorCatalogList({
                 className="flex items-center justify-between gap-4 p-4 transition-colors hover:bg-surface-container-high"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  {renderIcon ? renderIcon(entry.providerId) : <FallbackIcon />}
+                  {renderIcon ? renderIcon(entry.providerId) : <ProviderIcon id={entry.providerId} displayName={entry.title} size={36} />}
                   <div className="min-w-0">
                     <p className="font-medium text-foreground">{entry.title}</p>
                     <p className="truncate text-muted-foreground text-sm">

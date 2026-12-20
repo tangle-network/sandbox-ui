@@ -1,3 +1,7 @@
+## 11.0.44
+
+- The agent picker, model badges and connected apps use the shared product logos on UI 12. Apps using UI 11 can take the same release.
+
 ## 11.0.43
 
 - `WorkspaceFilesPane` takes `onSelectionChange`: it reports the text the reader selects in the open file, and the first and last line when the preview marks its lines with `data-line` (`CodeView` and `CodeSurface` do), so a host can offer the selected lines as context. Each change is reported once, `null` when a click in the preview collapses the selection, the open file changes or the pane unmounts, and nothing when the selection moves to the host's own controls, so what the host built from it stays.

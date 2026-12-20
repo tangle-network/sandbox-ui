@@ -14,7 +14,7 @@
 import type { ReactNode } from "react";
 import type { ReasoningEffort } from "@tangle-network/agent-interface";
 import { TangleKnot } from "@tangle-network/brand";
-import { ProviderLogo } from "./provider-logo";
+import { SharedProductMark } from "./shared-product-mark";
 import { cn } from "./utils";
 import ai21Logo from "@lobehub/icons-static-svg/icons/ai21.svg";
 import alibabaLogo from "@lobehub/icons-static-svg/icons/alibaba.svg";
@@ -227,31 +227,12 @@ export function ModelBrandStack({ identity, size }: { identity: ModelBrandIdenti
   );
 }
 
-/**
- * Provider keys for which the vendored {@link ProviderLogo} ships a real
- * full-color brand mark (vs. a tinted monogram). These render in color; every
- * other brand falls through to the bundled lobehub monochrome mask. Kept in
- * sync with provider-logo.tsx's LOGOS table.
- */
-const COLOR_MARK_PROVIDERS: ReadonlySet<string> = new Set([
-  "anthropic",
-  "openai",
-  "google",
-  "deepseek",
-  "mistral",
-  "xai",
-  "nvidia",
-  "meta",
-  "moonshot",
-]);
-
 export function BrandLogo({ brand, size, className }: { brand: ModelBrandInfo; size: "xs" | "sm" | "md"; className?: string }) {
   if (!hasRealLogo(brand)) return null;
   const pixelSize = size === "xs" ? 14 : size === "sm" ? 16 : 28;
-  // Near-black marks (xai #000, moonshot #16191E) stay inside the light
-  // `bg-background` ring chip so they remain visible against dark themes.
-  const useColorMark =
-    brand.logo !== "tangle" && COLOR_MARK_PROVIDERS.has(brand.key);
+  if (SharedProductMark && brand.monochrome && brand.logoUrl === brandLogo(brand.key)) {
+    return <SharedProductMark name={brand.key} size={pixelSize} className={className} />;
+  }
   return (
     <span
       title={brand.label}
@@ -266,8 +247,6 @@ export function BrandLogo({ brand, size, className }: { brand: ModelBrandInfo; s
     >
       {brand.logo === "tangle" ? (
         <TangleKnot size={pixelSize} className="h-full w-full" />
-      ) : useColorMark ? (
-        <ProviderLogo provider={brand.key} size={Math.round(pixelSize * 0.72)} />
       ) : brand.logoUrl && brand.monochrome ? (
         <span
           aria-hidden

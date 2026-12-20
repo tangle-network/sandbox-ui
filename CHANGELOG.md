@@ -1,3 +1,7 @@
+## 11.0.45
+
+- Publishes the 11.0.44 changes, which did not reach npm. No component changes.
+
 ## 11.0.44
 
 - The agent picker, model badges and connected apps use the shared product logos on UI 12. Apps using UI 11 can take the same release.

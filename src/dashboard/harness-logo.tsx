@@ -71,9 +71,12 @@ export interface HarnessLogoProps {
 export function HarnessLogo({ type, model, size = 16, className }: HarnessLogoProps) {
   const key = type.toLowerCase().replace(/^claude$/, "claude-code").replace(/^glm(?:[-/].*)?$/, "glm").replace(/^kimi(?:[-/].*)?$/, "kimi").replace(/^grok(?:[-/].*)?$/, "grok");
   const brand: HarnessBrand = HARNESS_BRAND[key as keyof typeof HARNESS_BRAND] ?? { label: type, icon: Bot };
-  if (SharedProductMark && type !== "cli-base") {
+  // UI 12 has no artwork for these two harnesses. Keep their shipped images.
+  const useLocal = key === "nanoclaw" || key === "gemini" || key === "cli-base";
+  if (SharedProductMark && !useLocal) {
+    const sharedId = type.toLowerCase() === "kimi-code" ? "kimi-code" : key;
     return <span title={[brand.label, model].filter(Boolean).join(" · ")} className={className}>
-      <SharedProductMark name={type} size={size} />
+      <SharedProductMark name={sharedId} size={size} />
     </span>;
   }
   const Icon = brand.icon;

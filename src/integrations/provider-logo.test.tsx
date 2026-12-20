@@ -101,6 +101,11 @@ describe("ProviderIcon", () => {
     expect(container.querySelector("img")?.src).toBe("https://example.test/brand-github.png");
   });
 
+  it("keeps an existing artwork source when the shared catalog has no mark", () => {
+    const { container } = render(<ProviderIcon id="attio" />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(providerLogoCandidates({ id: "attio" })[0]);
+  });
+
   it("falls back to a monogram tile when no logo can resolve", () => {
     const { container } = render(
       <ProviderIcon id="" displayName="Zephyr" size={16} />,

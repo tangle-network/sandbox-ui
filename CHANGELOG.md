@@ -1,3 +1,7 @@
+## 11.0.46
+
+- Publishes the 11.0.44 changes. Neither 11.0.44 nor 11.0.45 reached npm. The package again names each UI primitive and utility it re-exports, as 11.0.43 did.
+
 ## 11.0.45
 
 - Publishes the 11.0.44 changes, which did not reach npm. No component changes.

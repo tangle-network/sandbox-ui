@@ -38,7 +38,22 @@ function match(actual, expected, names, entry) {
 
 match(record, run, ["foldAgentRows", "useAgentStream", "replyLabel", "timelineItems"], "run/record");
 match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark"], "run/trace");
-match(primitives, ui, Object.keys(ui).filter(name => name !== "Logo" && name !== "TangleKnot"), "primitives");
+// UI added these after 11.51.91, the oldest UI this package accepts. A named re-export of one would not link
+// there, and the release refuses a blanket re-export, so apps import them from @tangle-network/ui.
+const afterOldestUi = {
+  primitives: ["CODE_FIELD_ALPHABET", "CodeField", "CommandRow", "CopyChip", "DropdownMenuDetail", "ProductMark",
+    "TableCheck", "WorkspaceHeader", "modelMaker", "normalizeCode", "terminalTheme"],
+  utils: ["ixFillLayer", "ixTabBar"],
+};
+function bridged(canonical, entry, local = []) {
+  return Object.keys(canonical).filter(name => !local.includes(name) && !afterOldestUi[entry].includes(name));
+}
+for (const [entry, bridge] of [["primitives", primitives], ["utils", utils]]) {
+  for (const name of afterOldestUi[entry]) {
+    if (name in bridge) throw new Error('Packed ' + entry + '.' + name + ' would not link on the oldest supported UI');
+  }
+}
+match(primitives, ui, bridged(ui, "primitives", ["Logo", "TangleKnot"]), "primitives");
 match(root, ui, [
   "Heading", "PageHeader", "PageShell", "Card", "CardHeader", "CardContent",
   "CardFooter", "CardDescription", "CardTitle", "Table", "TableHeader",
@@ -50,8 +65,8 @@ match(root, ui, [
   "TerminalLine",
 ], "root");
 match(root, { TerminalDisplayLine: ui.TerminalLine }, ["TerminalDisplayLine"], "root");
-match(utils, canonicalUtils, Object.keys(canonicalUtils), "utils");
-match(root, canonicalUtils, Object.keys(canonicalUtils), "root");
+match(utils, canonicalUtils, bridged(canonicalUtils, "utils"), "utils");
+match(root, canonicalUtils, bridged(canonicalUtils, "utils"), "root");
 
 const entries = [
   ["chat", chat, canonicalChat, ["ChatMessage", "MessageAuthor", "isViewerMessage"]],

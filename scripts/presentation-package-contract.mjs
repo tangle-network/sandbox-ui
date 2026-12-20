@@ -44,11 +44,10 @@ async function loadPreviewStyles(page, port, emittedStyles) {
   }
 }
 
-export function presentationConsumerSpecs(manifest) {
+export function presentationConsumerSpecs(manifest, uiVersion = manifest.devDependencies["@tangle-network/ui"]) {
   return [
-    ...["@tangle-network/ui", "@tangle-network/brand"].map((name) =>
-      `${name}@${peerFloor(manifest.peerDependencies[name])}`,
-    ),
+    `@tangle-network/ui@${uiVersion}`,
+    `@tangle-network/brand@${peerFloor(manifest.peerDependencies["@tangle-network/brand"])}`,
     `tailwindcss@${peerFloor(manifest.devDependencies.tailwindcss)}`,
     `@types/react@${manifest.devDependencies["@types/react"]}`,
     `@types/react-dom@${manifest.devDependencies["@types/react-dom"]}`,

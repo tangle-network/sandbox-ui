@@ -445,8 +445,8 @@ function assertEntryUtilities({ consumerDir, css }) {
   const markers = [
     // sandbox-ui's own components.
     { owner: "@tangle-network/sandbox-ui", candidate: "w-[268px]", selector: ".w-\\[268px\\]" },
-    // ui's Dialog panel: the class that went missing when apps scanned only sandbox-ui.
-    { owner: "@tangle-network/ui", candidate: "translate-x-[-50%]", selector: ".translate-x-\\[-50\\%\\]" },
+    // The shared work reader writes this measure on both supported UI majors.
+    { owner: "@tangle-network/ui", candidate: "max-w-[72ch]", selector: ".max-w-\\[72ch\\]" },
   ];
   for (const { owner, candidate, selector } of markers) {
     for (const [pkg, js] of Object.entries(owners)) {

@@ -107,6 +107,16 @@ function FooterPicker() {
   )
 }
 
+/** Close History in the phone drawer, dismiss it and reopen. The choice follows the reader to desktop. */
+export const ControlledDisclosure: Story = {
+  args: base,
+  render: function Controlled(args) {
+    const [open, onOpenChange] = useState(true)
+    const navItems = NAV.map(item => item.id === "history" ? { ...item, open, onOpenChange } : item)
+    return <SidebarLayout {...args} navItems={navItems} />
+  },
+}
+
 /**
  * Desktop: the labeled rail. Its footer row is a `RailButton` menu trigger whose
  * `trailing` holds a value and a chevron, so a picker reads as one more rail row.

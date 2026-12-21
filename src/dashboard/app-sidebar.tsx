@@ -729,7 +729,7 @@ export function RailExpandable({
         }, <span className="truncate">{label}</span>)}
       </div>
       </RailTooltip>
-      <div ref={discloseRef} id={discloseId} className="grid transition-none" style={{ gridTemplateRows: open ? "1fr" : "0fr" }} data-open={open ? "true" : "false"}>
+      <div ref={discloseRef} id={discloseId} hidden={!open} data-open={open ? "true" : "false"}>
         <div className="min-h-0 overflow-hidden">
           <div className="flex flex-col gap-0.5 pl-3 pt-0.5">{open || everOpened ? list : null}</div>
         </div>

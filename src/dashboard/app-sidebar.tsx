@@ -566,7 +566,7 @@ export function RailExpandable({
               type="button"
               aria-label={name ? `Chat actions for ${name}` : "Chat actions"}
               className={cn(
-                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100 data-[state=open]:text-foreground data-[state=open]:opacity-100",
+                "absolute right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:text-foreground focus-visible:opacity-100 group-hover/sub:opacity-100 pointer-coarse:right-0 pointer-coarse:size-11 pointer-coarse:opacity-100 data-[state=open]:text-foreground data-[state=open]:opacity-100",
                 ixControl,
                 MOTION_CONTROL,
               )}

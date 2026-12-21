@@ -406,6 +406,9 @@ export interface RailExpandableProps {
   subItems?: RailExpandableSubItem[]
   loadSubItems?: () => Promise<RailExpandableSubItem[]>
   defaultOpen?: boolean
+  /** Control the labeled disclosure independently of the compact rail's temporary flyout. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   activeSubIds?: string[]
   emptyLabel?: string
   /**
@@ -473,14 +476,20 @@ function SubItemsSkeleton() {
 
 export function RailExpandable({
   icon: Icon, label, description, href, isActive, showLabel, subItems, loadSubItems,
-  activeSubIds, emptyLabel = "Nothing here yet", defaultOpen, presentation = "disclosure", onNavigate, LinkComponent, className, style,
+  activeSubIds, emptyLabel = "Nothing here yet", defaultOpen, open: controlledOpen, onOpenChange, presentation = "disclosure", onNavigate, LinkComponent, className, style,
 }: RailExpandableProps) {
   const group = presentation === "group" && !!showLabel
   const Link = LinkComponent ?? DefaultLink
-  const [open, setOpen] = React.useState((defaultOpen ?? false) || (presentation === "group" && !!showLabel))
+  const [localOpen, setLocalOpen] = React.useState((defaultOpen ?? false) || group)
+  const open = controlledOpen ?? localOpen
   const { items, loading, ensureLoaded } = useExpandableItems(subItems, loadSubItems)
-  React.useEffect(() => { if (defaultOpen || group) ensureLoaded() }, [defaultOpen, group, ensureLoaded])
-  const [everOpened, setEverOpened] = React.useState((defaultOpen ?? false) || group)
+  const [everOpened, setEverOpened] = React.useState(open || group)
+  React.useEffect(() => {
+    if (open || group) {
+      ensureLoaded()
+      setEverOpened(true)
+    }
+  }, [open, group, ensureLoaded])
   const discloseRef = React.useRef<HTMLDivElement>(null)
   const discloseId = React.useId()
   React.useEffect(() => {
@@ -686,14 +695,8 @@ export function RailExpandable({
     )
   }
   const toggle = () => {
-    setOpen((v) => {
-      const next = !v
-      if (next) {
-        ensureLoaded()
-        setEverOpened(true)
-      }
-      return next
-    })
+    if (controlledOpen === undefined) setLocalOpen(!open)
+    onOpenChange?.(!open)
   }
 
   return (
@@ -728,7 +731,7 @@ export function RailExpandable({
       </RailTooltip>
       <div ref={discloseRef} id={discloseId} className="grid transition-none" style={{ gridTemplateRows: open ? "1fr" : "0fr" }} data-open={open ? "true" : "false"}>
         <div className="min-h-0 overflow-hidden">
-          <div className="flex flex-col gap-0.5 pl-3 pt-0.5">{everOpened ? list : null}</div>
+          <div className="flex flex-col gap-0.5 pl-3 pt-0.5">{open || everOpened ? list : null}</div>
         </div>
       </div>
     </div>

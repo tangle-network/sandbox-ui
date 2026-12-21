@@ -77,6 +77,9 @@ export interface SidebarLayoutNavItem {
   emptyLabel?: string
   /** Start an `expandable` item expanded on mount (labeled rail). */
   defaultOpen?: boolean
+  /** Share a labeled section's state between the rail and the phone drawer. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   /** @see {@link RailExpandableProps.presentation}: `group` shows an `expandable` item as a heading with flush rows. */
   presentation?: "disclosure" | "group"
   badge?: number
@@ -353,6 +356,8 @@ function SidebarLayoutInner({
             loadSubItems={item.loadSubItems}
             activeSubIds={item.subActiveIds}
             emptyLabel={item.emptyLabel}
+            open={item.open}
+            onOpenChange={item.onOpenChange}
             defaultOpen={item.defaultOpen} presentation={item.presentation}
             onNavigate={onNavigate}
             LinkComponent={LinkComponent}

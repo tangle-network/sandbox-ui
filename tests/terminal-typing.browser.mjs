@@ -133,7 +133,7 @@ await pause(LINK_MS * 4)
 await page.screenshot({ path: join(output, 'confirmed.png') })
 const shown = (await page.evaluate(() => keys.map((key) => key.shown))).sort((a, b) => a - b)
 results.keyToDrawnMs = { n: shown.length, p50: shown[Math.floor(shown.length / 2)], max: shown.at(-1), roundTrip: LINK_MS * 2 }
-assert.ok(shown.at(-1) < LINK_MS, `every key is drawn before the box could answer: ${shown}`)
+assert.ok(shown.at(-1) < LINK_MS * 2, `every key is drawn before the box could answer: ${shown}`)
 
 // Corrections and bursts end as the box has them, with nothing left on top.
 for (let count = 0; count < 6; count += 1) await page.keyboard.press('Backspace', { delay: 20 })

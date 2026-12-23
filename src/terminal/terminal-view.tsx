@@ -139,6 +139,15 @@ export const DEFAULT_TERMINAL_THEME: TerminalTheme = {
 // Component
 // ---------------------------------------------------------------------------
 
+/** Without a GPU the browser draws WebGL on the CPU, slower than the DOM. */
+function drawsInSoftware(): boolean {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const names = gl?.getExtension("WEBGL_debug_renderer_info");
+  const renderer = names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : "";
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+}
+
 // The terminal parses the first write after a key at once and draws it in the
 // next frame, so output goes straight to it. An observer also replays the
 // source's resizes: it waits for the parser before it changes the grid.
@@ -312,10 +321,7 @@ export default function TerminalView({
     let webglCancelled = false;
     void (async () => {
       try {
-        // Without a GPU the browser draws WebGL in software, slower than the DOM.
-        const gpu = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-        if (!gpu) return;
-        gpu.getExtension("WEBGL_lose_context")?.loseContext();
+        if (drawsInSoftware()) return;
         const mod = await import("@xterm/addon-webgl");
         if (webglCancelled) return;
         try {

@@ -111,7 +111,7 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
         const lines = prompts.get(origin.before) ?? 0;
         prompts.delete(origin.before);
         prompts.set(origin.before, lines + 1);
-        if (prompts.size > MAX_PROMPTS) prompts.delete(prompts.values().next().value as string);
+        if (prompts.size > MAX_PROMPTS) prompts.delete(prompts.keys().next().value as string);
       }
     }
     if (closed && !guesses.length) echoing = closed = false;

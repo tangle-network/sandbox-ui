@@ -75,7 +75,8 @@ const server = createServer(async (req, res) => {
 // As the box does it: a shell starts on the upgrade that asks for one, or on the
 // first frame, which must be `init`; a later `init` changes nothing. The shell
 // outlives its connection, and the next one is sent all it ever wrote. `/host` is
-// the way in without the proxies, and nothing answers at `/gone`.
+// the way in without the proxies, but not to a shell opened through them, and
+// nothing answers at `/gone`.
 const shells = []
 const connections = []
 const running = new Map()
@@ -95,6 +96,9 @@ const sockets = new WebSocketServer({
   const send = (line) => later(() => socket.send(Buffer.from(line, 'base64')))
   const start = () => {
     const known = running.get(id)
+    if (known?.proxied && pathname.startsWith('/host/')) {
+      return later(() => socket.send(JSON.stringify({ type: 'error', message: 'not yours' })))
+    }
     shell = known?.shell ?? spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
     later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known) })))
     if (known) {
@@ -103,7 +107,7 @@ const sockets = new WebSocketServer({
       return
     }
     shells.push(pathname)
-    const mine = { shell, history: [], send }
+    const mine = { shell, history: [], send, proxied: pathname.startsWith('/terminals/') }
     running.set(id, mine)
     let rest = ''
     shell.stdout.on('data', (data) => {
@@ -362,6 +366,10 @@ assert.equal(await boxLine(), 'box$ echo long lived')
 assert.equal(await page.evaluate(() => resets), 0)
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('\nlong lived') && line() === 'box$')
+
+// A shell its host does not open for this address opens through the proxies.
+await promptAt('cold', '/host')
+assert.deepEqual(connections.slice(-2), ['/host/terminals/cold/ws', '/terminals/cold/ws'])
 
 results.newTerminalPromptMs.hostGone = await promptAt('far', '/gone')
 assert.deepEqual(connections.slice(-1), ['/terminals/far/ws'])

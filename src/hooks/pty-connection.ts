@@ -42,7 +42,7 @@ export async function dialEitherWay({
   if (!current()) return false;
   dropAddress(apiUrl, connectionId);
   if (!(await connect())) return false;
-  avoidHosts();
+  avoidHosts(apiUrl, connectionId);
   return true;
 }
 

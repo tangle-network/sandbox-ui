@@ -112,6 +112,8 @@ export const DIRECT_WITHIN_MS = 3_000;
 const AVOID_MS = 60_000;
 const EXPIRING_MS = 60_000;
 let avoidUntil = 0;
+/** Terminals the box does not open for the token of their address. */
+const refused = new Set<string>();
 
 /**
  * The terminal's address on its host, asked for once and kept until it nearly
@@ -124,8 +126,8 @@ export async function directAddress(
   connectionId: string,
   direct: DirectTerminal | undefined,
 ): Promise<TerminalAddress | null> {
-  if (!direct || performance.now() < avoidUntil) return null;
   const key = dialKey(apiUrl, connectionId);
+  if (!direct || refused.has(key) || performance.now() < avoidUntil) return null;
   const known = await addresses.get(key);
   if (known && known.expiresAt - Date.now() > EXPIRING_MS) return known;
   const asked = new Promise<TerminalAddress | null>((resolve) => {
@@ -145,8 +147,14 @@ export function dropAddress(apiUrl: string, connectionId: string): void {
   addresses.delete(dialKey(apiUrl, connectionId));
 }
 
+/** The host answered, and this terminal is not the address's to open. */
+export function refuseAddress(apiUrl: string, connectionId: string): void {
+  refused.add(dialKey(apiUrl, connectionId));
+}
+
 /** `apiUrl` answered where the host did not, so the network keeps us from it. */
-export function avoidHosts(): void {
+export function avoidHosts(apiUrl: string, connectionId: string): void {
+  if (refused.has(dialKey(apiUrl, connectionId))) return;
   avoidUntil = performance.now() + AVOID_MS;
 }
 
@@ -195,7 +203,7 @@ export function dialTerminal({
     let opened = false;
     socket.onopen = () => {
       opened = true;
-      if (direct && !host) avoidHosts();
+      if (direct && !host) avoidHosts(apiUrl, connectionId);
       redialMs = REDIAL_MS;
     };
     socket.onclose = () => {

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   DIRECT_WITHIN_MS,
   type DirectTerminal,
+  refuseAddress,
   takeDialed,
   type TerminalAddress,
   terminalSocket,
@@ -499,7 +500,8 @@ export function usePtySession({
           case 'error':
             if (transportReadyRef.current) return setError(frame.message);
             if (!options.address) return failProtocol(frame.message);
-            // A refusal here may be the address's; `apiUrl` decides.
+            // The refusal is the address's; `apiUrl` decides for the terminal.
+            refuseAddress(apiUrl, sessionId);
             ws.close();
             settle(false);
             return;
@@ -549,14 +551,10 @@ export function usePtySession({
           settle(false);
           return;
         }
-        // Lost the connection mid-session. The drain loop's own
-        // try/catch around `ws.send` rejects any batch that was in
-        // flight when the socket dropped; subsequent batches fall
-        // through to the HTTP path because `wsRef.current` was nulled
-        // above. Drop the connected flag and schedule a reconnect
-        // through the same SSE retry policy as the HTTP path — but
-        // only if this WS was still the active transport, otherwise
-        // we're an orphan from a torn-down connect cycle.
+        // Lost the connection mid-session. A batch being sent when the socket
+        // dropped was rejected by the drain loop; later input waits for the
+        // next connection. A socket that is no longer the active transport is
+        // an orphan of a torn-down connect cycle and restores nothing.
         if (
           protocolFailureRef.current ||
           !wasActive ||

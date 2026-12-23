@@ -96,6 +96,9 @@ export function terminalSocket(
 
 const dialed = new Map<string, WebSocket>();
 const REDIAL_MS = 5_000;
+const LONGEST_REDIAL_MS = 60_000;
+/** What a view has to mount and take a connection its caller let go of. */
+const TAKE_MS = 5_000;
 
 /**
  * Opens the connection of a terminal the person has not asked for yet, so the
@@ -105,8 +108,8 @@ const REDIAL_MS = 5_000;
  * environment it has at that moment.
  *
  * The connection is opened again if it drops while unused. Call the returned
- * function when the terminal is no longer likely; it leaves a connection that
- * a view has taken alone.
+ * function when the terminal is no longer likely, or as its view mounts: the
+ * connection closes a few seconds later unless a view took it.
  */
 export function dialTerminal({
   apiUrl,
@@ -118,25 +121,35 @@ export function dialTerminal({
   connectionId: string;
 }): () => void {
   const key = dialKey(apiUrl, connectionId);
-  let redial: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let mine: WebSocket | null = null;
+  let redialMs = REDIAL_MS;
+  let wanted = true;
   const dial = () => {
-    const socket = terminalSocket(apiUrl, connectionId, token);
-    if (!socket) return;
-    mine = socket;
+    mine = terminalSocket(apiUrl, connectionId, token);
+    if (!mine) return;
+    const socket = mine;
+    const former = dialed.get(key);
     dialed.set(key, socket);
+    former?.close();
+    socket.onopen = () => { redialMs = REDIAL_MS; };
     socket.onclose = () => {
       if (dialed.get(key) !== socket) return;
       dialed.delete(key);
-      redial = setTimeout(dial, REDIAL_MS);
+      if (!wanted) return;
+      timer = setTimeout(dial, redialMs);
+      redialMs = Math.min(redialMs * 2, LONGEST_REDIAL_MS);
     };
   };
   dial();
   return () => {
-    clearTimeout(redial);
-    if (!mine || dialed.get(key) !== mine) return;
-    dialed.delete(key);
-    mine.close();
+    wanted = false;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!mine || dialed.get(key) !== mine) return;
+      dialed.delete(key);
+      mine.close();
+    }, TAKE_MS);
   };
 }
 

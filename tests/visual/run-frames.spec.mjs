@@ -62,12 +62,3 @@ test('17 agents stream at 3 events per second for 60 seconds', async ({ page }, 
   await testInfo.attach('frame-metrics', { body: JSON.stringify(attempts), contentType: 'application/json' })
   expect(attempts.at(-1).held, JSON.stringify(attempts)).toBe(true)
 })
-  const live = await frames(page, BURST, 60_000)
-  await testInfo.attach('live', { body: await page.screenshot(), contentType: 'image/png' })
-  const slowdown = Math.max(1, still.p95 / 16.7)
-  const metrics = { crossOriginIsolated: true, ...live, still, slowdown: Math.round(slowdown * 100) / 100 }
-  console.log(JSON.stringify({ kind: 'run-frame-metrics', ...metrics }))
-  await testInfo.attach('frame-metrics', { body: JSON.stringify(metrics), contentType: 'application/json' })
-  expect(live.p95).toBeLessThanOrEqual(slowdown > 1 ? still.p95 + 16.7 : 16.7)
-  expect(live.maxLongTask).toBeLessThanOrEqual(50 * slowdown)
-})

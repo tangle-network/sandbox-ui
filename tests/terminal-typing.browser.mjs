@@ -84,6 +84,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done))
 const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 900, height: 480 }, recordVideo: { dir: output, size: { width: 900, height: 480 } } })
 const page = await context.newPage()
+page.on('pageerror', (error) => console.error(error))
 await page.goto(`http://127.0.0.1:${server.address().port}`)
 await page.evaluate(() => {
   const layer = () => document.querySelector('.xterm-local-echo')
@@ -103,7 +104,13 @@ await page.evaluate(() => {
   requestAnimationFrame(function sample() { drawn += layer()?.textContent ?? ''; requestAnimationFrame(sample) })
 })
 const pause = (ms) => page.waitForTimeout(ms)
-const settled = async (check, arg) => { await page.waitForFunction(check, arg, { timeout: 15_000 }); await pause(LINK_MS * 4) }
+const settled = async (check) => {
+  await page.waitForFunction(check, undefined, { timeout: 15_000 }).catch(async () => {
+    await page.screenshot({ path: join(output, 'stuck.png') })
+    assert.fail(`never held: ${check}\n${await page.evaluate(() => screenText())}`)
+  })
+  await pause(LINK_MS * 4)
+}
 const type = (text) => page.keyboard.type(text, { delay: 70 })
 const boxLine = () => page.evaluate(() => line())
 const results = {}

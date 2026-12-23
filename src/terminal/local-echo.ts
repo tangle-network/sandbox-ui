@@ -1,0 +1,250 @@
+import type { IBufferCell, IDisposable, Terminal } from "@xterm/xterm";
+
+/**
+ * Draws typed characters before the box answers, the way mosh does
+ * (https://mosh.org/mosh-paper.pdf, "speculative local echo"), so typing does
+ * not wait for the network round trip.
+ *
+ * A guess never enters the terminal's buffer: it is an overlay on the cells it
+ * covers, and the box's own output is always what remains. Nothing is drawn
+ * until the box has echoed a character on this line, or at a prompt with the
+ * same text it echoed at before. A password prompt echoes nothing, so what is
+ * typed there is never drawn.
+ */
+
+/** Below this round trip the box's own echo is already as fast as a guess. */
+const SHOW_ABOVE_MS = 20;
+/** A program that ignores a key leaves its guess on screen no longer than this. */
+const GIVE_UP_MS = 1_000;
+/** A full-screen program can move the cursor away and back while it repaints. */
+const REPAINT_MS = 40;
+/** Prompts whose echo was seen, newest last. */
+const MAX_PROMPTS = 16;
+
+/** One key's effect: `char` lands in `col` and the cursor ends in `cursor`. */
+interface Guess {
+  col: number;
+  char: string;
+  cursor: number;
+  typedAt: number;
+}
+
+const BACKSPACE = "\x7f";
+const isPrintable = (data: string) => data.length === 1 && data >= " " && data < "\x7f";
+const charOf = (cell: IBufferCell | undefined) => cell?.getChars() || " ";
+
+export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typed(data: string): void } {
+  const guesses: Guess[] = [];
+  const prompts = new Set<string>();
+  /** The box's cursor under the first guess, the text before it, and where typing began. */
+  let origin = { row: 0, col: 0, buffer: "normal", before: "", start: 0 };
+  /** The box echoes what is typed here. */
+  let echoing = false;
+  /** A key with an unknown effect was sent; its guesses stay until the box answers. */
+  let closed = false;
+  /** Keys went out unguessed, so the box's cursor is behind by an unknown amount. */
+  let behind = false;
+  let disputed = false;
+  let roundTrip = 0;
+  let drawn = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const layer = document.createElement("div");
+  layer.className = "xterm-local-echo";
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:8;white-space:pre";
+  (box.querySelector(".xterm-screen") ?? box).append(layer);
+
+  const cursor = () => {
+    const { active } = term.buffer;
+    return { row: active.baseY + active.cursorY, col: active.cursorX, buffer: active.type };
+  };
+  const lineAt = (row: number) => term.buffer.active.getLine(row);
+
+  const forget = () => {
+    guesses.length = 0;
+    echoing = closed = disputed = false;
+    clearTimeout(timer);
+    timer = undefined;
+    draw();
+  };
+
+  /** How many guesses the box has answered: -1 when its screen contradicts them. */
+  const confirmed = () => {
+    const at = cursor();
+    if (at.buffer !== origin.buffer) return -1;
+    const line = lineAt(origin.row);
+    const holds = (count: number) => {
+      const cells = new Map(guesses.slice(0, count).map(({ col, char }) => [col, char]));
+      return [...cells].every(([col, char]) => charOf(line?.getCell(col)) === char);
+    };
+    // The key that closed the line moved on; the line it left shows the guesses.
+    if (at.row !== origin.row) return closed && holds(guesses.length) ? guesses.length : -1;
+    for (let count = guesses.length; count > 0; count -= 1)
+      if (guesses[count - 1]?.cursor === at.col && holds(count)) return count;
+    return at.col === origin.col ? 0 : -1;
+  };
+
+  const settle = () => {
+    const count = guesses.length ? confirmed() : 0;
+    if (count < 0) {
+      if (!disputed) recheck(REPAINT_MS);
+      disputed = true;
+      return;
+    }
+    disputed = false;
+    if (count > 0) {
+      const last = guesses.splice(0, count).at(-1) as Guess;
+      const taken = performance.now() - last.typedAt;
+      roundTrip = roundTrip ? roundTrip * 0.8 + taken * 0.2 : taken;
+      origin.col = last.cursor;
+      echoing = true;
+      behind = false;
+      if (origin.before.trim()) {
+        prompts.delete(origin.before);
+        prompts.add(origin.before);
+        if (prompts.size > MAX_PROMPTS) prompts.delete(prompts.values().next().value as string);
+      }
+    }
+    if (closed && !guesses.length) echoing = closed = false;
+    recheck(GIVE_UP_MS);
+  };
+
+  function recheck(ms: number) {
+    clearTimeout(timer);
+    timer = undefined;
+    if (!guesses.length) return;
+    timer = setTimeout(() => {
+      const count = confirmed();
+      const oldest = guesses[0]?.typedAt ?? 0;
+      if (count > 0) settle();
+      else if (count < 0 || performance.now() - oldest >= GIVE_UP_MS) forget();
+      else recheck(GIVE_UP_MS);
+      draw();
+    }, ms);
+  }
+
+  const typed = (data: string) => {
+    if (closed) {
+      behind = data !== "\r";
+      return;
+    }
+    const last = guesses.at(-1);
+    const from = cursor();
+    const row = last ? origin.row : from.row;
+    const col = last ? last.cursor : from.col;
+    const line = lineAt(row);
+    const covered = new Set(guesses.map((guess) => guess.col));
+    // Text after the cursor would shift, which only the program can lay out.
+    const atEnd = [col, col + 1].every((next) => covered.has(next) || charOf(line?.getCell(next)) === " ");
+    const guessable = atEnd && term.buffer.active.baseY === term.buffer.active.viewportY;
+    if (!last && guessable) {
+      const before = line?.translateToString(false, 0, col) ?? "";
+      if (!echoing) origin = { ...from, before, start: col };
+      else origin = { ...origin, ...from };
+      if (!behind && prompts.has(before)) echoing = true;
+    }
+
+    const typedAt = performance.now();
+    if (guessable && isPrintable(data) && col < term.cols - 1) {
+      guesses.push({ col, char: data, cursor: col + 1, typedAt });
+    } else if (guessable && data === BACKSPACE && echoing && col > origin.start) {
+      guesses.push({ col: col - 1, char: " ", cursor: col - 1, typedAt });
+    } else {
+      closed = true;
+      behind = data !== "\r";
+      return;
+    }
+    if (!timer) recheck(GIVE_UP_MS);
+    draw();
+  };
+
+  function draw() {
+    if (!echoing || !guesses.length || roundTrip <= SHOW_ABOVE_MS) {
+      if (drawn) layer.replaceChildren();
+      drawn = false;
+      return;
+    }
+    const line = lineAt(origin.row);
+    const under = line?.getCell(origin.col);
+    const beside = origin.col > 0 ? line?.getCell(origin.col - 1) : undefined;
+    // Some programs hide the cursor and draw their own as a reversed cell.
+    const ownCaret = under?.isInverse() !== 0;
+    const { width, height } = layer.getBoundingClientRect();
+    const cell = { width: width / term.cols, height: height / term.rows };
+    const end = (guesses.at(-1) as Guess).cursor;
+    // The box's cursor still stands at the origin, so its cell is covered too.
+    const cells = new Map([origin.col, end].map((col) => [col, charOf(line?.getCell(col))]));
+    for (const { col, char } of guesses) cells.set(col, char);
+    const theme = term.options.theme ?? {};
+    const top = (origin.row - term.buffer.active.viewportY) * cell.height;
+    layer.replaceChildren(
+      ...[...cells].map(([col, char]) => {
+        const caret = col === end;
+        const own = line?.getCell(col);
+        // New text continues the style of the text before it.
+        const text = caret && ownCaret ? under : char === " " ? own : beside;
+        const back = caret && ownCaret ? under : own?.isInverse() ? beside : own;
+        const drawnCell = document.createElement("span");
+        drawnCell.textContent = char;
+        Object.assign(drawnCell.style, {
+          position: "absolute",
+          left: `${col * cell.width}px`,
+          top: `${top}px`,
+          width: `${cell.width}px`,
+          height: `${cell.height}px`,
+          lineHeight: `${cell.height}px`,
+          fontFamily: term.options.fontFamily ?? "monospace",
+          fontSize: `${term.options.fontSize}px`,
+          fontWeight: text?.isBold() ? "bold" : "normal",
+          color: colorOf(term, text, "fg") ?? theme.foreground ?? "",
+          background: colorOf(term, back, "bg") ?? theme.background ?? "",
+          boxShadow: caret && !ownCaret ? `inset 1px 0 ${theme.cursor ?? theme.foreground}` : "none",
+        });
+        return drawnCell;
+      }),
+    );
+    drawn = true;
+  }
+
+  const listeners = [
+    term.onWriteParsed(settle),
+    // The confirmed cell and its overlay change in the same frame.
+    term.onRender(() => {
+      if (drawn || guesses.length) draw();
+    }),
+    term.onResize(forget),
+    term.buffer.onBufferChange(forget),
+  ];
+  return {
+    typed,
+    dispose() {
+      clearTimeout(timer);
+      for (const listener of listeners) listener.dispose();
+      layer.remove();
+    },
+  };
+}
+
+const ANSI = [
+  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
+] as const;
+
+/** A cell's own color as CSS, or undefined for the theme's default. */
+function colorOf(term: Terminal, cell: IBufferCell | undefined, side: "fg" | "bg"): string | undefined {
+  if (!cell) return undefined;
+  const swapped = cell.isInverse() !== 0;
+  const foreground = (side === "fg") !== swapped;
+  const value = foreground ? cell.getFgColor() : cell.getBgColor();
+  if (foreground ? cell.isFgRGB() : cell.isBgRGB()) return `#${value.toString(16).padStart(6, "0")}`;
+  if (foreground ? cell.isFgPalette() : cell.isBgPalette()) {
+    const name = ANSI[value];
+    if (name) return term.options.theme?.[name];
+    if (value >= 232) return `rgb(${Array(3).fill((value - 232) * 10 + 8).join()})`;
+    const level = (step: number) => (step ? step * 40 + 55 : 0);
+    const cube = value - 16;
+    return `rgb(${level(Math.floor(cube / 36))},${level(Math.floor(cube / 6) % 6)},${level(cube % 6)})`;
+  }
+  return swapped ? term.options.theme?.[foreground ? "foreground" : "background"] : undefined;
+}

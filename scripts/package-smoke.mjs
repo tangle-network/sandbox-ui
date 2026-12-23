@@ -175,6 +175,9 @@ try {
       "--ignore-scripts",
       "--no-audit",
       "--no-fund",
+      // A release runner's shared npm cache can name a file its cleanup removed, and npm then fails the install.
+      "--cache",
+      join(workdir, "npm-cache"),
       tarballPath,
       `@tangle-network/agent-interface@${expectedAgentInterfaceVersion}`,
       "react@19",

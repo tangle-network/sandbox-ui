@@ -152,13 +152,18 @@ export const DEFAULT_TERMINAL_THEME: TerminalTheme = {
 // Component
 // ---------------------------------------------------------------------------
 
-/** Without a GPU the browser draws WebGL on the CPU, slower than the DOM. */
+let softwareDrawn: boolean | undefined;
+
+/** Without a GPU the browser draws WebGL on the CPU, slower than the DOM. The
+ *  answer holds for the page, and asking takes a WebGL context of its own. */
 function drawsInSoftware(): boolean {
+  if (softwareDrawn !== undefined) return softwareDrawn;
   const gl = document.createElement("canvas").getContext("webgl2");
   const names = gl?.getExtension("WEBGL_debug_renderer_info");
   const renderer = names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : "";
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+  softwareDrawn = /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+  return softwareDrawn;
 }
 
 // The terminal parses the first write after a key at once and draws it in the

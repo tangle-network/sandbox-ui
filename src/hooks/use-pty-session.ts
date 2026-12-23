@@ -1,5 +1,6 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { takeDialed, terminalSocket } from '../terminal/dial';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -83,87 +84,8 @@ function createEmptyBatch(): PendingBatch {
  */
 const WS_READY_TIMEOUT_MS = 10000;
 
-/** Convert an http(s) base URL into the matching ws(s) URL. */
-function toWsUrl(
-  apiUrl: string,
-  sessionId: string,
-  defaultShell?: { cols: number; rows: number },
-): string | null {
-  try {
-    const base = typeof window !== 'undefined' ? window.location.href : undefined;
-    const url = new URL(`${apiUrl}/terminals/${sessionId}/ws`, base);
-    if (url.protocol === 'https:') url.protocol = 'wss:';
-    else if (url.protocol === 'http:') url.protocol = 'ws:';
-    else return null;
-    if (defaultShell) {
-      url.searchParams.set('cols', String(defaultShell.cols));
-      url.searchParams.set('rows', String(defaultShell.rows));
-      url.searchParams.set('defaultShell', '1');
-    }
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Encode the bearer token as a WebSocket subprotocol identifier.
- *
- * Browsers cannot set the `Authorization` header on a WebSocket
- * upgrade. The naive workaround — putting the token in a query
- * parameter — is a real security risk: query strings are routinely
- * captured in edge-proxy access logs, browser DevTools network
- * panels, referrer headers on internal links, and log-aggregation
- * systems where they may be retained for years. Move the token to
- * `Sec-WebSocket-Protocol` instead, which is a request *header* and
- * is treated like other auth headers by the same systems (i.e. not
- * surfaced in URL-shaped logs).
- *
- * Per RFC 7230 a subprotocol identifier is a `token`, which excludes
- * `+`, `/`, and `=`. Bearer tokens minted by the sandbox API are
- * not guaranteed to satisfy that grammar, so we base64url-encode the
- * value first. The matching server reverses the encoding before
- * validating.
- *
- * The credential is offered alongside {@link TERMINAL_WS_ECHO_SUBPROTOCOL}.
- * A server must never echo `bearer.<…>` — that would put the live credential
- * in a response header — so it selects the marker instead. The marker is
- * required, not decorative: Chrome fails a handshake with "Sent non-empty
- * 'Sec-WebSocket-Protocol' header but no response was received" when the
- * client offered subprotocols and the server selected none, so a
- * credential-only offer can never complete against a correct server.
- */
-const BEARER_SUBPROTOCOL_PREFIX = 'bearer.';
-
-/**
- * Non-credential subprotocol the server echoes into the 101 to satisfy the
- * client's subprotocol negotiation. Must match the value the backends select
- * (`TERMINAL_WS_ECHO_SUBPROTOCOL` in sandbox-api / the sidecar's
- * `ws-subprotocol-auth`).
- */
-const TERMINAL_WS_ECHO_SUBPROTOCOL = 'tangle.terminal.v1';
-
-function toBearerSubprotocol(token: string): string | null {
-  if (typeof btoa === 'undefined') return null;
-  let encoded: string;
-  try {
-    encoded = btoa(token);
-  } catch {
-    // `btoa` rejects strings whose characters exceed U+00FF. Bearer
-    // tokens minted by the sandbox API are ASCII, so this branch is
-    // not expected in production; surrender so the caller falls
-    // back to HTTP+SSE rather than opening a malformed WS.
-    return null;
-  }
-  // base64url: drop padding, swap `+`/`/` for `-`/`_`.
-  return `${BEARER_SUBPROTOCOL_PREFIX}${encoded
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')}`;
-}
-
-const DEFAULT_TERMINAL_COLS = 80;
-const DEFAULT_TERMINAL_ROWS = 24;
+/** The size a new terminal starts its shell at: that of the last one fitted. */
+const lastGrid = { cols: 80, rows: 24 };
 
 function createTerminalConnectionId(): string {
   const cryptoApi = globalThis.crypto;
@@ -263,8 +185,8 @@ export function usePtySession({
   // start an automatic reconnect loop. The caller can explicitly reconnect
   // after the server and client protocol versions have been reconciled.
   const protocolFailureRef = useRef(false);
-  const colsRef = useRef(DEFAULT_TERMINAL_COLS);
-  const rowsRef = useRef(DEFAULT_TERMINAL_ROWS);
+  const colsRef = useRef(lastGrid.cols);
+  const rowsRef = useRef(lastGrid.rows);
 
   // Active WebSocket, if the WS transport won the race in `connect`.
   // Null when running on the SSE+POST fallback.
@@ -421,30 +343,17 @@ export function usePtySession({
       }
       // Starting a plain shell during upgrade removes the init-frame round trip.
       // Exact interactive sessions must authenticate their control claim in init.
-      const wsUrl = toWsUrl(
-        apiUrl,
-        sessionId,
-        options.initOnOpen && !exactAttachRequiredRef.current
-          ? { cols: colsRef.current, rows: rowsRef.current }
-          : undefined,
-      );
-      if (!wsUrl) {
-        resolve(false);
-        return;
-      }
-      const subprotocol = toBearerSubprotocol(tokenRef.current);
-      if (!subprotocol) {
-        resolve(false);
-        return;
-      }
-
-      let ws: WebSocket;
-      try {
-        // Pass the bearer token in the WebSocket subprotocol header
-        // rather than the URL query string. See `toBearerSubprotocol`
-        // for the encoding contract and the security rationale.
-        ws = new WebSocket(wsUrl, [TERMINAL_WS_ECHO_SUBPROTOCOL, subprotocol]);
-      } catch {
+      const plain = options.initOnOpen && !exactAttachRequiredRef.current;
+      const dialed = plain ? takeDialed(apiUrl, sessionId) : undefined;
+      const ws =
+        dialed ??
+        terminalSocket(
+          apiUrl,
+          sessionId,
+          tokenRef.current,
+          plain ? { cols: colsRef.current, rows: rowsRef.current } : undefined,
+        );
+      if (!ws) {
         resolve(false);
         return;
       }
@@ -494,7 +403,7 @@ export function usePtySession({
         settle(false);
       };
 
-      ws.onopen = () => {
+      const onOpen = () => {
         opened = true;
         // If `pendingWsRef` no longer points at us, this WS was
         // cleaned up while handshaking and a newer connect cycle has
@@ -548,6 +457,7 @@ export function usePtySession({
         if (protocolFailureRef.current) return;
         wsRef.current = ws;
       };
+      ws.onopen = onOpen;
 
       ws.onmessage = (ev) => {
         if (!mountedRef.current || !isCurrentSocket()) return;
@@ -688,6 +598,9 @@ export function usePtySession({
           }, 1000);
         }
       };
+
+      // A socket dialed ahead has no `open` event left to give.
+      if (dialed?.readyState === WebSocket.OPEN) onOpen();
     });
   }, [apiUrl, rejectPendingInput]);
 
@@ -974,11 +887,18 @@ export function usePtySession({
   // -- Resize terminal -------------------------------------------------------
 
   const resizeTerminal = useCallback(async (cols: number, rows: number) => {
-    if (cols > 0) colsRef.current = cols;
-    if (rows > 0) rowsRef.current = rows;
+    if (cols > 0) lastGrid.cols = colsRef.current = cols;
+    if (rows > 0) lastGrid.rows = rowsRef.current = rows;
 
     const sid = sessionIdRef.current;
     if (!sid || cols <= 0 || rows <= 0) return;
+
+    if (pendingWsRef.current || (wsRef.current && !transportReadyRef.current)) {
+      // Not ready: the init frame carries colsRef/rowsRef, the server refuses
+      // any other frame before `ready`, and there is no REST session to PATCH.
+      geometryPendingRef.current = true;
+      return;
+    }
 
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
@@ -990,13 +910,6 @@ export function usePtySession({
         // Fall through to the HTTP path so the resize is still applied.
         console.warn('Terminal resize over WS failed; falling back to HTTP', err);
       }
-    }
-
-    if (pendingWsRef.current) {
-      // Handshake in flight: the init frame sent on open carries
-      // colsRef/rowsRef, and there is no REST session to PATCH yet.
-      geometryPendingRef.current = true;
-      return;
     }
 
     if (exactAttachRequiredRef.current) {

@@ -2,6 +2,7 @@
 //   node tests/terminal-typing.browser.mjs <output directory>
 // It checks that a key is drawn before the box answers, and that what stays on
 // screen is only what the box sent: passwords, corrections, full-screen programs.
+// Then it opens a terminal dialed ahead and one that was not.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises'
@@ -13,6 +14,8 @@ import { pathToFileURL } from 'node:url'
 const output = resolve(process.argv[2] ?? 'test-results/terminal-typing')
 /** Each way, so a round trip is about twice this. */
 const LINK_MS = 60
+/** What the proxies between a browser and a box take to accept a connection. */
+const HANDSHAKE_MS = 600
 const host = createRequire(resolve('package.json'))
 const { build } = await import(pathToFileURL(host.resolve('vite')))
 const { chromium } = host('playwright')
@@ -48,10 +51,14 @@ await writeFile(join(root, 'index.html'), '<!doctype html><style>body{margin:0;b
 await writeFile(join(root, 'page.jsx'), `
 import { createRoot } from 'react-dom/client'
 import { Terminal } from '@xterm/xterm'
-import TerminalView from '${resolve('src/terminal/terminal-view.tsx')}'
+import { TerminalView, dialTerminal } from '${resolve('src/terminal/index.ts')}'
 const open = Terminal.prototype.open
 Terminal.prototype.open = function (box) { window.term = this; return open.call(this, box) }
-createRoot(document.getElementById('app')).render(<TerminalView apiUrl={location.origin} token="local" connectionId="typing" isActive />)
+const root = createRoot(document.getElementById('app'))
+const box = { apiUrl: location.origin, token: 'local' }
+window.show = (id) => root.render(<TerminalView key={id} {...box} connectionId={id} isActive />)
+window.dial = (id) => dialTerminal({ ...box, connectionId: id })
+show('typing')
 `)
 await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist' } })
 
@@ -63,21 +70,41 @@ const server = createServer(async (req, res) => {
     res.end(body)
   } catch { res.writeHead(404).end() }
 })
-new WebSocketServer({ server }).on('connection', (socket) => {
-  const shell = spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
+// As the box does it: a shell starts on the upgrade that asks for one, or on the
+// first frame, which must be `init`; a later `init` changes nothing.
+const shells = []
+const connections = []
+new WebSocketServer({
+  server,
+  verifyClient: (_, accept) => setTimeout(() => accept(true), HANDSHAKE_MS),
+  handleProtocols: () => 'tangle.terminal.v1',
+}).on('connection', (socket, request) => {
+  const { pathname, searchParams } = new URL(request.url, 'http://localhost')
+  connections.push(pathname)
+  let shell
   const later = (act) => setTimeout(() => socket.readyState === 1 && act(), LINK_MS)
-  later(() => socket.send(JSON.stringify({ type: 'ready' })))
-  let rest = ''
-  shell.stdout.on('data', (data) => {
-    const lines = (rest + data).split('\n')
-    rest = lines.pop()
-    for (const line of lines) later(() => socket.send(Buffer.from(line, 'base64')))
-  })
+  const start = () => {
+    shells.push(pathname)
+    shell = spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
+    later(() => socket.send(JSON.stringify({ type: 'ready' })))
+    let rest = ''
+    shell.stdout.on('data', (data) => {
+      const lines = (rest + data).split('\n')
+      rest = lines.pop()
+      for (const line of lines) later(() => socket.send(Buffer.from(line, 'base64')))
+    })
+  }
+  if (searchParams.has('defaultShell')) start()
   socket.on('message', (raw) => {
-    const { data, cols, rows } = JSON.parse(raw)
-    later(() => shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`))
+    const { type, data, cols, rows } = JSON.parse(raw)
+    later(() => {
+      if (!shell && type !== 'init') return socket.close(1008, 'init required')
+      if (!shell) start()
+      else if (type === 'init') return
+      shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
+    })
   })
-  socket.on('close', () => shell.kill())
+  socket.on('close', () => shell?.kill())
 })
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
 
@@ -225,6 +252,29 @@ await settled(() => term.buffer.active.type === 'normal' && line() === 'box$')
 await page.keyboard.type(`stty -opost; printf 'ab\\ncd\\r\\n'; stty opost`)
 await page.keyboard.press('Enter')
 await settled(() => /(^|\n)ab *\n  cd/.test(screenText()))
+
+// A terminal dialed ahead shows its prompt without the wait for a handshake, at
+// the right size, and starts no shell before it is shown.
+const promptIn = (id) => page.evaluate(async (id) => {
+  const from = performance.now()
+  window.term = undefined
+  show(id)
+  while (!window.term || !line().startsWith('box$')) await new Promise(requestAnimationFrame)
+  return performance.now() - from
+}, id)
+await page.evaluate(() => dial('ahead'))
+await pause(HANDSHAKE_MS + LINK_MS * 4)
+assert.deepEqual(shells, ['/terminals/typing/ws'], 'a dial alone starts no shell')
+results.newTerminalPromptMs = { dialedAhead: await promptIn('ahead'), notDialed: await promptIn('cold') }
+assert.deepEqual(connections, ['typing', 'ahead', 'cold'].map((id) => `/terminals/${id}/ws`), 'the view takes the connection already open')
+assert.ok(results.newTerminalPromptMs.notDialed > HANDSHAKE_MS)
+await promptIn('typing')
+await page.evaluate(() => { window.cancel = dial('unused') })
+await page.evaluate(() => cancel())
+await promptIn('unused')
+await type('stty size')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes(`\n${term.rows} ${term.cols}`))
 
 await context.close()
 await browser.close()

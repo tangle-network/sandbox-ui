@@ -19,6 +19,8 @@ Run the complete gate without snapshot updates before pushing.
 New stories fail comparison until their screenshots are reviewed and added.
 The regular test command never updates snapshots.
 
+`pnpm test:frames` times the live workflow graph while 17 agents stream, and `pnpm test:typing` types in a terminal over a slow link. The release runs both on a machine that runs nothing else: on a busy host the times are the host’s.
+
 Every rendered story and flow fails on runtime errors, console errors, external requests, or document overflow above 1 CSS pixel.
 The shared guard runs before capture and again after screenshots while the browser remains open.
 Context request events detect redirects and service workers that bypass request routing.

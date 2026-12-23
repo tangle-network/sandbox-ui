@@ -7,8 +7,8 @@ import type { IBufferCell, IDisposable, Terminal } from "@xterm/xterm";
  *
  * A guess never enters the terminal's buffer: it is an overlay on the cells it
  * covers, and the box's own output is always what remains. Nothing is drawn
- * until the box has echoed a character on this line, or at a prompt with the
- * same text it echoed at before. A password prompt echoes nothing, so what is
+ * until the box has echoed a character on this line, or at a prompt whose text
+ * it echoed at on earlier lines. A password prompt echoes nothing, so what is
  * typed there is never drawn.
  */
 
@@ -20,6 +20,9 @@ const GIVE_UP_MS = 1_000;
 const REPAINT_MS = 40;
 /** Prompts whose echo was seen, newest last. */
 const MAX_PROMPTS = 16;
+/** Lines a prompt must have echoed on before its next one is drawn unseen. A
+ *  script can ask for a secret with words it asked something else with. */
+const SEEN_LINES = 2;
 
 /** One key's effect: `char` lands in `col` and the cursor ends in `cursor`. */
 interface Guess {
@@ -35,7 +38,10 @@ const charOf = (cell: IBufferCell | undefined) => cell?.getChars() || " ";
 
 export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typed(data: string): void } {
   const guesses: Guess[] = [];
-  const prompts = new Set<string>();
+  /** For each prompt, the lines it echoed on. */
+  const prompts = new Map<string, number>();
+  /** This line's echo is already counted for its prompt. */
+  let counted = false;
   /** The box's cursor under the first guess, the text before it, and where typing began. */
   let origin = { row: 0, col: 0, buffer: "normal", before: "", start: 0 };
   /** The box echoes what is typed here. */
@@ -100,10 +106,12 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
       origin.col = last.cursor;
       echoing = true;
       behind = false;
-      if (origin.before.trim()) {
+      if (origin.before.trim() && !counted) {
+        counted = true;
+        const lines = prompts.get(origin.before) ?? 0;
         prompts.delete(origin.before);
-        prompts.add(origin.before);
-        if (prompts.size > MAX_PROMPTS) prompts.delete(prompts.values().next().value as string);
+        prompts.set(origin.before, lines + 1);
+        if (prompts.size > MAX_PROMPTS) prompts.delete(prompts.keys().next().value as string);
       }
     }
     if (closed && !guesses.length) echoing = closed = false;
@@ -118,13 +126,18 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
       const count = confirmed();
       const oldest = guesses[0]?.typedAt ?? 0;
       if (count > 0) settle();
-      else if (count < 0 || performance.now() - oldest >= GIVE_UP_MS) forget();
+      else if (count < 0 || performance.now() - oldest >= GIVE_UP_MS) {
+        // This prompt did not echo after all, so its next one is not trusted.
+        prompts.delete(origin.before);
+        forget();
+      }
       else recheck(GIVE_UP_MS);
       draw();
     }, ms);
   }
 
   const typed = (data: string) => {
+    if (data === "\r") counted = false;
     if (closed) {
       behind = data !== "\r";
       return;
@@ -140,9 +153,12 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     const guessable = atEnd && term.buffer.active.baseY === term.buffer.active.viewportY;
     if (!last && guessable) {
       const before = line?.translateToString(false, 0, col) ?? "";
+      // The cursor can reach another prompt with no Enter from here: a second
+      // viewer's command, an agent at the same shell.
+      if (from.row !== origin.row || !before.startsWith(origin.before)) echoing = false;
       if (!echoing) origin = { ...from, before, start: col };
       else origin = { ...origin, ...from };
-      if (!behind && prompts.has(before)) echoing = true;
+      if (!behind && (prompts.get(before) ?? 0) >= SEEN_LINES) echoing = true;
     }
 
     const typedAt = performance.now();

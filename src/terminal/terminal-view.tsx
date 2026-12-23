@@ -426,8 +426,11 @@ export default function TerminalView({
   // Handle visibility changes from tab switches
   useEffect(() => {
     if (!observing && isActive && termRef.current && fitAddonRef.current) {
-      termRef.current.focus();
-      const frame = requestAnimationFrame(() => fitAddonRef.current?.fit());
+      // After the click that showed this terminal, which moves focus itself.
+      const frame = requestAnimationFrame(() => {
+        fitAddonRef.current?.fit();
+        termRef.current?.focus();
+      });
       return () => cancelAnimationFrame(frame);
     }
   }, [isActive, observing]);

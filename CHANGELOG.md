@@ -1,3 +1,10 @@
+## 12.0.1
+
+- `TerminalView` draws a typed character in the next frame instead of waiting for the box to echo it. The box's own output always replaces the guess. Nothing is drawn until the box has echoed on that line or prompt, so a hidden password stays hidden, and full-screen programs that answer keys their own way are never guessed.
+- Terminal output goes straight to the terminal instead of waiting for an extra frame, and a browser without a GPU draws with the DOM, which repaints three times faster than WebGL in software.
+- Ctrl+L reaches the program. It used to clear the screen locally and send Enter, which ran a half-typed command and submitted an agent's prompt.
+- A bare line feed keeps its column, as in other terminals. A terminal that becomes active takes the keyboard after the click that showed it.
+
 ## 12.0.0
 
 - **Breaking: the `/chat` thinking picker is removed.** `ReasoningLevelPicker`, `ReasoningLevel`, `ReasoningLevelOption`, `ReasoningLevelPickerProps`, `DEFAULT_REASONING_LEVEL_OPTIONS` and `HARNESS_REASONING_OPTIONS` are gone. Use `ThinkingPicker` from `@tangle-network/ui/chat`: pass the coding agent and model, and it offers the levels they take by the agent's own names. The type is `'auto' | ReasoningEffort` from `@tangle-network/agent-interface`. Everything else is unchanged from 11.0.47.

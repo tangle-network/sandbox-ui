@@ -73,12 +73,14 @@ const server = createServer(async (req, res) => {
 // As the box does it: a shell starts on the upgrade that asks for one, or on the
 // first frame, which must be `init`; a later `init` changes nothing.
 const shells = []
+const connections = []
 new WebSocketServer({
   server,
   verifyClient: (_, accept) => setTimeout(() => accept(true), HANDSHAKE_MS),
   handleProtocols: () => 'tangle.terminal.v1',
 }).on('connection', (socket, request) => {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost')
+  connections.push(pathname)
   let shell
   const later = (act) => setTimeout(() => socket.readyState === 1 && act(), LINK_MS)
   const start = () => {
@@ -264,7 +266,7 @@ await page.evaluate(() => dial('ahead'))
 await pause(HANDSHAKE_MS + LINK_MS * 4)
 assert.deepEqual(shells, ['/terminals/typing/ws'], 'a dial alone starts no shell')
 results.newTerminalPromptMs = { dialedAhead: await promptIn('ahead'), notDialed: await promptIn('cold') }
-assert.ok(results.newTerminalPromptMs.dialedAhead < HANDSHAKE_MS, `a prompt without the handshake: ${JSON.stringify(results.newTerminalPromptMs)}`)
+assert.deepEqual(connections, ['typing', 'ahead', 'cold'].map((id) => `/terminals/${id}/ws`), 'the view takes the connection already open')
 assert.ok(results.newTerminalPromptMs.notDialed > HANDSHAKE_MS)
 await promptIn('typing')
 await page.evaluate(() => { window.cancel = dial('unused') })

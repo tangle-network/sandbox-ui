@@ -7,7 +7,7 @@ import { cn } from "../lib/utils";
 interface AnchoredPopoverProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Element the popover positions against (usually the trigger's wrapper). */
   anchorRef: React.RefObject<HTMLElement | null>;
-  /** Side the popover opens toward, relative to the anchor. */
+  /** Side the popover opens toward, relative to the anchor, unless only the other side has room for it. */
   side: "top" | "bottom";
   children: React.ReactNode;
   className?: string;
@@ -19,7 +19,8 @@ interface AnchoredPopoverProps extends React.HTMLAttributes<HTMLDivElement> {
  * inline `position:absolute` panel gets clipped by the strip's overflow and
  * loses hit-testing to later stacking contexts — portaling to `document.body`
  * with viewport-fixed coordinates sidesteps both. Position tracks the anchor
- * on scroll/resize while open; callers keep ownership of open state, outside
+ * on scroll/resize while open, and it scrolls inside itself when neither side
+ * holds all of it. Callers keep ownership of open state, outside
  * clicks (pass the returned node to `useClickOutside` extras), and contents.
  */
 export const AnchoredPopover = React.forwardRef<HTMLDivElement, AnchoredPopoverProps>(
@@ -37,16 +38,22 @@ export const AnchoredPopover = React.forwardRef<HTMLDivElement, AnchoredPopoverP
       if (!anchor) return;
       const rect = anchor.getBoundingClientRect();
       const width = innerRef.current?.offsetWidth ?? 0;
+      const height = innerRef.current?.scrollHeight ?? 0;
       const margin = 8;
+      const above = rect.top - 2 * margin;
+      const below = window.innerHeight - rect.bottom - 2 * margin;
+      const upward = side === "top" ? height <= above || above >= below : height > below && above > below;
+      const room = Math.max(0, upward ? above : below);
       const left = Math.max(
         margin,
         Math.min(rect.left, window.innerWidth - width - margin),
       );
-      setPosition(
-        side === "top"
-          ? { left, bottom: window.innerHeight - rect.top + margin }
-          : { left, top: rect.bottom + margin },
-      );
+      setPosition({
+        left,
+        ...(upward ? { bottom: window.innerHeight - rect.top + margin } : { top: rect.bottom + margin }),
+        maxHeight: room,
+        ...(height > room && { overflowY: "auto" }),
+      });
     }, [anchorRef, side]);
 
     React.useLayoutEffect(() => {
@@ -54,7 +61,11 @@ export const AnchoredPopover = React.forwardRef<HTMLDivElement, AnchoredPopoverP
       window.addEventListener("resize", place);
       // Capture-phase so scrolls inside nested containers reposition too.
       window.addEventListener("scroll", place, true);
+      // Rows that arrive after it opens can outgrow the side it chose.
+      const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+      if (innerRef.current) grown?.observe(innerRef.current);
       return () => {
+        grown?.disconnect();
         window.removeEventListener("resize", place);
         window.removeEventListener("scroll", place, true);
       };

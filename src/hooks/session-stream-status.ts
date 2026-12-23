@@ -25,7 +25,9 @@ function initialStatus(sessionId: string): SessionStatus {
 }
 
 export function errorStatus(err: unknown, fallback: string) {
-  return { error: err instanceof Error ? err.message : fallback, errorCode: err instanceof SessionStreamError ? err.code : null };
+  // fetch rejects with a TypeError when no answer came; its text is the browser's own.
+  const message = err instanceof TypeError ? 'The sandbox could not be reached.' : err instanceof Error ? err.message : fallback;
+  return { error: message, errorCode: err instanceof SessionStreamError ? err.code : null };
 }
 
 export function useSessionStatus(sessionId: string) {

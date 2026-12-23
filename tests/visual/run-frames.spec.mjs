@@ -29,7 +29,19 @@ async function frames(page, url, ms) {
   }), ms)
 }
 
-test('17 agents stream at 3 events per second for 60 seconds', async ({ page }, testInfo) => {
+/** The page's longest task, in ms its main thread ran on a CPU while `run` went on. */
+async function longestTask(browser, page, run) {
+  await browser.startTracing(page, { categories: ['toplevel', '__metadata'] })
+  const measured = await run()
+  const { traceEvents } = JSON.parse(await browser.stopTracing())
+  const thread = ({ pid, tid }) => `${pid} ${tid}`
+  const mains = new Set(traceEvents.filter(e => e.name === 'thread_name' && e.args.name === 'CrRendererMain').map(thread))
+  const tasks = traceEvents.filter(e => e.name.endsWith('RunTask') && mains.has(thread(e)) && e.tdur !== undefined).map(e => e.tdur / 1000)
+  expect(tasks.length, 'the trace holds the main thread’s tasks').toBeGreaterThan(measured.frameCount / 2)
+  return { ...measured, maxTaskCpu: Math.max(...tasks) }
+}
+
+test('17 agents stream at 3 events per second for 60 seconds', async ({ browser, page }, testInfo) => {
   test.setTimeout(360_000)
   await page.setViewportSize({ width: 1280, height: 900 })
   // HR-Time coarsens non-isolated clocks to 100µs plus jitter, enough to report
@@ -42,19 +54,21 @@ test('17 agents stream at 3 events per second for 60 seconds', async ({ page }, 
   })
   // A shared host can be too busy to paint even a still page at 60Hz; then frame intervals measure the host, not the
   // stream (the same build measured p95 33, 50 and 83ms on three loaded runs). The same graph held still on the same
-  // host is the baseline. Where it paints at 60Hz the budgets are 16.7ms and 50ms; on a slower host the stream may
-  // add at most one frame to the still p95, and the long-task budget scales by the host's slowdown.
+  // host is the baseline. Where it paints at 60Hz the budget is 16.7ms; on a slower host the stream may add at
+  // most one frame to the still p95.
   // Other work on the host can only take frames away, never add them, and it comes and goes within a run (one build
   // measured p95 16.7ms with no long task, then 33.3ms with seven). So the graph passes once it holds its budget in one
-  // of three attempts, and a graph that is itself too slow fails all three.
+  // of three attempts, and a graph that is itself too slow fails all three. The 50ms budget is for the time a task ran:
+  // a long-task entry also counts the time another process held the CPU (54, 89 and 243ms on one busy runner, 59ms with
+  // the graph still).
   const attempts = []
   for (let attempt = 1; attempt <= 3; attempt++) {
     const still = await frames(page, `${BURST}&args=at:30`, 15_000)
     if (attempt === 1) await testInfo.attach('still', { body: await page.screenshot(), contentType: 'image/png' })
-    const live = await frames(page, BURST, 60_000)
+    const live = await longestTask(browser, page, () => frames(page, BURST, 60_000))
     if (attempt === 1) await testInfo.attach('live', { body: await page.screenshot(), contentType: 'image/png' })
     const slowdown = Math.max(1, still.p95 / 16.7)
-    const held = live.p95 <= (slowdown > 1 ? still.p95 + 16.7 : 16.7) && live.maxLongTask <= 50 * slowdown
+    const held = live.p95 <= (slowdown > 1 ? still.p95 + 16.7 : 16.7) && live.maxTaskCpu <= 50
     attempts.push({ attempt, held, crossOriginIsolated: true, ...live, still, slowdown: Math.round(slowdown * 100) / 100 })
     console.log(JSON.stringify({ kind: 'run-frame-metrics', ...attempts.at(-1) }))
     if (held) break

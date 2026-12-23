@@ -1,6 +1,7 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { takeDialed, terminalSocket } from '../terminal/dial';
+import { terminalRefusal } from './refusal-words';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -651,7 +652,7 @@ export function usePtySession({
       });
 
       if (!streamRes.ok || !streamRes.body) {
-        const err = new Error(`SSE stream failed: ${streamRes.status}`);
+        const err = new Error(terminalRefusal(streamRes.status));
         (err as Error & { httpStatus?: number }).httpStatus = streamRes.status;
         throw err;
       }
@@ -820,7 +821,7 @@ export function usePtySession({
       geometryPendingRef.current = false;
 
       if (!res.ok) {
-        throw new Error(`Failed to create terminal: ${res.status}`);
+        throw new Error(terminalRefusal(res.status));
       }
 
       const body = await res.json();

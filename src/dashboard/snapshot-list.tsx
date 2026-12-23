@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Camera, Clock, HardDrive, Plus, RotateCcw } from "lucide-react"
+import { Camera, Clock, HardDrive, Loader2, Plus, RotateCcw } from "lucide-react"
 import { DataTableFrame, StatusPill, Tag } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { focusField } from "@tangle-network/ui/utils"
@@ -17,7 +17,10 @@ export interface SnapshotInfo {
 
 export interface SnapshotListProps {
   snapshots: SnapshotInfo[]
-  onCreate: (tags?: string[]) => void
+  /** What a snapshot is for, under the heading. */
+  description?: React.ReactNode
+  /** Return the request's promise: the list then says a snapshot is being made until it settles. */
+  onCreate: (tags?: string[]) => void | Promise<void>
   onRestore: (snapshotId: string) => void
   onSaveAsTemplate?: (snapshotId: string) => void
   /** Override the empty message, or pass null when a list error is already visible. */
@@ -48,26 +51,61 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 
-export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate, emptyState, loading = false, className }: SnapshotListProps) {
+/** Shown while a snapshot is being made, which takes seconds for a small disk and longer for a large one. */
+function CreatingSnapshot() {
+  const [seconds, setSeconds] = React.useState(0)
+  React.useEffect(() => {
+    const startedAt = Date.now()
+    const timer = setInterval(() => setSeconds(Math.round((Date.now() - startedAt) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-foreground"
+    >
+      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" data-motion="essential" />
+      <span className="min-w-0 flex-1">
+        Creating a snapshot. This often takes about 10 seconds; you can keep working.
+      </span>
+      <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground tabular-nums">{seconds} s</span>
+    </div>
+  )
+}
+
+export function SnapshotList({ snapshots, description, onCreate, onRestore, onSaveAsTemplate, emptyState, loading = false, className }: SnapshotListProps) {
   const [showCreate, setShowCreate] = React.useState(false)
+  const [creating, setCreating] = React.useState(false)
   const [tags, setTags] = React.useState("")
   const showUploads = snapshots.some((snapshot) => snapshot.remoteSync !== undefined)
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
+    if (creating) return
     const tagList = tags.trim() ? tags.trim().split(",").map((t) => t.trim()).filter(Boolean) : undefined
-    onCreate(tagList)
+    const request = onCreate(tagList)
     setTags("")
     setShowCreate(false)
+    if (!request) return
+    setCreating(true)
+    try {
+      await request
+    } finally {
+      setCreating(false)
+    }
   }
 
   return (
     <div className={cn("space-y-4", className)}>
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">Snapshots</h3>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-foreground">Snapshots</h2>
+          {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+        </div>
         <button
           type="button"
+          disabled={creating}
           onClick={() => setShowCreate(!showCreate)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary/20 border border-primary/30 px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-primary hover:text-primary-foreground transition-colors"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary/20 border border-primary/30 px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-primary hover:text-primary-foreground transition-colors disabled:pointer-events-none disabled:opacity-50"
         >
           <Plus className="h-3.5 w-3.5" />
           Create snapshot
@@ -82,7 +120,7 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
             placeholder="Tags (comma-separated, optional)"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+            onKeyDown={(e) => e.key === "Enter" && void handleCreate()}
             className={`w-full rounded-lg border bg-surface-container-low px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground ${focusField}`}
           />
           <div className="flex justify-end gap-2">
@@ -95,7 +133,7 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
             </button>
             <button
               type="button"
-              onClick={handleCreate}
+              onClick={() => void handleCreate()}
               className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               <Camera className="h-3 w-3 mr-1.5 inline" />
@@ -104,6 +142,8 @@ export function SnapshotList({ snapshots, onCreate, onRestore, onSaveAsTemplate,
           </div>
         </div>
       )}
+
+      {creating && <CreatingSnapshot />}
 
       {loading ? (
         <div className="rounded-lg border border-[var(--md3-outline-variant)] bg-surface-container p-6 text-center">

@@ -1,3 +1,9 @@
+## 12.1.2
+
+- `SnapshotList` says a snapshot is being made, with the seconds so far, when `onCreate` returns its request. It takes a `description` under its one "Snapshots" heading, so the page does not add a second.
+- A lost chat stream waits longer after each failed attempt (1 s, doubling to 30 s) instead of asking every second forever. Coming back to the tab or the network tries again at once.
+- A sandbox that is starting, restarting or gone says so in plain words, in chat and in the terminal, instead of "Sidecar with id … is not ready (SIDECAR_NOT_READY)" or "Failed to create terminal: 429". `errorCode` still carries the code.
+
 ## 12.1.1
 
 - A program running in the terminal can copy to your clipboard (OSC 52), so "c to copy" at a coding agent's sign-in link works. It works only while you are acting in the page, and a program can never read your clipboard.

@@ -1,8 +1,10 @@
+import { refusalWords } from './refusal-words';
 import { errorStatus, SessionStreamError, useSessionStatus } from './session-stream-status';
 import type { ReasoningEffort } from '@tangle-network/agent-interface';
 import { createParser } from 'eventsource-parser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionMessage, SessionPart, TextPart, ToolPart, ReasoningPart } from '@tangle-network/ui/types';
+import { useReconnect } from './use-reconnect';
 import { encodeTextForWire } from './wire-encoding';
 
 // ---------------------------------------------------------------------------
@@ -110,7 +112,6 @@ export interface UseSessionStreamResult {
 }
 
 export { SessionStreamError } from './session-stream-status';
-export const SESSION_STREAM_RECONNECT_DELAY_MS = 1000;
 
 // ---------------------------------------------------------------------------
 // API message shape (what the sidecar returns)
@@ -246,7 +247,8 @@ async function responseError(res: Response, prefix: string): Promise<SessionStre
   const fallback = `${prefix}: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`;
   return new SessionStreamError(
     code,
-    formatError(details, fallback),
+    (details.message && !details.code ? undefined : refusalWords(res.status, details.code))
+      ?? formatError(details, fallback),
     res.status,
   );
 }
@@ -362,7 +364,7 @@ export function useSessionStream({
   const degradation = degradationBySession.get(sessionId) ?? null;
 
   const abortRef = useRef<AbortController | null>(null);
-  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnect = useReconnect();
   const activeAssistantMessageIdsRef = useRef<Set<string>>(new Set());
   const completedExecutionIdsRef = useRef<Set<string>>(new Set());
   const lastEventIdRef = useRef('');
@@ -499,10 +501,7 @@ export function useSessionStream({
   const connectSSE = useCallback(async () => {
     if (!token || !sessionId || !apiUrl || !enabled) return;
 
-    if (reconnectTimerRef.current) {
-      clearTimeout(reconnectTimerRef.current);
-      reconnectTimerRef.current = null;
-    }
+    reconnect.starting();
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -533,6 +532,7 @@ export function useSessionStream({
 
       if (!res.ok) throw await responseError(res, 'Live response connection failed');
       if (controller.signal.aborted) return;
+      reconnect.opened();
       updateStatus({ connection: 'connected', error: null, errorCode: null });
 
       // Re-read the durable degradation on every attach, not once on mount.
@@ -593,10 +593,9 @@ export function useSessionStream({
       if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
       updateStatus({ connection: 'reconnecting', ...errorStatus(err, 'SSE connection error') });
 
-      // Auto-reconnect
-      reconnectTimerRef.current = setTimeout(connectSSE, SESSION_STREAM_RECONNECT_DELAY_MS);
+      reconnect.after(() => void connectSSE());
     }
-  }, [apiUrl, token, sessionId, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apiUrl, token, sessionId, enabled, reconnect]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── SSE event handler ──────────────────────────────────────────────
 
@@ -981,10 +980,10 @@ export function useSessionStream({
     connectSSE();
     return () => {
       abortRef.current?.abort();
-      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+      reconnect.stop();
       updateStatus({ connection: 'disconnected' });
     };
-  }, [enabled, token, sessionId, refetch, connectSSE, updateStatus]);
+  }, [enabled, token, sessionId, refetch, connectSSE, updateStatus, reconnect]);
 
   return {
     messages,

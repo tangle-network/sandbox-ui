@@ -96,7 +96,7 @@ export function SnapshotList({ snapshots, description, onCreate, onRestore, onSa
 
   return (
     <div className={cn("space-y-4", className)}>
-      <div className="flex items-start justify-between gap-3">
+      <div className={cn("flex justify-between gap-3", description ? "items-start" : "items-center")}>
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-foreground">Snapshots</h2>
           {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}

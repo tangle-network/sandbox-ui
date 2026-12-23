@@ -75,7 +75,12 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     draw();
   };
 
-  /** How many guesses the box has answered: -1 when its screen contradicts them. */
+  /**
+   * How many guesses the box has answered: -1 when its screen contradicts them.
+   * A delete brings the cursor back to where it was, so one screen can fit
+   * several counts. The first is right or behind, and draws the same; a later one
+   * would forget a key still on its way and draw the next one in the wrong place.
+   */
   const confirmed = () => {
     const at = cursor();
     if (at.buffer !== origin.buffer) return -1;
@@ -86,9 +91,12 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     };
     // The key that closed the line moved on; the line it left shows the guesses.
     if (at.row !== origin.row) return closed && holds(guesses.length) ? guesses.length : -1;
-    for (let count = guesses.length; count > 0; count -= 1)
+    const overdue = performance.now() - GIVE_UP_MS;
+    const least = guesses.filter(({ typedAt }) => typedAt <= overdue).length;
+    if (!least && at.col === origin.col) return 0;
+    for (let count = Math.max(least, 1); count <= guesses.length; count += 1)
       if (guesses[count - 1]?.cursor === at.col && holds(count)) return count;
-    return at.col === origin.col ? 0 : -1;
+    return -1;
   };
 
   const settle = () => {
@@ -124,9 +132,8 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     if (!guesses.length) return;
     timer = setTimeout(() => {
       const count = confirmed();
-      const oldest = guesses[0]?.typedAt ?? 0;
       if (count > 0) settle();
-      else if (count < 0 || performance.now() - oldest >= GIVE_UP_MS) {
+      else if (count < 0) {
         // This prompt did not echo after all, so its next one is not trusted.
         prompts.delete(origin.before);
         forget();

@@ -33,8 +33,9 @@ owner before considering package mergers.
 
 ## Composer and picker canon
 
-Use `ChatComposer`, `ModelPicker`, `EffortPicker`, and `AgentSessionControls` from
-`@tangle-network/agent-app/web-react`. `ChatComposer` owns mentions, context items,
+Use `ChatComposer`, `ModelPicker`, and `AgentSessionControls` from
+`@tangle-network/agent-app/web-react`, and `ThinkingPicker` from
+`@tangle-network/ui/chat`. `ChatComposer` owns mentions, context items,
 attachment lifecycle, send failure and retry, seed prompts, and quiet/labeled
 controls. Its `sendVariant="icon"` supplies the circular send treatment.
 

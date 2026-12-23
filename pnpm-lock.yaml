@@ -222,8 +222,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@drewstone/agent-record':
-        specifier: file:vendor/drewstone-agent-record-4.0.7.tgz
-        version: file:vendor/drewstone-agent-record-4.0.7.tgz(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/sandbox-ui@+)(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:vendor/drewstone-agent-record-4.0.8.tgz
+        version: file:vendor/drewstone-agent-record-4.0.8.tgz(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/sandbox-ui@+)(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource/geist':
         specifier: 5.3.0
         version: 5.3.0
@@ -505,12 +505,12 @@ packages:
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
 
-  '@drewstone/agent-record@file:vendor/drewstone-agent-record-4.0.7.tgz':
-    resolution: {integrity: sha512-X++TGm4TI5EHBqaLSA69P7DIBjPN1X1/ajVinsss66rzatn5bfZqua+CyTQFrdxXneY06s2RCz89pBMNXCkOZQ==, tarball: file:vendor/drewstone-agent-record-4.0.7.tgz}
-    version: 4.0.7
+  '@drewstone/agent-record@file:vendor/drewstone-agent-record-4.0.8.tgz':
+    resolution: {integrity: sha512-wQbuROQWi5bTw5kZ+MdH3RY2FH1cDFoaYjHRQg7GftrxZwnsP2qy6NXEOmdpZ5XlGaOxVPoeBzOswJXy1VA9Gg==, tarball: file:vendor/drewstone-agent-record-4.0.8.tgz}
+    version: 4.0.8
     hasBin: true
     peerDependencies:
-      '@tangle-network/sandbox-ui': ^11.0.43
+      '@tangle-network/sandbox-ui': ^11.0.43 || ^12.0.0
       react: '>=18.3.0 <20'
       react-dom: '>=18.3.0 <20'
 
@@ -4781,7 +4781,7 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.2': {}
 
-  '@drewstone/agent-record@file:vendor/drewstone-agent-record-4.0.7.tgz(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/sandbox-ui@+)(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@drewstone/agent-record@file:vendor/drewstone-agent-record-4.0.8.tgz(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/sandbox-ui@+)(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tangle-network/charts': 4.0.65(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tangle-network/harness-sessions': 0.1.7

@@ -13,15 +13,6 @@ export {
 } from "@tangle-network/ui/chat";
 
 export {
-  DEFAULT_REASONING_LEVEL_OPTIONS,
-  HARNESS_REASONING_OPTIONS,
-  ReasoningLevelPicker,
-  type ReasoningLevel,
-  type ReasoningLevelOption,
-  type ReasoningLevelPickerProps,
-} from "./reasoning-level-picker";
-
-export {
   AgentProfilePicker,
   type AgentProfileCapability,
   type AgentProfileDraft,

@@ -9,7 +9,6 @@ export function validateInterfaceContract({ root, consumerDir }) {
 import type { AgentInteractiveSessionControlClaim, HarnessType, ReasoningEffort } from '@tangle-network/agent-interface';
 import { modelProvider as canonicalProvider, snapHarnessToModel as canonicalSnap } from '@tangle-network/agent-interface';
 import { modelProvider, snapHarnessToModel } from '@tangle-network/sandbox-ui/chat';
-import type { ReasoningLevel, ReasoningLevelPickerProps } from '@tangle-network/sandbox-ui/chat';
 import type { HarnessPickerProps } from '@tangle-network/sandbox-ui/dashboard';
 // A wrapper around the existing combined row still receives a required harness.
 type SeatProps = import('react').ComponentProps<typeof import('@tangle-network/sandbox-ui/dashboard').SeatMark>;
@@ -22,8 +21,6 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B 
 type Assert<T extends true> = T;
 export type Contracts = [
   Assert<Equal<HarnessPickerProps['value'], HarnessType>>,
-  Assert<Equal<ReasoningLevel, 'auto' | ReasoningEffort>>,
-  Assert<Equal<NonNullable<ReasoningLevelPickerProps['available']>[number], ReasoningEffort>>,
   Assert<Equal<NonNullable<SendMessageOptions['reasoningEffort']>, ReasoningEffort>>,
   Assert<Equal<NonNullable<UsePtySessionOptions['control']>, AgentInteractiveSessionControlClaim>>,
   Assert<Equal<NonNullable<TerminalViewProps['control']>, AgentInteractiveSessionControlClaim>>,

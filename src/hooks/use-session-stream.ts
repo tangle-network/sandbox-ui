@@ -1,4 +1,5 @@
 import { errorStatus, SessionStreamError, useSessionStatus } from './session-stream-status';
+import { decodePartTextFrame, PART_TEXT, PART_TEXT_SUFFIX, PartTextCoder } from '@tangle-network/agent-core/sse';
 import type { ReasoningEffort } from '@tangle-network/agent-interface';
 import { createParser } from 'eventsource-parser';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -326,6 +327,15 @@ function withDegradation(
   return new Map(prev).set(sessionId, value);
 }
 
+// A replay starts at the turn's first frame, so it passes through states the
+// page is already past. These two keep what is on screen from running backwards.
+const isEarlierText = (shown: SessionPart | undefined, text: string): boolean =>
+  (shown?.type === 'text' || shown?.type === 'reasoning')
+  && shown.text.length > text.length
+  && shown.text.startsWith(text);
+const isSettled = (status: string | undefined): boolean =>
+  status === 'completed' || status === 'error';
+
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
@@ -432,14 +442,26 @@ export function useSessionStream({
         }
       }
 
-      setMessages([...newMessages, ...echoes.map((echo) => echo.message)]);
-      setPartsState({
+      // A running turn is on the live stream only, until it ends.
+      const running = new Set(
+        [...activeAssistantMessageIdsRef.current].filter((id) => !canonicalIds.has(id)),
+      );
+      const keepRunning = <T,>(byMessage: Record<string, T>): Record<string, T> =>
+        Object.fromEntries(Object.entries(byMessage).filter(([id]) => running.has(id)));
+
+      setMessages((prev) => [
+        ...newMessages,
+        ...echoes.map((echo) => echo.message),
+        ...prev.filter((message) => running.has(message.id)),
+      ]);
+      setPartsState((prev) => ({
         values: {
           ...newPartMap,
           ...Object.fromEntries(echoes.map((echo) => [echo.message.id, echo.parts])),
+          ...keepRunning(prev.values),
         },
-        sourceIds: {},
-      });
+        sourceIds: keepRunning(prev.sourceIds),
+      }));
     } catch (err) {
       if (epoch === sessionEpoch.current) updateStatus(errorStatus(err, 'Failed to fetch messages'));
     }
@@ -508,15 +530,16 @@ export function useSessionStream({
     abortRef.current = controller;
 
     try {
-      const eventQuery = new URLSearchParams({ sessionId });
+      const eventQuery = new URLSearchParams({ sessionId, [PART_TEXT]: PART_TEXT_SUFFIX });
       const activeExecutionIds = [...activeAssistantMessageIdsRef.current];
       executionScopedStreamRef.current = activeExecutionIds.length > 0;
-      if (activeExecutionIds.length === 1) {
+      if (activeExecutionIds.length === 1 && lastEventIdRef.current) {
         eventQuery.set('executionId', activeExecutionIds[0]);
-      } else if (activeExecutionIds.length > 1) {
+      } else if (activeExecutionIds.length > 0) {
         // One EventSource cursor cannot identify a position in multiple
-        // execution buffers. Ask the sidecar to replay every active turn from
-        // its beginning; cumulative message snapshots are folded idempotently.
+        // execution buffers, and a page that opened mid-turn has no cursor.
+        // Ask the sidecar to replay every active turn from its beginning;
+        // cumulative message snapshots are folded idempotently.
         eventQuery.set('replayExecutionIds', activeExecutionIds.join(','));
       }
       if (lastEventIdRef.current) {
@@ -550,6 +573,7 @@ export function useSessionStream({
       if (!reader) throw new Error('No response body');
 
       const decoder = new TextDecoder();
+      const partText = new PartTextCoder();
       let parserFailure: SessionStreamError | null = null;
       const parser = createParser({
         onEvent(event) {
@@ -558,6 +582,7 @@ export function useSessionStream({
 
           try {
             const parsed = JSON.parse(event.data) as Record<string, unknown>;
+            decodePartTextFrame(partText, parsed);
             handleSSEEventRef.current?.(event.event ?? 'message', parsed);
           } catch {
             parserFailure = new SessionStreamError(
@@ -597,6 +622,34 @@ export function useSessionStream({
       reconnectTimerRef.current = setTimeout(connectSSE, SESSION_STREAM_RECONNECT_DELAY_MS);
     }
   }, [apiUrl, token, sessionId, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Joins the turn the session was already running when this page opened.
+   *
+   * The history holds finished turns and a plain stream starts at the present,
+   * so without this the page shows the question alone, as if nothing ran.
+   */
+  const joinRunningTurn = useCallback(async (isCurrent: () => boolean) => {
+    const url = `${apiUrl}/agents/sessions/${encodeURIComponent(sessionId)}`;
+    const session = await fetchJson<{ activeExecutionId?: string | null; reconnectable?: boolean }>(url, token ?? '')
+      // `refetch` reads the same gateway and reports it when it is down.
+      .catch(() => null);
+    const executionId = session?.reconnectable ? session.activeExecutionId : undefined;
+    if (
+      !executionId
+      || !isCurrent()
+      || executionScopedStreamRef.current
+      || completedExecutionIdsRef.current.has(executionId)
+    ) return;
+    activeAssistantMessageIdsRef.current.add(executionId);
+    updateStatus({ isStreaming: true });
+    // The replay brings every part in order; one already caught live would stay first.
+    setPartsState((prev) => ({
+      values: { ...prev.values, [executionId]: [] },
+      sourceIds: { ...prev.sourceIds, [executionId]: [] },
+    }));
+    await connectSSE();
+  }, [apiUrl, token, sessionId, connectSSE, updateStatus]);
 
   // ── SSE event handler ──────────────────────────────────────────────
 
@@ -713,6 +766,7 @@ export function useSessionStream({
         if (partType === 'text') {
           const text = (props.text as string) ?? (props.content as string) ?? '';
           const textPart: TextPart = { type: 'text', text };
+          if (isEarlierText(existing[knownIndex], text)) return prev;
           if (knownIndex >= 0) {
             updated[knownIndex] = textPart;
           } else {
@@ -723,6 +777,8 @@ export function useSessionStream({
           const toolId = (props.id as string) ?? (props.toolId as string) ?? sourcePartId;
           const toolName = (props.tool as string) ?? (props.name as string) ?? 'unknown';
           const state = (props.state as ToolPart['state']) ?? { status: 'running' as const };
+          const shown = existing[knownIndex];
+          if (shown?.type === 'tool' && isSettled(shown.state.status) && !isSettled(state.status)) return prev;
           const toolPart: ToolPart = {
             type: 'tool',
             id: toolId,
@@ -745,6 +801,7 @@ export function useSessionStream({
         } else if (partType === 'reasoning') {
           const text = (props.text as string) ?? '';
           const reasoningPart: ReasoningPart = { type: 'reasoning', text };
+          if (isEarlierText(existing[knownIndex], text)) return prev;
           if (knownIndex >= 0) {
             updated[knownIndex] = reasoningPart;
           } else {
@@ -977,14 +1034,17 @@ export function useSessionStream({
 
   useEffect(() => {
     if (!enabled || !token || !sessionId) return;
+    let current = true;
     refetch();
     connectSSE();
+    joinRunningTurn(() => current);
     return () => {
+      current = false;
       abortRef.current?.abort();
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       updateStatus({ connection: 'disconnected' });
     };
-  }, [enabled, token, sessionId, refetch, connectSSE, updateStatus]);
+  }, [enabled, token, sessionId, refetch, connectSSE, joinRunningTurn, updateStatus]);
 
   return {
     messages,

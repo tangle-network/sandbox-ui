@@ -1,3 +1,8 @@
+## 12.1.2
+
+- `useSessionStream` joins a turn that was already running when the page opened. It shows the work so far, then the live stream, and `isStreaming` is true. It used to show the question alone, as if nothing ran.
+- A long turn's stream carries each growing text once instead of in full on every frame.
+
 ## 12.1.1
 
 - A program running in the terminal can copy to your clipboard (OSC 52), so "c to copy" at a coding agent's sign-in link works. It works only while you are acting in the page, and a program can never read your clipboard.

@@ -47,6 +47,8 @@ export default defineConfig({
       /^@lobehub\/icons-static-svg\//,
       // Keep terminal-only assets out of embedded-app consumers' dependencies.
       /^@xterm\/addon-unicode-graphemes$/,
+      // The stream decoder alone; the rest of agent-core is not needed here.
+      /^@tangle-network\/agent-core\/sse$/,
     ],
   },
   loader: { ".svg": "dataurl", ".png": "dataurl" },

@@ -254,6 +254,9 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3
+      '@tangle-network/agent-core':
+        specifier: ^1.0.3
+        version: 1.0.3
       '@tangle-network/agent-interface':
         specifier: ^5.10.20
         version: 5.10.20

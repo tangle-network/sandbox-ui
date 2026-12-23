@@ -1,5 +1,6 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { terminalRefusal } from './refusal-words';
 import {
   DIRECT_WITHIN_MS,
   type DirectTerminal,
@@ -623,7 +624,7 @@ export function usePtySession({
       });
 
       if (!streamRes.ok || !streamRes.body) {
-        const err = new Error(`SSE stream failed: ${streamRes.status}`);
+        const err = new Error(terminalRefusal(streamRes.status));
         (err as Error & { httpStatus?: number }).httpStatus = streamRes.status;
         throw err;
       }

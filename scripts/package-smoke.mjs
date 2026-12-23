@@ -289,15 +289,15 @@ try {
 ${cssImports.join("\n")}
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { ReasoningLevelPicker } from "@tangle-network/sandbox-ui/chat";
+import { HarnessPicker } from "@tangle-network/sandbox-ui/dashboard";
 
 document.documentElement.dataset.sandboxUiExportCount = String(
   [${publicEntries}].reduce((count, entry) => count + Object.keys(entry).length, 0),
 );
 createRoot(document.getElementById("root")).render(
   React.createElement("div", null,
-    React.createElement(ReasoningLevelPicker, {
-      value: "auto",
+    React.createElement(HarnessPicker, {
+      value: "codex",
       onChange() {},
     }),
   ),

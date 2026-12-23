@@ -1,3 +1,7 @@
+## 12.0.0
+
+- **Breaking: the `/chat` thinking picker is removed.** `ReasoningLevelPicker`, `ReasoningLevel`, `ReasoningLevelOption`, `ReasoningLevelPickerProps`, `DEFAULT_REASONING_LEVEL_OPTIONS` and `HARNESS_REASONING_OPTIONS` are gone. Use `ThinkingPicker` from `@tangle-network/ui/chat`: pass the coding agent and model, and it offers the levels they take by the agent's own names. The type is `'auto' | ReasoningEffort` from `@tangle-network/agent-interface`. Everything else is unchanged from 11.0.47.
+
 ## 11.0.47
 
 - Expandable sidebar items now accept `open` and `onOpenChange` so the host can carry a section’s state between the desktop rail and phone drawer. Existing uncontrolled sections keep their defaults.

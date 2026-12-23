@@ -153,6 +153,9 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     const guessable = atEnd && term.buffer.active.baseY === term.buffer.active.viewportY;
     if (!last && guessable) {
       const before = line?.translateToString(false, 0, col) ?? "";
+      // The cursor can reach another prompt with no Enter from here: a second
+      // viewer's command, an agent at the same shell.
+      if (from.row !== origin.row || !before.startsWith(origin.before)) echoing = false;
       if (!echoing) origin = { ...from, before, start: col };
       else origin = { ...origin, ...from };
       if (!behind && (prompts.get(before) ?? 0) >= SEEN_LINES) echoing = true;

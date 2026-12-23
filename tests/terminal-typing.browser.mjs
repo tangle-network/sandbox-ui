@@ -217,6 +217,18 @@ assert.equal(await page.evaluate(() => drawn), '', 'a password is never drawn')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('[hunter2]'))
 
+// Nor when another viewer's command asks for it at a line half typed here.
+await type('ab')
+await pause(LINK_MS * 4)
+running.get('typing').shell.stdin.write(`${JSON.stringify({ data: `\x15read -s -p 'Passphrase: ' c; echo "[$c]"\r` })}\n`)
+await settled(() => line() === 'Passphrase:')
+await page.evaluate(() => { drawn = '' })
+await type('hunter4')
+await pause(LINK_MS * 4)
+assert.equal(await page.evaluate(() => drawn), '', 'a secret another viewer is asked for is never drawn')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('[hunter4]'))
+
 // Nor when the words that ask for it asked for something else just before.
 await type(`read -p 'Token: ' a; read -s -p 'Token: ' b; echo "[$a $b]"`)
 await page.keyboard.press('Enter')

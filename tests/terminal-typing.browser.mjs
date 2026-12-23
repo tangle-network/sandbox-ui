@@ -126,7 +126,7 @@ const sockets = new WebSocketServer({
       if (!shell && type !== 'init') return socket.close(1008, 'init required')
       if (!shell) start()
       else if (type === 'init') return
-      shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
+      shell?.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
     })
   })
 })

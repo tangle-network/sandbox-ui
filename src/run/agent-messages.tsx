@@ -40,6 +40,8 @@ export interface AgentMessage {
 export interface AgentMember {
   id: string
   name: string
+  /** Read against `through`: no message reaches an agent before it starts. Leave it out when the record has no start
+   *  times. Null is a start the record should have and does not, which keeps that agent's messages back. */
   startedAt?: Time
 }
 
@@ -92,7 +94,8 @@ export interface AgentMessagesProps<M extends AgentMessage = AgentMessage> exten
   className?: string
 }
 
-const KINDS: Record<string, string> = {
+/** What each kind of message is called. */
+export const messageKinds: Readonly<Record<string, string>> = {
   task: "Assignment", reentry: "Continued assignment", steer: "Instruction", result: "Result",
   failure: "Failure", feedback: "Check feedback", handoff: "Handoff",
 }
@@ -123,11 +126,13 @@ export function agentMessagesAt<M extends AgentMessage>(messages: readonly M[] |
 export const messageTotal = (rows: readonly AgentMessage[]) => rows.reduce((sum, row) => sum + (row.count ?? 1), 0)
 const messagesLabel = (count: number) => count.toLocaleString() + (count === 1 ? " message" : " messages")
 
+const FULL_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium", hourCycle: "h23", timeZone: "UTC" })
+/** When something was said, to the second in UTC, with its date on hover. */
 export function MessageStamp({ at }: { at?: Time }) {
   const time = messageTime(at)
   if (time == null) return <span>Time unavailable</span>
   const iso = new Date(time).toISOString()
-  return <time dateTime={iso} title={iso.slice(0, 19).replace("T", " ") + " UTC"} className="whitespace-nowrap tabular-nums">{iso.slice(11, 19)} UTC</time>
+  return <time dateTime={iso} title={FULL_TIME.format(time) + " UTC"} className="whitespace-nowrap tabular-nums">{iso.slice(11, 19)} UTC</time>
 }
 
 const MATH = /\$[^\s$][^$]*\$/
@@ -229,7 +234,7 @@ function Participants({ message, context }: { message: AgentMessage; context: Co
 
 function Message<M extends AgentMessage>({ context, anchor, renderFooter, ...body }: BodyProps<M> & { context: Context; anchor: string; renderFooter?: (message: M) => ReactNode }) {
   const { message } = body
-  const label = message.label ?? (message.kind && (KINDS[message.kind] ?? message.kind)), count = message.count ?? 1
+  const label = message.label ?? (message.kind && (messageKinds[message.kind] ?? message.kind)), count = message.count ?? 1
   return <article data-message={anchor} data-kind={message.kind} data-member={context.people.has(message.from) || undefined}
     className="grid grid-cols-[minmax(0,1fr)] gap-[.35rem] border-t border-[hsl(var(--border)/.65)] py-4 first-of-type:mt-3">
     <Participants message={message} context={context} />

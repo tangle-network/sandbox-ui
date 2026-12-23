@@ -144,7 +144,7 @@ export function AgentWall<A extends AgentWallAgent = AgentWallAgent>({ agents, l
   const filter = options.length > 1 ? <SegmentedControl aria-label="Agents to show" value={selected} options={options} onValueChange={choose} /> : null
   return <>
     {renderBar ? renderBar(filter) : filter && <header className="flex min-h-[var(--control-height-lg)] shrink-0 flex-wrap items-center gap-2 px-2 py-1">{filter}</header>}
-    <section ref={pane} aria-label="Fleet activity" className={cn("overflow-y-auto", className)}>
+    <section ref={pane} data-agent-wall="" aria-label="Fleet activity" className={cn("overflow-y-auto", className)}>
       <div ref={grid} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-4 px-2 pb-4 pt-[.35rem]">
         {shown.map(agent => renderAgent ? <WallItem key={agent.id}>{renderAgent(agent)}</WallItem>
           : <AgentWallCard key={agent.id} {...agent} mark={renderMark?.(agent)} onOpen={onOpenAgent && (() => onOpenAgent(agent.id))} />)}

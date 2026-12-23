@@ -88,7 +88,7 @@ page.on('pageerror', (error) => console.error(error))
 await page.goto(`http://127.0.0.1:${server.address().port}`)
 await page.evaluate(() => {
   const layer = () => document.querySelector('.xterm-local-echo')
-  window.line = () => term.buffer.active.getLine(term.buffer.active.baseY + term.buffer.active.cursorY)?.translateToString(true) ?? ''
+  window.line = () => term.buffer.active.getLine(term.buffer.active.baseY + term.buffer.active.cursorY)?.translateToString(true).trimEnd() ?? ''
   window.screenText = () => Array.from({ length: term.rows }, (_, row) => term.buffer.active.getLine(term.buffer.active.baseY + row)?.translateToString(true) ?? '').join('\n').trimEnd()
   window.drawn = ''
   window.keys = []

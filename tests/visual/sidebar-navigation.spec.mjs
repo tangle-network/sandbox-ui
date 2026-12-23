@@ -447,7 +447,7 @@ for (const theme of ['light', 'dark']) {
       const region = page.locator(`[id="${await closeGroup.getAttribute('aria-controls')}"]`)
       await closeGroup.click()
       await expect.poll(() => region.evaluate(node => node.inert)).toBe(true)
-      await expect.poll(async () => (await region.boundingBox()).height).toBe(0)
+      await expect(region).toBeHidden()
       await expect(region).toHaveCSS('transition-property', 'none')
       await page.getByRole('button', { name: 'Expand Apps', exact: true }).click()
       await expect.poll(() => region.evaluate(node => node.inert)).toBe(false)

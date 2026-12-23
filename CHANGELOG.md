@@ -1,3 +1,10 @@
+## 12.1.2
+
+- `TerminalView` and `dialTerminal` take `direct`: a function that finds a terminal on its own host. A shell then opens there, past the proxies in front of `apiUrl`, and goes through `apiUrl` when the host cannot be reached. The connection is replaced in a quiet moment before its token expires.
+- A dropped connection is dialed again at once instead of after a second. What is on screen stays, and what is typed meanwhile arrives when the connection is back.
+- Reopening a terminal no longer types a program's old question into the shell. A full-screen agent asks the terminal for its colors and cursor; a reload replayed those questions, and the answers landed at the prompt as text.
+- A secret is not drawn when a script asks for it with the words of an earlier question. A prompt must echo on two lines before a key at the next one is drawn ahead of the box, and a prompt reached by someone else's command starts untrusted.
+
 ## 12.1.1
 
 - A program running in the terminal can copy to your clipboard (OSC 52), so "c to copy" at a coding agent's sign-in link works. It works only while you are acting in the page, and a program can never read your clipboard.

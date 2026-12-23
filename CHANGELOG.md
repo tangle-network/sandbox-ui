@@ -1,3 +1,8 @@
+## 12.1.5
+
+- Letters and deletes typed faster than the box answers are drawn where the box puts them. A delete brings the cursor back over the same text, and the terminal took that screen for a later key than the one it answered.
+- Input typed while a terminal connection closes waits for the next connection. It was sent over HTTP beside it, so letters could arrive twice, out of order or not at all.
+
 ## 12.1.4
 
 - `SnapshotList` says a snapshot is being made, with the seconds so far, when `onCreate` returns its request. It takes a `description` under its one "Snapshots" heading, so the page does not add a second.

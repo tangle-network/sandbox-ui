@@ -1,6 +1,6 @@
 import "@xterm/xterm/css/xterm.css";
 import type { AgentInteractiveSessionControlClaim } from "@tangle-network/agent-interface";
-import { useEffect, useRef, useCallback, useMemo } from "react";
+import { useEffect, useRef, useCallback, useMemo, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -15,6 +15,7 @@ import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 // pulling the runtime module.
 import type { WebglAddon as WebglAddonType } from "@xterm/addon-webgl";
 import { useFollowTail } from "@tangle-network/ui/hooks/use-follow-tail";
+import type { DirectTerminal } from "./dial";
 import { localEcho } from "./local-echo";
 import { usePtySession, type UsePtySessionReturn } from "../hooks/use-pty-session";
 
@@ -29,6 +30,65 @@ function decodeCopy(data: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** What a terminal answers a program that asks about it: its colors, its
+ *  attributes, a mode, the cursor's place. No key sends one of these. */
+const ANSWER = /^\x1b(?:[\]P]|\[(?:[?>=]?[\d;]*[cn]|\??\d+;\d+R|\??[\d;]*\$y|[\d;]*t))/;
+/** Output that pauses this long has reached what the box sends live. */
+const REPLAY_PAUSE_MS = 200;
+/** A program that never pauses gets its answers again after this. */
+const REPLAY_AT_MOST_MS = 5_000;
+
+/**
+ * The time in which output is the box repeating what a terminal already showed.
+ * A program's old question, replayed, was answered when it was asked: a second
+ * answer would arrive as text at whatever reads the shell now.
+ */
+const replayWindow = () => {
+  let until = 0;
+  let atMost = 0;
+  return {
+    open() {
+      until = performance.now() + REPLAY_PAUSE_MS;
+      atMost = performance.now() + REPLAY_AT_MOST_MS;
+    },
+    extend() {
+      const now = performance.now();
+      if (now < until) until = Math.min(now + REPLAY_PAUSE_MS, atMost);
+    },
+    answers: (data: string) => performance.now() < until && ANSWER.test(data),
+  };
+};
+
+/** Covers a terminal that has no shell yet; a later drop leaves its screen. */
+function ConnectionState({ connected, error, retry }: { connected: boolean; error: string | null; retry: () => void }) {
+  const [attached, setAttached] = useState(connected);
+  if (connected && !attached) setAttached(true);
+  if (connected && !error) return null;
+  if (attached && !error)
+    return (
+      <p role="status" className="absolute right-3 top-3 z-10 rounded-md bg-surface-container-highest px-2.5 py-1 text-[13px] text-foreground">
+        Reconnecting…
+      </p>
+    );
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-surface-container-lowest">
+      {error ? (
+        <div className="text-center">
+          <p className="text-sm text-[var(--surface-danger-text)] mb-3">{error}</p>
+          <button
+            onClick={retry}
+            className="text-sm text-[var(--surface-success-text)] hover:opacity-80 underline cursor-pointer"
+          >
+            Retry connection
+          </button>
+        </div>
+      ) : (
+        <p className="text-[13px] text-muted-foreground">Connecting to terminal…</p>
+      )}
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -117,6 +177,11 @@ export interface TerminalViewProps {
   incarnationId?: string;
   /** Write claim for the exact interactive agent session. */
   control?: AgentInteractiveSessionControlClaim;
+  /**
+   * Finds this terminal on its own host, so its keys skip the proxies in front
+   * of `apiUrl`, which stays the way in when the host cannot be reached.
+   */
+  direct?: DirectTerminal;
 }
 
 // ---------------------------------------------------------------------------
@@ -224,6 +289,7 @@ export default function TerminalView({
   connectionId,
   incarnationId,
   control,
+  direct,
   fontSize = 13,
 }: TerminalViewProps) {
   const resolvedTheme = useMemo(
@@ -250,7 +316,13 @@ export default function TerminalView({
   const fitAddonRef = useRef<FitAddon | null>(null);
 
   const writer = useRef<ReturnType<typeof terminalWriter> | null>(null);
+  const replay = useRef(replayWindow());
+  const onReplay = useCallback(() => {
+    replay.current.open();
+    writer.current?.enqueue("\x1bc");
+  }, []);
   const onData = useCallback((data: string, grid?: Grid) => {
+    replay.current.extend();
     writer.current?.enqueue(data, grid);
   }, []);
 
@@ -263,6 +335,8 @@ export default function TerminalView({
     connectionId,
     incarnationId,
     control,
+    direct,
+    onReplay,
   });
   const { isConnected, error, sendCommand, resizeTerminal, reconnect } =
     session ?? shellSession;
@@ -382,6 +456,7 @@ export default function TerminalView({
     const echo = observing ? null : localEcho(term, containerRef.current);
     term.onData((data) => {
       if (observing) return;
+      if (replay.current.answers(data)) return;
       echo?.typed(data);
       sendCommand(data).catch((err) => {
         termRef.current?.writeln(
@@ -488,26 +563,7 @@ export default function TerminalView({
           : { backgroundColor: resolvedTheme.background }}
       />
 
-      {/* Connection status overlay */}
-      {(!isConnected || error) && (
-        <div className="absolute inset-0 flex items-center justify-center bg-surface-container-lowest">
-          <div className="text-center">
-            {error ? (
-              <>
-                <p className="text-sm text-[var(--surface-danger-text)] mb-3">{error}</p>
-                <button
-                  onClick={reconnect}
-                  className="text-sm text-[var(--surface-success-text)] hover:opacity-80 underline cursor-pointer"
-                >
-                  Retry connection
-                </button>
-              </>
-            ) : (
-              <p className="text-[13px] text-muted-foreground">Connecting to terminal…</p>
-            )}
-          </div>
-        </div>
-      )}
+      <ConnectionState connected={isConnected} error={error} retry={reconnect} />
     </div>
   );
 }

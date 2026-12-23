@@ -1,6 +1,18 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { takeDialed, terminalSocket } from '../terminal/dial';
+import {
+  DIRECT_WITHIN_MS,
+  type DirectTerminal,
+  takeDialed,
+  type TerminalAddress,
+  terminalSocket,
+} from '../terminal/dial';
+import {
+  createHttpTerminal,
+  dialEitherWay,
+  readFrame,
+  restoreConnection,
+} from './pty-connection';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -30,6 +42,17 @@ export interface UsePtySessionOptions {
   incarnationId?: string;
   /** Write claim for the exact interactive agent session. */
   control?: AgentInteractiveSessionControlClaim;
+  /**
+   * Finds the terminal on its own host, past the proxies in front of `apiUrl`.
+   * Used for a shell with a stable `connectionId`; `apiUrl` stays the way in
+   * when it answers nothing or the host cannot be reached.
+   */
+  direct?: DirectTerminal;
+  /**
+   * Called before the box sends again everything this terminal has shown: the
+   * output that follows is old, and starts from an empty screen.
+   */
+  onReplay?: () => void;
 }
 
 export interface UsePtySessionReturn {
@@ -149,6 +172,8 @@ export function usePtySession({
   connectionId: providedConnectionId,
   incarnationId,
   control,
+  direct,
+  onReplay,
 }: UsePtySessionOptions): UsePtySessionReturn {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +191,8 @@ export function usePtySession({
   const retryCountRef = useRef(0);
   const mountedRef = useRef(true);
   const onDataRef = useRef(onData);
+  const onReplayRef = useRef(onReplay);
+  const directRef = useRef(direct);
   // Latest token, read at dial/request time. Kept in a ref — NOT a
   // dependency — so a freshly minted token (the connection endpoint
   // mints a new one on every call, incl. the dev double-invoke and the
@@ -178,7 +205,10 @@ export function usePtySession({
     incarnationId !== undefined || control !== undefined,
   );
   const connectStreamRef = useRef<((sessionId: string) => Promise<void>) | null>(null);
-  const reconnectRef = useRef<(() => void) | null>(null);
+  const restoreRef = useRef<(() => void) | null>(null);
+  const dialRef = useRef<(connectionId: string, gen: number) => Promise<boolean>>(
+    async () => false,
+  );
   const shouldDeleteSessionRef = useRef(false);
   const transportReadyRef = useRef(false);
   // A protocol violation must not fall through to a different transport or
@@ -290,7 +320,7 @@ export function usePtySession({
 
   // -- Full cleanup: abort transports + delete terminal session --------------
 
-  const cleanup = useCallback(() => {
+  const cleanup = useCallback((keepInput = false) => {
     abortStream();
     closeWs();
     // Abort any in-flight input POST. Its waiters are not visible to
@@ -319,8 +349,9 @@ export function usePtySession({
     }
     // Reject any keystrokes that were buffered waiting for a session.
     // Without this, waiters enqueued between `connect` starting and
-    // `cleanup` running would stay pending indefinitely.
-    rejectPendingInput('Terminal session is not connected');
+    // `cleanup` running would stay pending indefinitely. A connection that is
+    // being restored keeps them: its shell is still there to take them.
+    if (!keepInput) rejectPendingInput('Terminal session is not connected');
     setIsConnected(false);
   }, [apiUrl, abortStream, closeWs, rejectPendingInput]);
 
@@ -334,7 +365,7 @@ export function usePtySession({
 
   const connectWs = useCallback((
     sessionId: string,
-    options: { initOnOpen?: boolean } = {},
+    options: { initOnOpen?: boolean; address?: TerminalAddress } = {},
   ): Promise<boolean> => {
     return new Promise<boolean>((resolve) => {
       if (typeof WebSocket === 'undefined') {
@@ -348,9 +379,9 @@ export function usePtySession({
       const ws =
         dialed ??
         terminalSocket(
-          apiUrl,
+          options.address?.apiUrl ?? apiUrl,
           sessionId,
-          tokenRef.current,
+          options.address?.token ?? tokenRef.current,
           plain ? { cols: colsRef.current, rows: rowsRef.current } : undefined,
         );
       if (!ws) {
@@ -386,7 +417,7 @@ export function usePtySession({
           // already gone
         }
         settle(false);
-      }, WS_READY_TIMEOUT_MS);
+      }, options.address ? DIRECT_WITHIN_MS : WS_READY_TIMEOUT_MS);
 
       const failProtocol = (message: string) => {
         protocolFailureRef.current = true;
@@ -461,75 +492,35 @@ export function usePtySession({
 
       ws.onmessage = (ev) => {
         if (!mountedRef.current || !isCurrentSocket()) return;
-        const data = ev.data;
-        // binaryType is 'arraybuffer', so a frame is a string or bytes.
-        let text = typeof data === 'string' ? data : new TextDecoder().decode(data);
-        if (typeof data === 'string') {
-          try {
-            const event: unknown = JSON.parse(text);
-            if (
-              event !== null &&
-              typeof event === 'object' &&
-              !Array.isArray(event)
-            ) {
-              const controlFrame = event as {
-                type?: unknown;
-                message?: unknown;
-                data?: unknown;
-              };
-
-              switch (controlFrame.type) {
-                case 'ready':
-                  // OPEN only proves that the socket exists. The server's
-                  // ready frame proves that init was accepted and the PTY is
-                  // attached. Input remains queued until this point.
-                  transportReadyRef.current = true;
-                  setIsConnected(true);
-                  setError(null);
-                  retryCountRef.current = 0;
-                  settle(true);
-                  return;
-                case 'error': {
-                  const message = typeof controlFrame.message === 'string'
-                    ? controlFrame.message
-                    : 'Terminal WebSocket error';
-                  if (!transportReadyRef.current) {
-                    failProtocol(message);
-                  } else {
-                    setError(message);
-                  }
-                  return;
-                }
-                case 'exit':
-                  transportReadyRef.current = false;
-                  setIsConnected(false);
-                  return;
-                case 'output':
-                  // An exact interactive attach sends sequenced PTY output as base64 UTF-8.
-                  try {
-                    text = new TextDecoder().decode(Uint8Array.from(atob(String(controlFrame.data)), (c) => c.charCodeAt(0)));
-                  } catch { return failProtocol('Terminal output frame is not valid base64'); }
-                  break;
-                case 'renewed':
-                case 'rec':
-                case 'rec.done':
-                  // Token renewals and recording tee frames belong to the
-                  // platform, not the terminal renderer.
-                  return;
-                default: {
-                  const frameType = typeof controlFrame.type === 'string'
-                    ? controlFrame.type
-                    : '<missing type>';
-                  failProtocol(`Unknown terminal control frame: ${frameType}`);
-                  return;
-                }
-              }
-            }
-          } catch {
-            // Not a lifecycle/control JSON frame; forward as PTY output.
-          }
+        const frame = readFrame(ev.data);
+        switch (frame.type) {
+          case 'ready':
+            // OPEN only proves that the socket exists. The server's
+            // ready frame proves that init was accepted and the PTY is
+            // attached. Input remains queued until this point.
+            transportReadyRef.current = true;
+            setIsConnected(true);
+            setError(null);
+            retryCountRef.current = 0;
+            if (frame.restored) onReplayRef.current?.();
+            settle(true);
+            return;
+          case 'error':
+            if (transportReadyRef.current) return setError(frame.message);
+            if (!options.address) return failProtocol(frame.message);
+            // A refusal here may be the address's; `apiUrl` decides.
+            ws.close();
+            settle(false);
+            return;
+          case 'exit':
+            transportReadyRef.current = false;
+            setIsConnected(false);
+            return;
+          case 'broken':
+            return failProtocol(frame.message);
+          case 'output':
+            if (frame.text) onDataRef.current(frame.text);
         }
-        if (text) onDataRef.current(text);
       };
 
       ws.onerror = () => {
@@ -586,17 +577,13 @@ export function usePtySession({
           !mountedRef.current
         ) return;
         setIsConnected(false);
-        if (sessionIdRef.current) {
+        const sid = sessionIdRef.current;
+        if (sid && shouldDeleteSessionRef.current) {
           retryTimerRef.current = setTimeout(() => {
-            if (mountedRef.current && sessionIdRef.current) {
-              if (shouldDeleteSessionRef.current) {
-                connectStreamRef.current?.(sessionIdRef.current);
-              } else {
-                reconnectRef.current?.();
-              }
-            }
+            if (mountedRef.current && sessionIdRef.current === sid)
+              connectStreamRef.current?.(sid);
           }, 1000);
-        }
+        } else if (sid) restoreRef.current?.();
       };
 
       // A socket dialed ahead has no `open` event left to give.
@@ -741,6 +728,8 @@ export function usePtySession({
   }, [apiUrl, abortStream, patchGeometry]);
 
   onDataRef.current = onData;
+  onReplayRef.current = onReplay;
+  directRef.current = direct;
   tokenRef.current = token;
   incarnationIdRef.current = incarnationId;
   controlRef.current = control;
@@ -777,7 +766,7 @@ export function usePtySession({
       transportReadyRef.current = false;
       inputAbortRef.current = new AbortController();
 
-      const directWsOk = await connectWs(connectionId, { initOnOpen: true });
+      const directWsOk = await dialRef.current(connectionId, myGen);
       if (!mountedRef.current || connectGenRef.current !== myGen) return;
       if (protocolFailureRef.current) return;
 
@@ -800,32 +789,11 @@ export function usePtySession({
         inputAbortRef.current = null;
       }
 
-      // The body is mandatory: the sidecar route declares a JSON object, so a
-      // `Content-Type: application/json` request with no body is rejected as
-      // malformed before the handler runs. Sending the current geometry also
-      // spares the fresh PTY a resize round-trip — same fields the WS `init`
-      // frame carries.
-      const res = await fetch(`${apiUrl}/terminals`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${tokenRef.current}`,
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          cols: colsRef.current,
-          rows: rowsRef.current,
-        }),
+      const sessionId = await createHttpTerminal(apiUrl, tokenRef.current, {
+        cols: colsRef.current,
+        rows: rowsRef.current,
       });
       geometryPendingRef.current = false;
-
-      if (!res.ok) {
-        throw new Error(`Failed to create terminal: ${res.status}`);
-      }
-
-      const body = await res.json();
-      const sessionId: string = body.data?.sessionId ?? body.sessionId;
-      if (!sessionId) throw new Error('No sessionId in response');
 
       if (!mountedRef.current) return;
       sessionIdRef.current = sessionId;
@@ -882,7 +850,42 @@ export function usePtySession({
     connectStream,
     exactIdentityKey,
   ]);
-  reconnectRef.current = connect;
+
+  // -- The two ways in, and a dropped connection ------------------------------
+
+  dialRef.current = (connectionId, gen) =>
+    dialEitherWay({
+      apiUrl,
+      connectionId,
+      direct: providedConnectionId && !exactAttachRequiredRef.current ? directRef.current : undefined,
+      connect: (address) => connectWs(connectionId, { initOnOpen: true, address }),
+      current: () =>
+        mountedRef.current && connectGenRef.current === gen && !protocolFailureRef.current,
+    });
+
+  restoreRef.current = () => {
+    const connectionId = sessionIdRef.current;
+    if (!connectionId || !providedConnectionId) return void connect();
+    let gen = 0;
+    void restoreConnection({
+      attempt: async () => {
+        cleanup(true);
+        gen = ++connectGenRef.current;
+        sessionIdRef.current = connectionId;
+        inputAbortRef.current = new AbortController();
+        if (!(await dialRef.current(connectionId, gen))) return false;
+        ensureDrainRunningRef.current?.();
+        return true;
+      },
+      current: () =>
+        mountedRef.current && connectGenRef.current === gen && !protocolFailureRef.current,
+      wait: (act, ms) => { retryTimerRef.current = setTimeout(act, ms); },
+      lost: () => {
+        rejectPendingInput('Terminal session is not connected');
+        setError('The connection to this terminal was lost');
+      },
+    });
+  };
 
   // -- Resize terminal -------------------------------------------------------
 
@@ -893,9 +896,10 @@ export function usePtySession({
     const sid = sessionIdRef.current;
     if (!sid || cols <= 0 || rows <= 0) return;
 
-    if (pendingWsRef.current || (wsRef.current && !transportReadyRef.current)) {
-      // Not ready: the init frame carries colsRef/rowsRef, the server refuses
-      // any other frame before `ready`, and there is no REST session to PATCH.
+    if (!transportReadyRef.current && !shouldDeleteSessionRef.current) {
+      // Not ready, or being restored: the init frame carries colsRef/rowsRef,
+      // the server refuses any other frame before `ready`, and there is no REST
+      // session to PATCH.
       geometryPendingRef.current = true;
       return;
     }

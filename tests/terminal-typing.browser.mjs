@@ -2,7 +2,8 @@
 //   node tests/terminal-typing.browser.mjs <output directory>
 // It checks that a key is drawn before the box answers, and that what stays on
 // screen is only what the box sent: passwords, corrections, full-screen programs.
-// Then it opens a terminal dialed ahead and one that was not.
+// Then it opens a terminal dialed ahead, one that was not and one on its own
+// host, and drops a connection in the middle of a line.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises'
@@ -56,8 +57,9 @@ const open = Terminal.prototype.open
 Terminal.prototype.open = function (box) { window.term = this; return open.call(this, box) }
 const root = createRoot(document.getElementById('app'))
 const box = { apiUrl: location.origin, token: 'local' }
-window.show = (id) => root.render(<TerminalView key={id} {...box} connectionId={id} isActive />)
-window.dial = (id) => dialTerminal({ ...box, connectionId: id })
+const host = (path) => async () => ({ apiUrl: location.origin + path, token: 'local', expiresAt: Date.now() + 900_000 })
+window.show = (id, path) => root.render(<TerminalView key={id} {...box} connectionId={id} isActive direct={path && host(path)} />)
+window.dial = (id, path) => dialTerminal({ ...box, connectionId: id, direct: path && host(path) })
 show('typing')
 `)
 await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist' } })
@@ -71,27 +73,46 @@ const server = createServer(async (req, res) => {
   } catch { res.writeHead(404).end() }
 })
 // As the box does it: a shell starts on the upgrade that asks for one, or on the
-// first frame, which must be `init`; a later `init` changes nothing.
+// first frame, which must be `init`; a later `init` changes nothing. The shell
+// outlives its connection, and the next one is sent all it ever wrote. `/host` is
+// the way in without the proxies, and nothing answers at `/gone`.
 const shells = []
 const connections = []
-new WebSocketServer({
+const running = new Map()
+const sockets = new WebSocketServer({
   server,
-  verifyClient: (_, accept) => setTimeout(() => accept(true), HANDSHAKE_MS),
+  verifyClient: ({ req }, accept) => {
+    const [, first] = req.url.split('/')
+    setTimeout(() => accept(first !== 'gone', 503), first === 'terminals' ? HANDSHAKE_MS : 0)
+  },
   handleProtocols: () => 'tangle.terminal.v1',
 }).on('connection', (socket, request) => {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost')
   connections.push(pathname)
+  const id = pathname.split('/').at(-2)
   let shell
   const later = (act) => setTimeout(() => socket.readyState === 1 && act(), LINK_MS)
+  const send = (line) => later(() => socket.send(Buffer.from(line, 'base64')))
   const start = () => {
+    const known = running.get(id)
+    shell = known?.shell ?? spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
+    later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known) })))
+    if (known) {
+      known.history.forEach(send)
+      known.send = send
+      return
+    }
     shells.push(pathname)
-    shell = spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
-    later(() => socket.send(JSON.stringify({ type: 'ready' })))
+    const mine = { shell, history: [], send }
+    running.set(id, mine)
     let rest = ''
     shell.stdout.on('data', (data) => {
       const lines = (rest + data).split('\n')
       rest = lines.pop()
-      for (const line of lines) later(() => socket.send(Buffer.from(line, 'base64')))
+      for (const line of lines) {
+        mine.history.push(line)
+        mine.send(line)
+      }
     })
   }
   if (searchParams.has('defaultShell')) start()
@@ -104,8 +125,8 @@ new WebSocketServer({
       shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
     })
   })
-  socket.on('close', () => shell?.kill())
 })
+const drop = () => sockets.clients.forEach((socket) => socket.terminate())
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
 
 const browser = await chromium.launch()
@@ -151,8 +172,11 @@ await pause(LINK_MS * 4)
 assert.equal(await boxLine(), 'box$ echo first')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('\nfirst') && line() === 'box$')
+await type('echo again')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\nagain') && line() === 'box$')
 
-// At a prompt that echoed before, a key is drawn at once.
+// At a prompt that echoed on earlier lines, a key is drawn at once.
 await page.evaluate(() => { keys.length = 0 })
 await type('echo second')
 await page.screenshot({ path: join(output, 'ahead.png') })
@@ -188,6 +212,20 @@ await pause(LINK_MS * 4)
 assert.equal(await page.evaluate(() => drawn), '', 'a password is never drawn')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('[hunter2]'))
+
+// Nor when the words that ask for it asked for something else just before.
+await type(`read -p 'Token: ' a; read -s -p 'Token: ' b; echo "[$a $b]"`)
+await page.keyboard.press('Enter')
+await settled(() => line() === 'Token:')
+await type('open')
+await page.keyboard.press('Enter')
+await settled(() => line() === 'Token:' && !line().includes('open'))
+await page.evaluate(() => { drawn = '' })
+await type('hunter3')
+await pause(LINK_MS * 4)
+assert.equal(await page.evaluate(() => drawn), '', 'a secret is not drawn because its words echoed before')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('[open hunter3]'))
 
 // A program that owns the screen: text it echoes itself, keys it does not.
 await page.keyboard.type(`python3 -c "
@@ -276,8 +314,45 @@ await type('stty size')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes(`\n${term.rows} ${term.cols}`))
 
+// A terminal on its own host skips the proxies; one whose host is gone does not wait.
+const promptAt = (id, path) => page.evaluate(async ([id, path]) => {
+  const from = performance.now()
+  window.term = undefined
+  show(id, path)
+  while (!window.term || !line().startsWith('box$')) await new Promise(requestAnimationFrame)
+  return performance.now() - from
+}, [id, path])
+results.newTerminalPromptMs.onItsHost = await promptAt('near', '/host')
+assert.ok(results.newTerminalPromptMs.onItsHost < HANDSHAKE_MS)
+assert.equal(connections.at(-1), '/host/terminals/near/ws')
+
+// Connections lost in the middle of a line. What is typed meanwhile arrives
+// once, the screen stays, and a question a program asked long ago is not
+// answered again into the line.
+await type(String.raw`python3 -c "import os,tty,termios; m=termios.tcgetattr(0); tty.setcbreak(0); os.write(1,b'\x1b[6n\x1b[c\x1b]10;?\x07'); import time; time.sleep(0.6); os.read(0,999); termios.tcsetattr(0,0,m)"`)
+await page.keyboard.press('Enter')
+await settled(() => line() === 'box$')
+await type('echo kept')
+await pause(LINK_MS * 4)
+const lost = connections.length
+const from = Date.now()
+drop()
+await type(' typed')
+await page.screenshot({ path: join(output, 'reconnecting.png') })
+await settled(() => line() === 'box$ echo kept typed')
+results.reconnectedMs = Date.now() - from
+assert.deepEqual(connections.slice(lost), ['/host/terminals/near/ws'])
+await pause(600)
+assert.equal(await boxLine(), 'box$ echo kept typed')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\nkept typed') && line() === 'box$')
+
+results.newTerminalPromptMs.hostGone = await promptAt('far', '/gone')
+assert.deepEqual(connections.slice(-1), ['/terminals/far/ws'])
+
 await context.close()
 await browser.close()
+for (const { shell } of running.values()) shell.kill()
 server.close()
 server.closeAllConnections()
 for (const file of await readdir(output)) if (file.endsWith('.webm')) await rename(join(output, file), join(output, 'typing.webm'))

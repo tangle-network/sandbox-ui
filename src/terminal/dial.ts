@@ -94,6 +94,58 @@ export function terminalSocket(
   }
 }
 
+/** Where one terminal answers on the box's own host, and what opens it there. */
+export interface TerminalAddress {
+  /** Base URL that `/terminals/:id/ws` is under. */
+  apiUrl: string;
+  token: string;
+  /** When the token stops opening connections, in epoch ms. */
+  expiresAt: number;
+}
+/** Asks for a terminal's address on its host; a rejection means there is none. */
+export type DirectTerminal = (connectionId: string) => Promise<TerminalAddress>;
+
+const addresses = new Map<string, Promise<TerminalAddress | null>>();
+/** An address or a connection slower than this is not the short way. */
+export const DIRECT_WITHIN_MS = 3_000;
+/** A network that cannot reach the hosts is not asked to on every terminal. */
+const AVOID_MS = 60_000;
+const EXPIRING_MS = 60_000;
+let avoidUntil = 0;
+
+/**
+ * The terminal's address on its host, asked for once and kept until it nearly
+ * expires, so a connection that drops is opened again without asking. Null when
+ * there is none, or when a host did not answer in the last minute: the caller
+ * then connects through `apiUrl`.
+ */
+export async function directAddress(
+  apiUrl: string,
+  connectionId: string,
+  direct: DirectTerminal | undefined,
+): Promise<TerminalAddress | null> {
+  if (!direct || performance.now() < avoidUntil) return null;
+  const key = dialKey(apiUrl, connectionId);
+  const known = await addresses.get(key);
+  if (known && known.expiresAt - Date.now() > EXPIRING_MS) return known;
+  const asked = new Promise<TerminalAddress | null>((resolve) => {
+    setTimeout(resolve, DIRECT_WITHIN_MS, null);
+    direct(connectionId).then(resolve, () => resolve(null));
+  });
+  addresses.set(key, asked);
+  return asked;
+}
+
+/** The host did not take the connection: the box may have moved to another. */
+export function dropAddress(apiUrl: string, connectionId: string): void {
+  addresses.delete(dialKey(apiUrl, connectionId));
+}
+
+/** `apiUrl` answered where the host did not, so the network keeps us from it. */
+export function avoidHosts(): void {
+  avoidUntil = performance.now() + AVOID_MS;
+}
+
 const dialed = new Map<string, WebSocket>();
 const REDIAL_MS = 5_000;
 const LONGEST_REDIAL_MS = 60_000;
@@ -115,33 +167,47 @@ export function dialTerminal({
   apiUrl,
   token,
   connectionId,
+  direct,
 }: {
   apiUrl: string;
   token: string;
   connectionId: string;
+  direct?: DirectTerminal;
 }): () => void {
   const key = dialKey(apiUrl, connectionId);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let mine: WebSocket | null = null;
   let redialMs = REDIAL_MS;
   let wanted = true;
-  const dial = () => {
-    mine = terminalSocket(apiUrl, connectionId, token);
+  const dial = async (host: DirectTerminal | undefined) => {
+    const address = await directAddress(apiUrl, connectionId, host);
+    if (!wanted) return;
+    mine = terminalSocket(address?.apiUrl ?? apiUrl, connectionId, address?.token ?? token);
     if (!mine) return;
     const socket = mine;
     const former = dialed.get(key);
     dialed.set(key, socket);
     former?.close();
-    socket.onopen = () => { redialMs = REDIAL_MS; };
+    let opened = false;
+    socket.onopen = () => {
+      opened = true;
+      if (direct && !host) avoidHosts();
+      redialMs = REDIAL_MS;
+    };
     socket.onclose = () => {
       if (dialed.get(key) !== socket) return;
       dialed.delete(key);
       if (!wanted) return;
-      timer = setTimeout(dial, redialMs);
+      if (address && !opened) {
+        dropAddress(apiUrl, connectionId);
+        void dial(undefined);
+        return;
+      }
+      timer = setTimeout(dial, redialMs, direct);
       redialMs = Math.min(redialMs * 2, LONGEST_REDIAL_MS);
     };
   };
-  dial();
+  void dial(direct);
   return () => {
     wanted = false;
     clearTimeout(timer);
@@ -152,6 +218,10 @@ export function dialTerminal({
     }, TAKE_MS);
   };
 }
+
+/** Whether a connection dialed ahead is waiting for this terminal's view. */
+export const isDialed = (apiUrl: string, connectionId: string): boolean =>
+  (dialed.get(dialKey(apiUrl, connectionId))?.readyState ?? WebSocket.CLOSED) <= WebSocket.OPEN;
 
 /** The connection dialed ahead for this terminal; the caller owns it now. */
 export function takeDialed(

@@ -18,6 +18,19 @@ import { useFollowTail } from "@tangle-network/ui/hooks/use-follow-tail";
 import { localEcho } from "./local-echo";
 import { usePtySession, type UsePtySessionReturn } from "../hooks/use-pty-session";
 
+/** The text of an OSC 52 copy, `<selection>;<base64>`, or null for anything else. */
+function decodeCopy(data: string): string | null {
+  const encoded = data.slice(data.indexOf(";") + 1);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return null;
+  try {
+    return new TextDecoder().decode(
+      Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0)),
+    );
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -309,6 +322,16 @@ export default function TerminalView({
     term.unicode.activeVersion = '15-graphemes';
     term.loadAddon(fitAddon);
     term.loadAddon(webLinksAddon);
+    // OSC 52: a program's own copy key, such as "c to copy" at an agent's
+    // sign-in link. Only while the person is acting, so replayed scrollback and
+    // background output leave their clipboard alone. A read ("?") never
+    // decodes, so the clipboard stays unreadable to the shell.
+    term.parser.registerOscHandler(52, (data) => {
+      const copied = decodeCopy(data);
+      if (copied && !observing && navigator.userActivation?.isActive)
+        navigator.clipboard?.writeText(copied).catch(console.error);
+      return true;
+    });
     term.open(containerRef.current);
 
     // Try to enable GPU-accelerated rendering. xterm falls back to its

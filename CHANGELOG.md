@@ -1,8 +1,13 @@
-## 12.1.3
+## 12.1.4
 
 - `SnapshotList` says a snapshot is being made, with the seconds so far, when `onCreate` returns its request. It takes a `description` under its one "Snapshots" heading, so the page does not add a second.
 - A lost chat stream waits longer after each failed attempt (1 s, doubling to 30 s) instead of asking every second forever. Coming back to the tab or the network tries again at once.
 - A sandbox that is starting, restarting or gone says so in plain words, in chat and in the terminal, instead of "Sidecar with id … is not ready (SIDECAR_NOT_READY)" or "Failed to create terminal: 429". `errorCode` still carries the code.
+
+## 12.1.3
+
+- `useSessionStream` joins a turn that was already running when the page opened. It shows the work so far, then the live stream, and `isStreaming` is true. It used to show the question alone, as if nothing ran.
+- A long turn's stream carries each growing text once instead of in full on every frame.
 
 ## 12.1.2
 

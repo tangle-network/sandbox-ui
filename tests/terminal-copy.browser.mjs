@@ -52,11 +52,11 @@ const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
 await page.goto(origin)
 await page.locator('.xterm').waitFor()
 await page.waitForTimeout(1500)
-// A call from Playwright counts as the person acting, until the reload.
 await page.evaluate(() => navigator.clipboard.writeText('mine'))
 await page.reload()
-await page.locator('.xterm').waitFor()
-await page.waitForTimeout(1500)
+// Playwright runs every call into the page as the person's own gesture, so
+// nothing asks the page anything while the replay arrives.
+await new Promise((done) => setTimeout(done, 7000))
 assert.equal(await clipboard(), 'mine', 'replayed output leaves the clipboard alone')
 await page.locator('.xterm').click()
 await page.keyboard.press('c')

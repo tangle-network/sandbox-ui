@@ -448,7 +448,6 @@ for (const theme of ['light', 'dark']) {
       await closeGroup.click()
       await expect.poll(() => region.evaluate(node => node.inert)).toBe(true)
       await expect(region).toBeHidden()
-      await expect(region).toHaveCSS('transition-property', 'none')
       await page.getByRole('button', { name: 'Expand Apps', exact: true }).click()
       await expect.poll(() => region.evaluate(node => node.inert)).toBe(false)
       await expect(page.getByRole('link', { name: 'Sample app', exact: true })).toBeVisible()

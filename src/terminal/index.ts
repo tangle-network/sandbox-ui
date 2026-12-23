@@ -6,3 +6,4 @@ export {
   type TerminalSession,
   type ObservedTerminalSession,
 } from "./terminal-view";
+export { dialTerminal } from "./dial";

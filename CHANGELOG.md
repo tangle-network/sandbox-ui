@@ -1,3 +1,9 @@
+## 12.1.0
+
+- `dialTerminal` opens a terminal's connection before the person asks for it. A `TerminalView` that then mounts with the same `apiUrl` and `connectionId` waits for its shell only, not for the handshake. No shell starts until the view mounts.
+- A new terminal starts its shell at the size of the last one, and a resize waits for the box to accept the terminal, which refuses other frames before that.
+- A page asks once whether its browser draws WebGL on the CPU, not at every terminal.
+
 ## 12.0.2
 
 - Publishes the 12.0.1 changes, which did not reach npm. No component changes.

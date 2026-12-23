@@ -182,6 +182,45 @@ assert.equal(await page.evaluate(() => drawn), '', 'a key the program answers it
 await page.keyboard.press('q')
 await settled(() => term.buffer.active.type === 'normal' && line() === 'box$')
 
+// A program that repaints the whole screen for each key.
+await page.keyboard.type(`python3 -c "
+import os,tty,sys
+tty.setcbreak(0); os.write(1,b'\\x1b[?1049h'); n=0
+while True:
+  c,r=os.get_terminal_size()
+  os.write(1,(chr(27)+'[H'+(chr(13)+chr(10)).join(chr(27)+'[3%dm'%(i%8)+('row %d %d '%(i,n)*c)[:c-1] for i in range(r))).encode())
+  if os.read(0,1)==b'q': break
+  n+=1
+os.write(1,b'\\x1b[?1049l')
+"`)
+await page.keyboard.press('Enter')
+await settled(() => /row 0 0/.test(screenText()))
+const repaints = await page.evaluate(async () => {
+  const taken = []
+  const once = (event, n) => new Promise((done) => {
+    const look = term[event](() => {
+      if (!screenText().includes(`row 0 ${n} `)) return
+      look.dispose()
+      if (event === 'onWriteParsed') return done(performance.now())
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => done(performance.now())
+      channel.port2.postMessage(0)
+    })
+  })
+  for (let n = 1; n <= 30; n += 1) {
+    const parsed = once('onWriteParsed', n)
+    const painted = once('onRender', n)
+    term.input('x')
+    const from = await parsed
+    taken.push((await painted) - from)
+    await new Promise((next) => setTimeout(next, 40))
+  }
+  return taken.sort((a, b) => a - b)
+})
+results.repaintMs = { renderer: await page.evaluate(() => (document.querySelector('.xterm-rows') ? 'dom' : 'webgl')), p50: repaints[15], p95: repaints[28], max: repaints[29] }
+await page.keyboard.press('q')
+await settled(() => term.buffer.active.type === 'normal' && line() === 'box$')
+
 // A bare line feed moves down and keeps its column, as in any terminal.
 await page.keyboard.type(`stty -opost; printf 'ab\\ncd\\r\\n'; stty opost`)
 await page.keyboard.press('Enter')

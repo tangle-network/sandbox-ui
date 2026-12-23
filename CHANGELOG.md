@@ -1,8 +1,15 @@
-## 12.1.2
+## 12.1.3
 
 - `SnapshotList` says a snapshot is being made, with the seconds so far, when `onCreate` returns its request. It takes a `description` under its one "Snapshots" heading, so the page does not add a second.
 - A lost chat stream waits longer after each failed attempt (1 s, doubling to 30 s) instead of asking every second forever. Coming back to the tab or the network tries again at once.
 - A sandbox that is starting, restarting or gone says so in plain words, in chat and in the terminal, instead of "Sidecar with id … is not ready (SIDECAR_NOT_READY)" or "Failed to create terminal: 429". `errorCode` still carries the code.
+
+## 12.1.2
+
+- `TerminalView` and `dialTerminal` take `direct`: a function that finds a terminal on its own host. A shell then opens there, past the proxies in front of `apiUrl`, and goes through `apiUrl` when the host cannot be reached. The connection is replaced in a quiet moment before its token expires.
+- A dropped connection is dialed again at once instead of after a second. What is on screen stays, and what is typed meanwhile arrives when the connection is back.
+- Reopening a terminal no longer types a program's old question into the shell. A full-screen agent asks the terminal for its colors and cursor; a reload replayed those questions, and the answers landed at the prompt as text.
+- A secret is not drawn when a script asks for it with the words of an earlier question. A prompt must echo on two lines before a key at the next one is drawn ahead of the box, and a prompt reached by someone else's command starts untrusted.
 
 ## 12.1.1
 

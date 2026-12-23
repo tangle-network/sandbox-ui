@@ -1,3 +1,7 @@
+## 12.0.2
+
+- Publishes the 12.0.1 changes, which did not reach npm. No component changes.
+
 ## 12.0.1
 
 - `TerminalView` draws a typed character in the next frame instead of waiting for the box to echo it. The box's own output always replaces the guess. Nothing is drawn until the box has echoed on that line or prompt, so a hidden password stays hidden, and full-screen programs that answer keys their own way are never guessed.

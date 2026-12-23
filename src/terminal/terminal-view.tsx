@@ -312,6 +312,10 @@ export default function TerminalView({
     let webglCancelled = false;
     void (async () => {
       try {
+        // Without a GPU the browser draws WebGL in software, slower than the DOM.
+        const gpu = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+        if (!gpu) return;
+        gpu.getExtension("WEBGL_lose_context")?.loseContext();
         const mod = await import("@xterm/addon-webgl");
         if (webglCancelled) return;
         try {

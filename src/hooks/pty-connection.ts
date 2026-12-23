@@ -1,16 +1,22 @@
+import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import {
   avoidHosts,
   type DirectTerminal,
   directAddress,
   dropAddress,
   isDialed,
+  knownAddress,
   type TerminalAddress,
+  terminalSocket,
 } from '../terminal/dial';
 
 /** How long a dropped connection is dialed again before the person is asked. */
 const RESTORE_FOR_MS = 10 * 60_000;
 const RESTORE_PAUSE_MS = 500;
 const RESTORE_LONGEST_PAUSE_MS = 15_000;
+/** How long before its token expires a connection is replaced. */
+const RENEW_WITHIN_MS = 5 * 60_000;
+const QUIET_MS = 200;
 
 /** Connects on the terminal's own host first, then through `apiUrl`. */
 export async function dialEitherWay({
@@ -65,6 +71,75 @@ export async function restoreConnection({
   }
 }
 
+interface NextConnection {
+  apiUrl: string;
+  connectionId: string;
+  direct: DirectTerminal | undefined;
+  using: WebSocket | null;
+  grid: () => { cols: number; rows: number };
+  /** The terminal reads and writes through this connection from now on. */
+  take: (next: WebSocket) => void;
+}
+
+/**
+ * A host closes a connection when its token expires. Before that, the next one
+ * is opened beside it and taken in a moment when both are quiet: each has then
+ * delivered all the shell wrote, so nothing is repeated, lost or drawn again. A
+ * terminal that is never quiet is closed and restored.
+ */
+export async function renewBeforeExpiry({
+  apiUrl,
+  connectionId,
+  direct,
+  using,
+  grid,
+  take,
+}: NextConnection): Promise<void> {
+  while (direct && using) {
+    const address = await knownAddress(apiUrl, connectionId);
+    if (!address) return;
+    const wait = address.expiresAt - Date.now() - RENEW_WITHIN_MS;
+    await new Promise((act) => setTimeout(act, wait));
+    if (using.readyState !== WebSocket.OPEN) return;
+    dropAddress(apiUrl, connectionId);
+    const renewed = await directAddress(apiUrl, connectionId, direct);
+    const next = renewed && (await openBeside(using, renewed, connectionId, grid()));
+    if (!next) return;
+    take(next);
+    using.close();
+    using = next;
+  }
+}
+
+/** Opens a second connection to a terminal; null if either one closes first. */
+async function openBeside(
+  using: WebSocket,
+  address: TerminalAddress,
+  connectionId: string,
+  grid: { cols: number; rows: number },
+): Promise<WebSocket | null> {
+  const next = terminalSocket(address.apiUrl, connectionId, address.token, grid);
+  if (!next) return null;
+  next.binaryType = 'arraybuffer';
+  let ready = false;
+  let heardAt = 0;
+  const hear = ({ target, data }: MessageEvent) => {
+    heardAt = performance.now();
+    if (target === next && readFrame(data).type === 'ready') ready = true;
+  };
+  next.onopen = () => next.send(JSON.stringify({ type: 'init', ...grid }));
+  using.addEventListener('message', hear);
+  next.addEventListener('message', hear);
+  const open = () => using.readyState === WebSocket.OPEN && next.readyState <= WebSocket.OPEN;
+  while (open() && !(ready && performance.now() - heardAt >= QUIET_MS))
+    await new Promise((act) => setTimeout(act, 50));
+  using.removeEventListener('message', hear);
+  next.removeEventListener('message', hear);
+  if (open()) return next;
+  next.close();
+  return null;
+}
+
 /** Creates a terminal over HTTP, for a browser or path without WebSockets. */
 export async function createHttpTerminal(
   apiUrl: string,
@@ -90,6 +165,23 @@ export async function createHttpTerminal(
   const sessionId: string = body.data?.sessionId ?? body.sessionId;
   if (!sessionId) throw new Error('No sessionId in response');
   return sessionId;
+}
+
+/** The first frame of a connection: who attaches, and at what size. */
+export function initFrame({
+  exact,
+  ...init
+}: {
+  /** An exact interactive session: its identity must be complete. */
+  exact: boolean;
+  incarnationId: string | undefined;
+  control: AgentInteractiveSessionControlClaim | undefined;
+  cols: number;
+  rows: number;
+}): string {
+  if (exact && (!init.incarnationId || !init.control))
+    throw new Error('Interactive terminal identity is incomplete');
+  return JSON.stringify({ type: 'init', ...init });
 }
 
 type Frame =

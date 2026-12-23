@@ -136,6 +136,10 @@ export async function directAddress(
   return asked;
 }
 
+/** The address this terminal was last given, if one was asked for. */
+export const knownAddress = async (apiUrl: string, connectionId: string) =>
+  addresses.get(dialKey(apiUrl, connectionId));
+
 /** The host did not take the connection: the box may have moved to another. */
 export function dropAddress(apiUrl: string, connectionId: string): void {
   addresses.delete(dialKey(apiUrl, connectionId));

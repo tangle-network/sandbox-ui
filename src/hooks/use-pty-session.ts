@@ -10,7 +10,9 @@ import {
 import {
   createHttpTerminal,
   dialEitherWay,
+  initFrame,
   readFrame,
+  renewBeforeExpiry,
   restoreConnection,
 } from './pty-connection';
 
@@ -365,7 +367,7 @@ export function usePtySession({
 
   const connectWs = useCallback((
     sessionId: string,
-    options: { initOnOpen?: boolean; address?: TerminalAddress } = {},
+    options: { initOnOpen?: boolean; address?: TerminalAddress; ready?: WebSocket } = {},
   ): Promise<boolean> => {
     return new Promise<boolean>((resolve) => {
       if (typeof WebSocket === 'undefined') {
@@ -377,6 +379,7 @@ export function usePtySession({
       const plain = options.initOnOpen && !exactAttachRequiredRef.current;
       const dialed = plain ? takeDialed(apiUrl, sessionId) : undefined;
       const ws =
+        options.ready ??
         dialed ??
         terminalSocket(
           options.address?.apiUrl ?? apiUrl,
@@ -455,22 +458,10 @@ export function usePtySession({
         pendingWsRef.current = null;
         if (options.initOnOpen) {
           try {
-            const initIncarnationId = incarnationIdRef.current;
-            const initControl = controlRef.current;
-            if (
-              exactAttachRequiredRef.current &&
-              (!initIncarnationId || !initControl)
-            ) {
-              throw new Error(
-                'Interactive terminal identity is incomplete',
-              );
-            }
-            ws.send(JSON.stringify({
-              type: 'init',
-              ...(initIncarnationId !== undefined
-                ? { incarnationId: initIncarnationId }
-                : {}),
-              ...(initControl !== undefined ? { control: initControl } : {}),
+            ws.send(initFrame({
+              incarnationId: incarnationIdRef.current,
+              control: controlRef.current,
+              exact: exactAttachRequiredRef.current,
               cols: colsRef.current,
               rows: rowsRef.current,
             }));
@@ -521,11 +512,6 @@ export function usePtySession({
           case 'output':
             if (frame.text) onDataRef.current(frame.text);
         }
-      };
-
-      ws.onerror = () => {
-        // `error` always precedes `close`. Defer state changes to
-        // `onclose` so we don't double-fire fallback or reconnect.
       };
 
       ws.onclose = () => {
@@ -587,7 +573,8 @@ export function usePtySession({
       };
 
       // A socket dialed ahead has no `open` event left to give.
-      if (dialed?.readyState === WebSocket.OPEN) onOpen();
+      if ((options.ready ?? dialed)?.readyState === WebSocket.OPEN) onOpen();
+      if (options.ready) settle(true);
     });
   }, [apiUrl, rejectPendingInput]);
 
@@ -853,15 +840,29 @@ export function usePtySession({
 
   // -- The two ways in, and a dropped connection ------------------------------
 
-  dialRef.current = (connectionId, gen) =>
-    dialEitherWay({
+  const isLatest = (gen: number) =>
+    mountedRef.current && connectGenRef.current === gen && !protocolFailureRef.current;
+
+  dialRef.current = async (connectionId, gen) => {
+    const direct =
+      providedConnectionId && !exactAttachRequiredRef.current ? directRef.current : undefined;
+    const connected = await dialEitherWay({
       apiUrl,
       connectionId,
-      direct: providedConnectionId && !exactAttachRequiredRef.current ? directRef.current : undefined,
+      direct,
       connect: (address) => connectWs(connectionId, { initOnOpen: true, address }),
-      current: () =>
-        mountedRef.current && connectGenRef.current === gen && !protocolFailureRef.current,
+      current: () => isLatest(gen),
     });
+    void renewBeforeExpiry({
+      apiUrl,
+      connectionId,
+      direct,
+      using: wsRef.current,
+      grid: () => ({ cols: colsRef.current, rows: rowsRef.current }),
+      take: (ready) => void connectWs(connectionId, { ready }),
+    });
+    return connected;
+  };
 
   restoreRef.current = () => {
     const connectionId = sessionIdRef.current;
@@ -877,8 +878,7 @@ export function usePtySession({
         ensureDrainRunningRef.current?.();
         return true;
       },
-      current: () =>
-        mountedRef.current && connectGenRef.current === gen && !protocolFailureRef.current,
+      current: () => isLatest(gen),
       wait: (act, ms) => { retryTimerRef.current = setTimeout(act, ms); },
       lost: () => {
         rejectPendingInput('Terminal session is not connected');

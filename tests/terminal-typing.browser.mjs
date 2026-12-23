@@ -57,7 +57,7 @@ const open = Terminal.prototype.open
 Terminal.prototype.open = function (box) { window.term = this; return open.call(this, box) }
 const root = createRoot(document.getElementById('app'))
 const box = { apiUrl: location.origin, token: 'local' }
-const host = (path) => async () => ({ apiUrl: location.origin + path, token: 'local', expiresAt: Date.now() + 900_000 })
+const host = (path) => async () => ({ apiUrl: location.origin + path, token: 'local', expiresAt: Date.now() + (window.lasts ?? 900_000) })
 window.show = (id, path) => root.render(<TerminalView key={id} {...box} connectionId={id} isActive direct={path && host(path)} />)
 window.dial = (id, path) => dialTerminal({ ...box, connectionId: id, direct: path && host(path) })
 show('typing')
@@ -346,6 +346,22 @@ await pause(600)
 assert.equal(await boxLine(), 'box$ echo kept typed')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('\nkept typed') && line() === 'box$')
+
+// Before its token expires a connection is replaced, and nothing shows it.
+await page.evaluate(() => { window.lasts = 302_500 })
+await promptAt('renewed', '/host')
+await page.evaluate(() => { window.lasts = undefined; window.resets = 0; term.parser.registerEscHandler({ final: 'c' }, () => { resets += 1; return false }) })
+await type('echo long')
+const firstSocket = [...sockets.clients].at(-1)
+for (let waited = 0; firstSocket.readyState === 1 && waited < 100; waited += 1) await pause(100)
+assert.notEqual(firstSocket.readyState, 1, 'the connection was replaced')
+assert.deepEqual(connections.slice(-2), ['/host/terminals/renewed/ws', '/host/terminals/renewed/ws'])
+await type(' lived')
+await pause(LINK_MS * 4)
+assert.equal(await boxLine(), 'box$ echo long lived')
+assert.equal(await page.evaluate(() => resets), 0)
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\nlong lived') && line() === 'box$')
 
 results.newTerminalPromptMs.hostGone = await promptAt('far', '/gone')
 assert.deepEqual(connections.slice(-1), ['/terminals/far/ws'])

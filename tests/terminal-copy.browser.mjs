@@ -50,6 +50,9 @@ const context = await browser.newContext({ permissions: ['clipboard-read', 'clip
 const page = await context.newPage()
 const clipboard = () => page.evaluate(() => navigator.clipboard.readText())
 await page.goto(origin)
+await page.locator('.xterm').waitFor()
+await page.waitForTimeout(1500)
+// A call from Playwright counts as the person acting, until the reload.
 await page.evaluate(() => navigator.clipboard.writeText('mine'))
 await page.reload()
 await page.locator('.xterm').waitFor()

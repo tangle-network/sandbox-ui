@@ -1,3 +1,8 @@
+## 12.1.3
+
+- `useSessionStream` joins a turn that was already running when the page opened. It shows the work so far, then the live stream, and `isStreaming` is true. It used to show the question alone, as if nothing ran.
+- A long turn's stream carries each growing text once instead of in full on every frame.
+
 ## 12.1.2
 
 - `TerminalView` and `dialTerminal` take `direct`: a function that finds a terminal on its own host. A shell then opens there, past the proxies in front of `apiUrl`, and goes through `apiUrl` when the host cannot be reached. The connection is replaced in a quiet moment before its token expires.

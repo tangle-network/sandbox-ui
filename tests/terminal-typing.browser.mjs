@@ -1,0 +1,235 @@
+// Types into TerminalView in Chromium against a real shell behind a slow link:
+//   node tests/terminal-typing.browser.mjs <output directory>
+// It checks that a key is drawn before the box answers, and that what stays on
+// screen is only what the box sent: passwords, corrections, full-screen programs.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const output = resolve(process.argv[2] ?? 'test-results/terminal-typing')
+/** Each way, so a round trip is about twice this. */
+const LINK_MS = 60
+const host = createRequire(resolve('package.json'))
+const { build } = await import(pathToFileURL(host.resolve('vite')))
+const { chromium } = host('playwright')
+const { WebSocketServer } = createRequire(host.resolve('storybook/package.json'))('ws')
+
+const PTY = String.raw`
+import base64, fcntl, json, os, pty, select, struct, sys, termios
+child, fd = pty.fork()
+if child == 0:
+    os.environ.update(TERM="xterm-256color", PS1="box$ ")
+    os.execvp("bash", ["bash", "--norc", "--noprofile", "-i"])
+pending = b""
+while True:
+    ready, _, _ = select.select([fd, 0], [], [])
+    if fd in ready:
+        try: data = os.read(fd, 65536)
+        except OSError: break
+        if not data: break
+        sys.stdout.write(base64.b64encode(data).decode() + "\n"); sys.stdout.flush()
+    if 0 in ready:
+        data = os.read(0, 65536)
+        if not data: break
+        *lines, pending = (pending + data).split(b"\n")
+        for line in lines:
+            frame = json.loads(line)
+            if frame.get("data"): os.write(fd, frame["data"].encode())
+            if frame.get("cols"): fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", frame["rows"], frame["cols"], 0, 0))
+`
+
+await mkdir(output, { recursive: true })
+const root = await mkdtemp(resolve('node_modules/.terminal-typing-'))
+await writeFile(join(root, 'index.html'), '<!doctype html><style>body{margin:0;background:#111}#app{height:100vh}</style><div id="app"></div><script type="module" src="./page.jsx"></script>')
+await writeFile(join(root, 'page.jsx'), `
+import { createRoot } from 'react-dom/client'
+import { Terminal } from '@xterm/xterm'
+import TerminalView from '${resolve('src/terminal/terminal-view.tsx')}'
+const open = Terminal.prototype.open
+Terminal.prototype.open = function (box) { window.term = this; return open.call(this, box) }
+createRoot(document.getElementById('app')).render(<TerminalView apiUrl={location.origin} token="local" connectionId="typing" isActive />)
+`)
+await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist' } })
+
+const server = createServer(async (req, res) => {
+  const { pathname } = new URL(req.url, 'http://localhost')
+  try {
+    const body = await readFile(join(root, 'dist', pathname === '/' ? 'index.html' : pathname))
+    res.setHeader('Content-Type', pathname.endsWith('.js') ? 'text/javascript' : pathname.endsWith('.css') ? 'text/css' : 'text/html')
+    res.end(body)
+  } catch { res.writeHead(404).end() }
+})
+new WebSocketServer({ server }).on('connection', (socket) => {
+  const shell = spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const later = (act) => setTimeout(() => socket.readyState === 1 && act(), LINK_MS)
+  later(() => socket.send(JSON.stringify({ type: 'ready' })))
+  let rest = ''
+  shell.stdout.on('data', (data) => {
+    const lines = (rest + data).split('\n')
+    rest = lines.pop()
+    for (const line of lines) later(() => socket.send(Buffer.from(line, 'base64')))
+  })
+  socket.on('message', (raw) => {
+    const { data, cols, rows } = JSON.parse(raw)
+    later(() => shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`))
+  })
+  socket.on('close', () => shell.kill())
+})
+await new Promise((done) => server.listen(0, '127.0.0.1', done))
+
+const browser = await chromium.launch()
+const context = await browser.newContext({ viewport: { width: 900, height: 480 }, recordVideo: { dir: output, size: { width: 900, height: 480 } } })
+const page = await context.newPage()
+page.on('pageerror', (error) => console.error(error))
+await page.goto(`http://127.0.0.1:${server.address().port}`)
+await page.evaluate(() => {
+  const layer = () => document.querySelector('.xterm-local-echo')
+  window.line = () => term.buffer.active.getLine(term.buffer.active.baseY + term.buffer.active.cursorY)?.translateToString(true).trimEnd() ?? ''
+  window.screenText = () => Array.from({ length: term.rows }, (_, row) => term.buffer.active.getLine(term.buffer.active.baseY + row)?.translateToString(true) ?? '').join('\n').trimEnd()
+  window.drawn = ''
+  window.keys = []
+  addEventListener('keydown', () => {
+    const at = performance.now(), before = layer()?.textContent ?? ''
+    const key = { box: line(), shown: null }
+    keys.push(key)
+    requestAnimationFrame(function look() {
+      if ((layer()?.textContent ?? '') !== before || line() !== key.box) key.shown = performance.now() - at
+      else if (performance.now() - at < 2000) requestAnimationFrame(look)
+    })
+  }, true)
+  requestAnimationFrame(function sample() { drawn += layer()?.textContent ?? ''; requestAnimationFrame(sample) })
+})
+const pause = (ms) => page.waitForTimeout(ms)
+const settled = async (check) => {
+  await page.waitForFunction(check, undefined, { timeout: 15_000 }).catch(async () => {
+    await page.screenshot({ path: join(output, 'stuck.png') })
+    assert.fail(`never held: ${check}\n${await page.evaluate(() => screenText())}`)
+  })
+  await pause(LINK_MS * 4)
+}
+const type = (text) => page.keyboard.type(text, { delay: 70 })
+const boxLine = () => page.evaluate(() => line())
+const results = {}
+
+await settled(() => line().startsWith('box$'))
+await page.locator('.xterm').click()
+
+// The box has not echoed anything yet, so the first keys wait for it.
+await type('echo first')
+await pause(LINK_MS * 4)
+assert.equal(await boxLine(), 'box$ echo first')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\nfirst') && line() === 'box$')
+
+// At a prompt that echoed before, a key is drawn at once.
+await page.evaluate(() => { keys.length = 0 })
+await type('echo second')
+await page.screenshot({ path: join(output, 'ahead.png') })
+await pause(LINK_MS * 4)
+await page.screenshot({ path: join(output, 'confirmed.png') })
+const shown = (await page.evaluate(() => keys.map((key) => key.shown))).sort((a, b) => a - b)
+results.keyToDrawnMs = { n: shown.length, p50: shown[Math.floor(shown.length / 2)], max: shown.at(-1), roundTrip: LINK_MS * 2 }
+assert.ok(results.keyToDrawnMs.p50 < LINK_MS, `keys are drawn before the box could answer: ${shown}`)
+
+// Corrections and bursts end as the box has them, with nothing left on top.
+for (let count = 0; count < 6; count += 1) await page.keyboard.press('Backspace', { delay: 20 })
+await page.keyboard.type('the quick brown fox jumps over the lazy dog')
+await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.type('XY')
+await pause(LINK_MS * 6)
+assert.equal(await boxLine(), 'box$ echo the quick brown fox jumps over the lazy dXYog')
+assert.equal(await page.locator('.xterm-local-echo').textContent(), '')
+
+// Ctrl+L clears the screen and keeps the unsent line unsent.
+await page.keyboard.press('Control+l')
+await settled(() => !screenText().includes('first'))
+assert.equal(await page.evaluate(() => screenText()), 'box$ echo the quick brown fox jumps over the lazy dXYog')
+await page.keyboard.press('Control+u'); await page.keyboard.press('Control+k')
+await pause(LINK_MS * 4)
+
+// A hidden prompt never shows what is typed, even typed ahead of it.
+await type(`read -s -p 'Password: ' word; echo "[$word]"`)
+await page.evaluate(() => { drawn = '' })
+await page.keyboard.press('Enter')
+await settled(() => line() === 'Password:')
+await page.evaluate(() => { drawn = '' })
+await type('hunter2')
+await pause(LINK_MS * 4)
+assert.equal(await page.evaluate(() => drawn), '', 'a password is never drawn')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('[hunter2]'))
+
+// A program that owns the screen: text it echoes itself, keys it does not.
+await page.keyboard.type(`python3 -c "
+import os,tty,sys
+tty.setcbreak(0); os.write(1,b'\\x1b[?1049h\\x1b[H\\x1b[2JMENU\\r\\n> ')
+while True:
+  k=os.read(0,1)
+  if k==b'q': break
+  os.write(1, k.upper())
+os.write(1,b'\\x1b[?1049l')
+"`)
+await page.keyboard.press('Enter')
+await settled(() => term.buffer.active.type === 'alternate' && line() === '>')
+await page.evaluate(() => { drawn = '' })
+await type('abc')
+await pause(LINK_MS * 4)
+assert.equal(await boxLine(), '> ABC')
+assert.equal(await page.evaluate(() => drawn), '', 'a key the program answers its own way is not guessed')
+await page.keyboard.press('q')
+await settled(() => term.buffer.active.type === 'normal' && line() === 'box$')
+
+// A program that repaints the whole screen for each key.
+await page.keyboard.type(`python3 -c "
+import os,tty,sys
+tty.setcbreak(0); os.write(1,b'\\x1b[?1049h'); n=0
+while True:
+  c,r=os.get_terminal_size()
+  os.write(1,(chr(27)+'[H'+(chr(13)+chr(10)).join(chr(27)+'[3%dm'%(i%8)+('row %d %d '%(i,n)*c)[:c-1] for i in range(r))).encode())
+  if os.read(0,1)==b'q': break
+  n+=1
+os.write(1,b'\\x1b[?1049l')
+"`)
+await page.keyboard.press('Enter')
+await settled(() => /row 0 0/.test(screenText()))
+const repaints = await page.evaluate(async () => {
+  const taken = []
+  const once = (event, n) => new Promise((done) => {
+    const look = term[event](() => {
+      if (!screenText().includes(`row 0 ${n} `)) return
+      look.dispose()
+      if (event === 'onWriteParsed') return done(performance.now())
+      const channel = new MessageChannel()
+      channel.port1.onmessage = () => done(performance.now())
+      channel.port2.postMessage(0)
+    })
+  })
+  for (let n = 1; n <= 30; n += 1) {
+    const parsed = once('onWriteParsed', n)
+    const painted = once('onRender', n)
+    term.input('x')
+    const from = await parsed
+    taken.push((await painted) - from)
+    await new Promise((next) => setTimeout(next, 40))
+  }
+  return taken.sort((a, b) => a - b)
+})
+results.repaintMs = { renderer: await page.evaluate(() => (document.querySelector('.xterm-rows') ? 'dom' : 'webgl')), p50: repaints[15], p95: repaints[28], max: repaints[29] }
+await page.keyboard.press('q')
+await settled(() => term.buffer.active.type === 'normal' && line() === 'box$')
+
+// A bare line feed moves down and keeps its column, as in any terminal.
+await page.keyboard.type(`stty -opost; printf 'ab\\ncd\\r\\n'; stty opost`)
+await page.keyboard.press('Enter')
+await settled(() => /(^|\n)ab *\n  cd/.test(screenText()))
+
+await context.close()
+await browser.close()
+server.close()
+server.closeAllConnections()
+for (const file of await readdir(output)) if (file.endsWith('.webm')) await rename(join(output, file), join(output, 'typing.webm'))
+console.log(JSON.stringify(results))
+process.exit(0)

@@ -15,6 +15,7 @@ import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 // pulling the runtime module.
 import type { WebglAddon as WebglAddonType } from "@xterm/addon-webgl";
 import { useFollowTail } from "@tangle-network/ui/hooks/use-follow-tail";
+import { localEcho } from "./local-echo";
 import { usePtySession, type UsePtySessionReturn } from "../hooks/use-pty-session";
 
 // ---------------------------------------------------------------------------
@@ -138,44 +139,47 @@ export const DEFAULT_TERMINAL_THEME: TerminalTheme = {
 // Component
 // ---------------------------------------------------------------------------
 
-// xterm.write parses asynchronously, while resize is immediate. Coalesce
-// adjacent writes at the same size. Wait for the parser before changing
-// the grid, even during synchronous replay of a controller resize.
+/** Without a GPU the browser draws WebGL on the CPU, slower than the DOM. */
+function drawsInSoftware(): boolean {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const names = gl?.getExtension("WEBGL_debug_renderer_info");
+  const renderer = names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : "";
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|software|basic render/i.test(renderer);
+}
+
+// The terminal parses the first write after a key at once and draws it in the
+// next frame, so output goes straight to it. An observer also replays the
+// source's resizes: it waits for the parser before it changes the grid.
 function terminalWriter(term: Terminal, observing: boolean) {
   type Batch = { grid?: Grid; chunks: string[] };
   const queue: Batch[] = [];
-  let frame: number | undefined;
   let writing = false;
   let disposed = false;
 
   function flush() {
-    frame = undefined;
-    if (disposed) return;
-    const batch = queue.shift();
-    if (!batch) return;
-    const { grid, chunks } = batch;
-    if (grid && (term.cols !== grid.cols || term.rows !== grid.rows)) {
-      term.resize(grid.cols, grid.rows);
+    while (!disposed && !writing) {
+      const batch = queue.shift();
+      if (!batch) return;
+      const { grid, chunks } = batch;
+      if (grid && (term.cols !== grid.cols || term.rows !== grid.rows)) {
+        term.resize(grid.cols, grid.rows);
+      }
+      if (!chunks.length) continue;
+      writing = true;
+      term.write(chunks.join(""), () => {
+        writing = false;
+        flush();
+      });
     }
-    if (!chunks.length) {
-      if (queue.length) flush();
-      return;
-    }
-    const text = chunks.length === 1 ? chunks[0] : chunks.join("");
-    if (!observing) {
-      term.write(text);
-      return;
-    }
-    writing = true;
-    term.write(text, () => {
-      writing = false;
-      if (queue.length) flush();
-    });
   }
 
   return {
-    enqueue(data: string, size?: Grid) {
-      const grid = observing ? size : undefined;
+    enqueue(data: string, grid?: Grid) {
+      if (!observing) {
+        if (data) term.write(data);
+        return;
+      }
       if (!data && !grid) return;
       let last = queue[queue.length - 1];
       if (!last || (grid && (grid.cols !== last.grid?.cols || grid.rows !== last.grid?.rows))) {
@@ -184,11 +188,10 @@ function terminalWriter(term: Terminal, observing: boolean) {
         queue.push(last);
       }
       if (data) last.chunks.push(data);
-      if (!writing && frame === undefined) frame = requestAnimationFrame(flush);
+      flush();
     },
     dispose() {
       disposed = true;
-      if (frame !== undefined) cancelAnimationFrame(frame);
       queue.length = 0;
     },
   };
@@ -291,7 +294,6 @@ export default function TerminalView({
       cursorBlink: !observing,
       cursorStyle: "bar",
       scrollback: 5000,
-      convertEol: true,
       allowProposedApi: true,
     });
 
@@ -319,6 +321,7 @@ export default function TerminalView({
     let webglCancelled = false;
     void (async () => {
       try {
+        if (drawsInSoftware()) return;
         const mod = await import("@xterm/addon-webgl");
         if (webglCancelled) return;
         try {
@@ -348,20 +351,10 @@ export default function TerminalView({
 
     // We now use a React-rendered glassmorphic overlay for the welcome message instead of term.writeln
 
-    // Forward all keyboard input to the PTY — no local echo.
-    // The PTY echoes input back via SSE, so xterm only writes what
-    // arrives from onData. This avoids double-displayed characters.
+    const echo = observing ? null : localEcho(term, containerRef.current);
     term.onData((data) => {
       if (observing) return;
-      // Manually handle CTRL+L (form feed) to clear the screen
-      // since the fallback shell might not correctly implement clear line via readline.
-      if (!usesCallerSession && data === '\x0c') {
-        termRef.current?.clear();
-        // Send a carriage return to force the prompt to redraw at the top
-        sendCommand('\r').catch(console.error);
-        return;
-      }
-
+      echo?.typed(data);
       sendCommand(data).catch((err) => {
         termRef.current?.writeln(
           `\r\n\x1b[31m${err instanceof Error ? err.message : 'Send failed'}\x1b[0m`,
@@ -391,6 +384,7 @@ export default function TerminalView({
       webglCancelled = true;
       observer?.disconnect();
       if (fitFrame !== undefined) cancelAnimationFrame(fitFrame);
+      echo?.dispose();
       writer.current?.dispose();
       writer.current = null;
       webglAddon?.dispose();
@@ -398,7 +392,7 @@ export default function TerminalView({
       termRef.current = null;
       fitAddonRef.current = null;
     };
-  }, [sendCommand, resizeTerminal, usesCallerSession, observing]);
+  }, [sendCommand, resizeTerminal, observing]);
 
   useEffect(() => {
     if (cols !== undefined && rows !== undefined) writer.current?.enqueue("", { cols, rows });
@@ -442,13 +436,12 @@ export default function TerminalView({
   // Handle visibility changes from tab switches
   useEffect(() => {
     if (!observing && isActive && termRef.current && fitAddonRef.current) {
-      // Small delay allows CSS visibility transition to complete so 
-      // dimensions are accurate before fitting
-      const timer = setTimeout(() => {
+      // After the click that showed this terminal, which moves focus itself.
+      const frame = requestAnimationFrame(() => {
         fitAddonRef.current?.fit();
         termRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
+      });
+      return () => cancelAnimationFrame(frame);
     }
   }, [isActive, observing]);
 

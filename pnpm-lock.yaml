@@ -507,10 +507,10 @@ packages:
 
   '@drewstone/agent-record@file:vendor/drewstone-agent-record-4.0.8.tgz':
     resolution: {integrity: sha512-wQbuROQWi5bTw5kZ+MdH3RY2FH1cDFoaYjHRQg7GftrxZwnsP2qy6NXEOmdpZ5XlGaOxVPoeBzOswJXy1VA9Gg==, tarball: file:vendor/drewstone-agent-record-4.0.8.tgz}
-    version: 4.0.7
+    version: 4.0.8
     hasBin: true
     peerDependencies:
-      '@tangle-network/sandbox-ui': ^11.0.43
+      '@tangle-network/sandbox-ui': ^11.0.43 || ^12.0.0
       react: '>=18.3.0 <20'
       react-dom: '>=18.3.0 <20'
 

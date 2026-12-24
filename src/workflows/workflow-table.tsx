@@ -1,0 +1,429 @@
+"use client";
+
+import { Button, Switch } from "@tangle-network/ui/primitives";
+import {
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+  useId,
+  useState,
+} from "react";
+import {
+  describeWorkflowRun,
+  describeWorkflowStart,
+  describeWorkflowSteps,
+  explainWorkflowError,
+  sayWhen,
+  type WorkflowRunFacts,
+  type WorkflowRunLook,
+  type WorkflowStartTrigger,
+  type WorkflowStep,
+  workflowRunLength,
+  workflowRunLook,
+  workflowRunWord,
+} from "./words";
+
+/** A workflow as the platform's list returns it. */
+export interface WorkflowTableItem {
+  id: string;
+  name: string;
+  description?: string | null;
+  enabled: boolean;
+  triggers?: readonly WorkflowStartTrigger[] | null;
+  actions?: readonly WorkflowStep[] | null;
+  /** What stops it from running at all. */
+  validationErrors?: readonly { message: string }[] | null;
+  lastRun?: (WorkflowRunFacts & { error?: string | null }) | null;
+  /** The latest runs, newest first. */
+  recentRuns?: readonly WorkflowRunFacts[] | null;
+}
+
+/** A question a run asked and now waits on. */
+export interface WorkflowQuestion {
+  id: string;
+  workflowId: string;
+  runId: string;
+  title: string;
+  options: readonly string[];
+}
+
+/** What a workflow needs from a person. */
+export type WorkflowNeed =
+  | { kind: "question"; runId: string; text: string; question: WorkflowQuestion }
+  | { kind: "waiting"; runId: string; text: string }
+  | { kind: "broken"; text: string }
+  | { kind: "failed"; runId: string; text: string };
+
+export type WorkflowLink = ComponentType<{
+  href: string;
+  className?: string;
+  children?: ReactNode;
+  title?: string;
+  tabIndex?: number;
+  style?: CSSProperties;
+  "data-look"?: WorkflowRunLook;
+}>;
+
+const PlainLink: WorkflowLink = (props) => <a {...props} />;
+
+/**
+ * What a workflow needs from a person, if anything. A failed run needs somebody
+ * only while the workflow is on: switching it off settles that.
+ */
+export function workflowNeed(
+  workflow: WorkflowTableItem,
+  question?: WorkflowQuestion,
+): WorkflowNeed | null {
+  if (question)
+    return {
+      kind: "question",
+      runId: question.runId,
+      text: question.title,
+      question,
+    };
+  const { lastRun } = workflow;
+  if (lastRun?.status === "waiting")
+    return {
+      kind: "waiting",
+      runId: lastRun.id,
+      text: "A run is waiting for your answer.",
+    };
+  if (!workflow.enabled) return null;
+  const problem = workflow.validationErrors?.[0];
+  if (problem)
+    return {
+      kind: "broken",
+      text: `It cannot run. ${explainWorkflowError(problem.message)}`,
+    };
+  if (lastRun?.status === "failed")
+    return {
+      kind: "failed",
+      runId: lastRun.id,
+      text: explainWorkflowError(lastRun.error ?? ""),
+    };
+  return null;
+}
+
+/** Bars shorter than this are hard to see, whatever the run took. */
+const SHORTEST_BAR = 0.3;
+
+/**
+ * One bar for each of the latest runs, oldest first. Its colour is how the run
+ * ended and its height how long it took beside the others. A run at work moves.
+ */
+export function WorkflowRunBars({
+  runs,
+  nowMs,
+  runHref,
+  LinkComponent: Link = PlainLink,
+}: {
+  /** Newest first, as the platform lists them. */
+  runs: readonly WorkflowRunFacts[];
+  nowMs: number;
+  runHref: (runId: string) => string;
+  LinkComponent?: WorkflowLink;
+}) {
+  if (runs.length === 0) return null;
+  const lengths = runs.map((run) => workflowRunLength(run, nowMs) ?? 0);
+  const longest = Math.max(...lengths);
+  const counts = new Map<string, number>();
+  for (const run of runs) {
+    const word = workflowRunWord(run.status).toLowerCase();
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  const summary = [...counts].map(([word, count]) => `${count} ${word}`);
+  return (
+    <span
+      className="wft-bars"
+      role="img"
+      aria-label={
+        runs.length === 1
+          ? `Last run: ${workflowRunWord(runs[0]!.status).toLowerCase()}`
+          : `Last ${runs.length} runs: ${summary.join(", ")}`
+      }
+    >
+      {runs
+        .map((run, index) => (
+          // A pointer's way in. The keyboard reaches the same runs on the
+          // workflow's own page, without fourteen stops in every row.
+          <Link
+            key={run.id}
+            href={runHref(run.id)}
+            tabIndex={-1}
+            title={describeWorkflowRun(run, nowMs)}
+            data-look={workflowRunLook(run.status)}
+            style={
+              {
+                "--wft-tall":
+                  longest > 0
+                    ? SHORTEST_BAR +
+                      (1 - SHORTEST_BAR) * Math.sqrt(lengths[index]! / longest)
+                    : SHORTEST_BAR,
+              } as CSSProperties
+            }
+          />
+        ))
+        .reverse()}
+    </span>
+  );
+}
+
+export interface WorkflowTableProps {
+  workflows: readonly WorkflowTableItem[];
+  /** Questions that runs are waiting on, across these workflows. */
+  questions?: readonly WorkflowQuestion[];
+  /** The time to count from. The host moves it on, so every row says the same moment. */
+  nowMs: number;
+  /** Shows only the workflows whose name, purpose or start has these words. */
+  find?: string;
+  workflowHref: (workflowId: string) => string;
+  runHref: (workflowId: string, runId: string) => string;
+  /** Your router's link. */
+  LinkComponent?: WorkflowLink;
+  /** Workflows with a change on its way. Their controls wait for it. */
+  busy?: ReadonlySet<string>;
+  onSwitch: (workflow: WorkflowTableItem, on: boolean) => void;
+  /** Runs a failed run again. Leave it out where nobody can. */
+  onRunAgain?: (workflow: WorkflowTableItem, runId: string) => void;
+  /** Answers a question without opening the run. */
+  onAnswer?: (question: WorkflowQuestion, option: string) => void;
+  /** Everything else, as a menu at the end of the row. */
+  menu?: (workflow: WorkflowTableItem) => ReactNode;
+  className?: string;
+}
+
+/** A group opens with this many. The rest are one press away. */
+const FIRST_SHOWN = 12;
+
+/** Longer lists of answers are given on the run's own page. */
+const MOST_ANSWERS = 3;
+
+const latest = ({ lastRun }: WorkflowTableItem) =>
+  lastRun?.status === "running" || lastRun?.status === "queued"
+    ? Number.POSITIVE_INFINITY
+    : lastRun
+      ? Date.parse(lastRun.completedAt ?? lastRun.createdAt)
+      : 0;
+
+const sentenceCase = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Every workflow in a line: what it does, what starts it, how its latest runs
+ * went, and what it needs from a person. The ones that need somebody come
+ * first, with the buttons that settle it.
+ *
+ * It draws what it is given. It asks for nothing and has no timers, so the host
+ * decides how fresh it is.
+ */
+export function WorkflowTable({
+  workflows,
+  questions = [],
+  nowMs,
+  find = "",
+  className,
+  ...row
+}: WorkflowTableProps) {
+  const base = useId();
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const asked = new Map(questions.map((each) => [each.workflowId, each]));
+  const wanted = find.trim().toLowerCase();
+  const rows = workflows
+    .map((workflow) => {
+      const start = describeWorkflowStart(workflow.triggers);
+      return {
+        workflow,
+        start,
+        purpose:
+          workflow.description?.trim() ||
+          describeWorkflowSteps(workflow.actions ?? []),
+        need: workflowNeed(workflow, asked.get(workflow.id)),
+      };
+    })
+    .filter(
+      ({ workflow, purpose, start }) =>
+        !wanted ||
+        [workflow.name, purpose, start.text].some((text) =>
+          text.toLowerCase().includes(wanted),
+        ),
+    )
+    // Two that never ran keep the host's order.
+    .sort((a, b) => {
+      const [first, second] = [latest(a.workflow), latest(b.workflow)];
+      return first === second ? 0 : second - first;
+    });
+  const needing = rows.filter(({ need }) => need);
+  const groups = [
+    {
+      id: "needs",
+      title: needing.length === 1 ? "1 needs you" : `${needing.length} need you`,
+      rows: needing,
+    },
+    {
+      id: "others",
+      // Alone, they are simply the workflows, and the page already says so.
+      title: needing.length > 0 ? "Others" : null,
+      rows: rows.filter(({ need }) => !need),
+    },
+  ].filter((group) => group.rows.length > 0);
+
+  if (groups.length === 0)
+    return wanted ? (
+      <p className="wft-none" role="status">
+        No workflow matches “{find.trim()}”.
+      </p>
+    ) : null;
+  return (
+    <div className={className ? `wft ${className}` : "wft"}>
+      {groups.map((group) => {
+        const heading = `${base}-${group.id}`;
+        const all = opened.has(group.id) || group.rows.length <= FIRST_SHOWN;
+        return (
+          <section
+            key={group.id}
+            aria-labelledby={group.title ? heading : undefined}
+          >
+            {group.title && <h2 id={heading}>{group.title}</h2>}
+            <ul>
+              {(all ? group.rows : group.rows.slice(0, FIRST_SHOWN)).map(
+                (each) => (
+                  <WorkflowRow
+                    key={each.workflow.id}
+                    {...each}
+                    {...row}
+                    nowMs={nowMs}
+                  />
+                ),
+              )}
+            </ul>
+            {!all && (
+              <Button
+                variant="ghost"
+                className="mt-3"
+                onClick={() => setOpened(new Set([...opened, group.id]))}
+              >
+                Show all {group.rows.length}
+              </Button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function WorkflowRow({
+  workflow,
+  start,
+  purpose,
+  need,
+  nowMs,
+  workflowHref,
+  runHref,
+  LinkComponent: Link = PlainLink,
+  busy,
+  onSwitch,
+  onRunAgain,
+  onAnswer,
+  menu,
+}: Omit<WorkflowTableProps, "workflows" | "questions" | "find" | "className"> & {
+  workflow: WorkflowTableItem;
+  start: ReturnType<typeof describeWorkflowStart>;
+  purpose: string;
+  need: WorkflowNeed | null;
+}) {
+  const { id, name, enabled, lastRun } = workflow;
+  const waiting = busy?.has(id) ?? false;
+  // An older platform sends the last run alone. One bar is still true.
+  const runs = workflow.recentRuns ?? (lastRun ? [lastRun] : []);
+  const timing = !enabled
+    ? "Off"
+    : start.paused
+      ? "Paused"
+      : start.nextAt && `Next ${sayWhen(start.nextAt, nowMs)}`;
+  return (
+    <li className="wft-row" data-off={!enabled || undefined}>
+      <div className="wft-what">
+        <h3>
+          <Link href={workflowHref(id)} className="wft-open">
+            {name}
+          </Link>
+        </h3>
+        {purpose && <p title={purpose}>{purpose}</p>}
+      </div>
+      <div className="wft-start">
+        <p title={start.written ?? start.text}>
+          <span className="sr-only">Starts: </span>
+          {start.text}
+        </p>
+        {timing && <p>{timing}</p>}
+      </div>
+      <div className="wft-runs">
+        <WorkflowRunBars
+          runs={runs}
+          nowMs={nowMs}
+          runHref={(runId) => runHref(id, runId)}
+          LinkComponent={Link}
+        />
+        <p>
+          {lastRun
+            ? describeWorkflowRun({ ...lastRun, startedAt: null }, nowMs)
+            : "No runs yet"}
+        </p>
+      </div>
+      <div className="wft-tools">
+        <Switch
+          checked={enabled}
+          disabled={waiting}
+          aria-label={name}
+          onCheckedChange={(on) => onSwitch(workflow, on)}
+        />
+        {menu?.(workflow)}
+      </div>
+      {need && (
+        <div className="wft-need">
+          <p>{need.text}</p>
+          <div className="wft-act">
+            {need.kind === "question" &&
+            onAnswer &&
+            need.question.options.length <= MOST_ANSWERS ? (
+              need.question.options.map((option) => (
+                <Button
+                  key={option}
+                  variant="outline"
+                  disabled={waiting}
+                  onClick={() => onAnswer(need.question, option)}
+                >
+                  <span className="truncate">{sentenceCase(option)}</span>
+                </Button>
+              ))
+            ) : need.kind === "question" || need.kind === "waiting" ? (
+              <Button asChild>
+                <Link href={runHref(id, need.runId)}>Answer</Link>
+              </Button>
+            ) : need.kind === "failed" ? (
+              <>
+                {onRunAgain && (
+                  <Button
+                    variant="outline"
+                    disabled={waiting}
+                    onClick={() => onRunAgain(workflow, need.runId)}
+                  >
+                    Run again
+                  </Button>
+                )}
+                <Button asChild variant="ghost">
+                  <Link href={runHref(id, need.runId)}>Open the run</Link>
+                </Button>
+              </>
+            ) : (
+              <Button asChild variant="outline">
+                <Link href={workflowHref(id)}>Fix it</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}

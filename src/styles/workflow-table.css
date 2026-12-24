@@ -1,0 +1,269 @@
+/*
+ * WorkflowTable and its run bars. One text size, hairlines between rows, and
+ * colour only where a run failed, is at work or waits for a person. It answers
+ * to its own width, so it fits beside an open panel as it does on a phone.
+ */
+.wft {
+  --wft-surface: hsl(var(--card));
+  --wft-ink: hsl(var(--foreground));
+  --wft-muted: hsl(var(--muted-foreground));
+  --wft-line: hsl(var(--border));
+  --wft-needs: light-dark(#f6bd4b, #eeb03c);
+  container: wft / inline-size;
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+  color: var(--wft-ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.wft :is(h2, h3, p, ul),
+.wft-none {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wft-none {
+  color: hsl(var(--muted-foreground));
+  font-size: 15px;
+}
+.wft > section {
+  min-width: 0;
+}
+.wft h2 {
+  margin-bottom: 14px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.wft h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+.wft-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 184px auto;
+  align-items: center;
+  column-gap: 24px;
+  padding: 13px 10px;
+  border-top: 1px solid var(--wft-line);
+}
+.wft-row:last-child {
+  border-bottom: 1px solid var(--wft-line);
+}
+.wft-row:hover {
+  background: color-mix(in oklab, var(--wft-ink) 4%, var(--wft-surface));
+}
+.wft-row > div {
+  min-width: 0;
+}
+.wft-row :is(h3, p) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wft-what p,
+.wft-start p + p,
+.wft-runs p,
+.wft-row[data-off] :is(h3, .wft-start p) {
+  color: var(--wft-muted);
+}
+.wft-start,
+.wft-runs {
+  font-variant-numeric: tabular-nums;
+}
+/* The whole row opens the workflow. Its bars and controls stay above that link. */
+.wft-open {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+.wft-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 8px;
+}
+.wft-open:focus-visible::after {
+  outline: 2px solid hsl(var(--ring, var(--primary)));
+  outline-offset: -2px;
+}
+.wft-tools {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Bars ---------- */
+.wft-bars {
+  --wft-done: color-mix(
+    in oklab,
+    hsl(var(--foreground)) 30%,
+    hsl(var(--card))
+  );
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: flex-end;
+  height: 24px;
+  vertical-align: bottom;
+}
+/* The whole height of a slot is the run's, so a short bar is as easy to hit. */
+.wft-bars > a {
+  display: flex;
+  align-items: flex-end;
+  width: 8px;
+  height: 100%;
+}
+.wft-bars > a::before {
+  content: "";
+  width: 5px;
+  height: calc(var(--wft-tall) * 100%);
+  border-radius: 1.5px;
+  background: var(--wft-bar);
+}
+.wft-bars > a:hover::before {
+  background: color-mix(in oklab, var(--wft-bar) 70%, hsl(var(--foreground)));
+}
+.wft-bars > a[data-look="done"] {
+  --wft-bar: var(--wft-done);
+}
+.wft-bars > a[data-look="failed"] {
+  --wft-bar: var(--surface-danger-text, hsl(var(--destructive)));
+}
+.wft-bars > a[data-look="waiting"] {
+  --wft-bar: light-dark(#f6bd4b, #eeb03c);
+}
+.wft-bars > a[data-look="working"] {
+  --wft-bar: var(--brand-cool, hsl(var(--primary)));
+}
+/* Stopped by somebody: neither well nor badly, so an outline and no colour. */
+.wft-bars > a[data-look="stopped"] {
+  --wft-bar: transparent;
+}
+.wft-bars > a[data-look="stopped"]::before {
+  border: 1px solid var(--wft-done);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wft-bars > a[data-look="working"]::before {
+    animation: wft-working 1.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes wft-working {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- What it needs ---------- */
+.wft-need {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 24px;
+  margin-top: 8px;
+}
+.wft-need > p {
+  position: relative;
+  flex: 1;
+  padding-left: 18px;
+  text-wrap: pretty;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wft-need > p::before {
+  content: "";
+  position: absolute;
+  top: 0.4em;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--wft-needs);
+}
+.wft-act {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.wft-act > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@container wft (max-width: 900px) {
+  .wft-row {
+    grid-template-columns: minmax(0, 1fr) 184px auto;
+  }
+  .wft-what {
+    grid-row: 1;
+  }
+  .wft-start {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1;
+    gap: 12px;
+  }
+  .wft-start p + p {
+    flex: none;
+  }
+  .wft-runs {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .wft-tools {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+}
+@container wft (max-width: 600px) {
+  .wft-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    padding-inline: 0;
+  }
+  .wft-row :is(.wft-what p, .wft-start p) {
+    white-space: normal;
+  }
+  .wft-tools {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+  }
+  .wft-start {
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 0 12px;
+    margin-top: 4px;
+  }
+  .wft-runs {
+    display: flex;
+    grid-row: 3;
+    grid-column: 1 / -1;
+    align-items: flex-end;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  /* A thumb is wider than a bar. The row opens the workflow, and it lists its runs. */
+  .wft-bars > a {
+    pointer-events: none;
+  }
+  .wft-bars {
+    z-index: auto;
+  }
+  .wft-need {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 12px;
+  }
+}

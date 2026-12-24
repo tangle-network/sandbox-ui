@@ -43,18 +43,25 @@ function plainInt(field: string): number | null {
   return Number.parseInt(field, 10);
 }
 
-/** `9` → "09:00". Returns null when either half isn't a plain in-range value. */
+/** `9` → "09:00", `9,21` → "09:00 and 21:00". Null when any part isn't a plain
+ *  in-range value. */
 function timeOfDay(minute: string, hour: string): string | null {
   const m = plainInt(minute);
-  const h = plainInt(hour);
-  if (m === null || h === null || m > 59 || h > 23) return null;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  const hours = hour.split(",").map(plainInt);
+  if (m === null || m > 59 || hours.some((h) => h === null || h > 23)) {
+    return null;
+  }
+  const times = hours.map(
+    (h) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
+  );
+  const last = times.pop();
+  return times.length > 0 ? `${times.join(", ")} and ${last}` : (last ?? null);
 }
 
 /** English for a day-of-week field: `1-5` → "Weekdays", `1` → "Mondays",
- *  `1,3,5` → "Mon, Wed, Fri". Null for anything else (a step, an out-of-range
- *  day), so the caller falls back to the raw expression. Cron allows both `0`
- *  and `7` for Sunday. */
+ *  `1,3,5` → "Mon, Wed, Fri", `1-3` → "Mon to Wed". Null for anything else (a
+ *  step, a backwards range, an out-of-range day), so the caller falls back to
+ *  the raw expression. Cron allows both `0` and `7` for Sunday. */
 function weekdays(field: string): string | null {
   if (field === "1-5") return "Weekdays";
   if (field === "0,6" || field === "6,0" || field === "6-7") return "Weekends";
@@ -73,6 +80,14 @@ function weekdays(field: string): string | null {
     // `0,7` is Sunday twice — dedupe, or the label reads "Sun, Sun".
     const unique = [...new Set(names as string[])];
     return unique.map((n) => n.slice(0, 3)).join(", ");
+  }
+  const range = /^([0-7])-([0-7])$/.exec(field);
+  if (range) {
+    const [from, to] = [Number(range[1]), Number(range[2])];
+    if (from >= to) return null;
+    // Seven days in a row is every day, whichever of 0 and 7 names Sunday.
+    if (to - from >= 6) return "Daily";
+    return `${dayName(from)?.slice(0, 3)} to ${dayName(to)?.slice(0, 3)}`;
   }
   return null;
 }
@@ -137,6 +152,14 @@ export function describeCron(expression: string): string {
     if (hour === "*" && pastTheHour) return `Hourly at ${pastTheHour}`;
     const time = timeOfDay(minute, hour);
     return time ? `Daily at ${time}` : raw;
+  }
+
+  if (!anyDayOfWeek && hour === "*") {
+    const days = weekdays(dayOfWeek);
+    const m = plainInt(minute);
+    if (!days || m === null || m > 59) return raw;
+    const at = `at :${String(m).padStart(2, "0")}`;
+    return days === "Daily" ? `Hourly ${at}` : `${days}, hourly ${at}`;
   }
 
   const time = timeOfDay(minute, hour);

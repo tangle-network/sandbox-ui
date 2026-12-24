@@ -1,0 +1,319 @@
+/**
+ * A workflow in the words a person reads: what starts it, how a run went and
+ * why it failed. The shapes are structural, so the platform's own rows fit
+ * without a mapping.
+ */
+import { describeCron } from "./cron";
+import { humanizeIdentifier } from "./naming";
+import { providerLabel } from "./provider-label";
+
+export interface WorkflowStartTrigger {
+  /** `schedule`, `webhook` or `provider_event`. */
+  kind: string;
+  enabled?: boolean;
+  provider?: string | null;
+  eventFilter?: {
+    event?: string | null;
+    action?: string | null;
+    repo?: string | null;
+  } | null;
+  cron?: string | null;
+  nextFireAt?: string | null;
+}
+
+export interface WorkflowStart {
+  /** "Weekdays at 09:00", "GitHub pull request opened in acme/app". */
+  text: string;
+  /** The soonest time a schedule will start it, when one is set. */
+  nextAt: string | null;
+  /** It has triggers and every one of them is switched off. */
+  paused: boolean;
+  /** The schedule as it was written, when no plain words fit it. */
+  written?: string;
+}
+
+function startText(trigger: WorkflowStartTrigger): {
+  text: string;
+  written?: string;
+} {
+  if (trigger.kind === "schedule") {
+    const cron = trigger.cron?.trim();
+    if (!cron) return { text: "On a schedule with no time set" };
+    const text = describeCron(cron);
+    return text === cron
+      ? { text: "On its own schedule", written: cron }
+      : { text };
+  }
+  if (trigger.kind === "webhook") return { text: "When its webhook is called" };
+  const { event, action, repo } = trigger.eventFilter ?? {};
+  const source = trigger.provider ? providerLabel(trigger.provider) : null;
+  const what = [event, action]
+    .filter((part): part is string => !!part)
+    .map((part) => humanizeIdentifier(part, "lower"))
+    .join(" ");
+  const text = [source, what || "event"].filter(Boolean).join(" ");
+  return {
+    text: `${text.charAt(0).toUpperCase()}${text.slice(1)}${repo ? ` in ${repo}` : ""}`,
+  };
+}
+
+/** What starts a workflow, from its triggers. One that is on speaks before one that is off. */
+export function describeWorkflowStart(
+  triggers: readonly WorkflowStartTrigger[] | null | undefined,
+): WorkflowStart {
+  const all = triggers ?? [];
+  const on = all.filter((trigger) => trigger.enabled !== false);
+  const paused = all.length > 0 && on.length === 0;
+  const [first, ...rest] = on.length > 0 ? on : all;
+  if (!first) return { text: "When you run it", nextAt: null, paused: false };
+  const { text, written } = startText(first);
+  const more =
+    rest.length === 0
+      ? ""
+      : `, and ${rest.length} other way${rest.length === 1 ? "" : "s"}`;
+  const next = on
+    .map((trigger) => trigger.nextFireAt)
+    .filter((at): at is string => !!at && !Number.isNaN(Date.parse(at)))
+    .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  return { text: text + more, nextAt: next ?? null, paused, written };
+}
+
+// ---------- Steps ----------
+
+export interface WorkflowStep {
+  kind: string;
+  config?: unknown;
+}
+
+const STEP_WORDS: Readonly<Record<string, string>> = {
+  "agent.run": "run an agent",
+  "script.run": "run a script",
+  "sandbox.spawn": "start a sandbox",
+  "sandbox.snapshot": "save a sandbox",
+  "workflow.run": "run another workflow",
+  "trace.analyze": "review a run",
+  "line.send": "send a text",
+  notify: "send a message",
+  decision: "ask you",
+};
+
+function stepWords({ kind, config }: WorkflowStep): string {
+  const path =
+    kind === "integration.invoke" && config && typeof config === "object"
+      ? (config as { path?: unknown }).path
+      : undefined;
+  if (typeof path === "string" && path)
+    return `use ${providerLabel(path.split(".")[0]!)}`;
+  return STEP_WORDS[kind] ?? humanizeIdentifier(kind, "lower");
+}
+
+/** What a workflow does when nobody wrote it down: "Run an agent, ask you, then send a message". */
+export function describeWorkflowSteps(steps: readonly WorkflowStep[]): string {
+  // Five agents side by side are one thing to a reader.
+  const words = steps
+    .map(stepWords)
+    .filter((word, index, all) => word !== all[index - 1]);
+  const shown = words.length > 4 ? [...words.slice(0, 3), "do more"] : words;
+  const last = shown.pop();
+  if (!last) return "";
+  const text = shown.length > 0 ? `${shown.join(", ")}, then ${last}` : last;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// ---------- Times ----------
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+/** "2 hours ago", "in 14 hours", "yesterday". Empty for a time that is missing or not a time. */
+export function sayWhen(at: string | null | undefined, nowMs: number): string {
+  const delta = at ? Date.parse(at) - nowMs : Number.NaN;
+  if (Number.isNaN(delta)) return "";
+  const size = Math.abs(delta);
+  if (size < MINUTE) return delta > 0 ? "in under a minute" : "just now";
+  const [unit, ms] =
+    size < HOUR
+      ? (["minute", MINUTE] as const)
+      : size < DAY
+        ? (["hour", HOUR] as const)
+        : size < 60 * DAY
+          ? (["day", DAY] as const)
+          : (["month", 30 * DAY] as const);
+  // Rounded toward now: "in 2 hours" is never less than two hours away.
+  return relative.format(Math.trunc(delta / ms), unit);
+}
+
+/** "45 seconds", "12 minutes", "3 hours 20 minutes". */
+export function sayDuration(ms: number): string {
+  const count = (value: number, unit: string) =>
+    `${value} ${unit}${value === 1 ? "" : "s"}`;
+  if (ms < SECOND) return "under a second";
+  if (ms < MINUTE) return count(Math.round(ms / SECOND), "second");
+  if (ms < HOUR) return count(Math.round(ms / MINUTE), "minute");
+  const hours = Math.floor(ms / HOUR);
+  const minutes = Math.round((ms % HOUR) / MINUTE);
+  return minutes === 0 || hours >= 10
+    ? count(hours, "hour")
+    : `${count(hours, "hour")} ${count(minutes, "minute")}`;
+}
+
+// ---------- Runs ----------
+
+export interface WorkflowRunFacts {
+  id: string;
+  /** `queued`, `running`, `waiting`, `succeeded`, `failed` or `cancelled`. */
+  status: string;
+  createdAt: string;
+  startedAt?: string | null;
+  completedAt?: string | null;
+}
+
+/** How a run looks: over well, over badly, waiting for a person, at work, or stopped. */
+export type WorkflowRunLook = "done" | "failed" | "waiting" | "working" | "stopped";
+
+const RUN_LOOK: Readonly<Record<string, WorkflowRunLook>> = {
+  succeeded: "done",
+  failed: "failed",
+  waiting: "waiting",
+  running: "working",
+  queued: "working",
+  cancelled: "stopped",
+};
+
+export function workflowRunLook(status: string): WorkflowRunLook {
+  return RUN_LOOK[status] ?? "stopped";
+}
+
+const RUN_WORDS: Readonly<Record<string, string>> = {
+  succeeded: "Finished",
+  failed: "Failed",
+  waiting: "Waiting for you",
+  running: "Running",
+  queued: "Waiting to start",
+  cancelled: "Cancelled",
+};
+
+export function workflowRunWord(status: string): string {
+  return RUN_WORDS[status] ?? humanizeIdentifier(status);
+}
+
+/** How long a run worked, or has worked so far. Null before it starts, and when nothing recorded it. */
+export function workflowRunLength(
+  run: WorkflowRunFacts,
+  nowMs: number,
+): number | null {
+  const start = run.startedAt ? Date.parse(run.startedAt) : Number.NaN;
+  const end = run.completedAt
+    ? Date.parse(run.completedAt)
+    : run.status === "running"
+      ? nowMs
+      : Number.NaN;
+  const ms = end - start;
+  return Number.isNaN(ms) || ms < 0 ? null : ms;
+}
+
+/** One run in a sentence: "Failed 2 hours ago, after 12 minutes". */
+export function describeWorkflowRun(
+  run: WorkflowRunFacts,
+  nowMs: number,
+): string {
+  const word = workflowRunWord(run.status);
+  const length = workflowRunLength(run, nowMs);
+  if (run.status === "running")
+    return length === null ? word : `${word} for ${sayDuration(length)}`;
+  const when = sayWhen(run.completedAt ?? run.createdAt, nowMs);
+  const text = when ? `${word} ${when}` : word;
+  if (length === null || run.status === "waiting") return text;
+  return `${text}, after ${sayDuration(length)}`;
+}
+
+// ---------- Failures ----------
+
+/** How a team of agents ended without a result, by the code its runtime reports. */
+const ENDINGS: Readonly<Record<string, string>> = {
+  "no-result-selected":
+    "The agents finished, but none of their answers was chosen as the result.",
+  "all-children-down": "Every agent it started stopped before finishing.",
+  "no-children-spawned": "It never started an agent, so no work was done.",
+  "driver-failed": "The agent leading the work stopped with an error.",
+  "budget-exhausted": "It used up its budget before it finished.",
+  deadline: "It ran out of time before it finished.",
+  "deadline-exceeded": "It ran out of time before it finished.",
+  stopped: "It was stopped before it finished.",
+  aborted: "It was stopped before it finished.",
+  cancelled: "It was cancelled before it finished.",
+};
+
+/** What stopped the last agent, by the code its runtime reports. */
+const CAUSES: Readonly<Record<string, string>> = {
+  "credential-refused": "A key or sign-in it used was refused.",
+  "request-rejected": "A service it called refused the request.",
+  "upstream-unavailable": "A service it needs was not available.",
+  transport: "The connection to it was lost.",
+  "provider-contract": "The service running it sent an answer we could not read.",
+  "retained-unobservable":
+    "We lost sight of the work and could not tell how it ended.",
+  "nested-recovery":
+    "Work that was interrupted could not be picked up again.",
+  platform: "Something went wrong on our side.",
+  "work-failed": "The agent's own work failed.",
+  "budget-exhausted": "It used up its budget.",
+  "deadline-exceeded": "It ran out of time.",
+  aborted: "It was stopped.",
+};
+
+/** Whole messages that name our machinery and not what happened to the person's work. */
+const MESSAGES: readonly (readonly [RegExp, string])[] = [
+  [
+    /^worker lease expired\b/i,
+    "Our server stopped partway through. The run was not repeated, so nothing was done twice.",
+  ],
+  [
+    /^decision timed out\b/i,
+    "Nobody answered its question in time.",
+  ],
+  [/^(run cancelled|cancelled by the owner)$/i, "It was cancelled."],
+  [
+    /^CYCLE_BUDGET_EXCEEDED\b/,
+    "It went around the same steps too many times and was stopped.",
+  ],
+  [
+    /^notify: HTTP (\d{3})\b.*$/s,
+    "The address it posts to refused the message (HTTP $1).",
+  ],
+];
+
+/**
+ * The layers a runtime wraps around a reason: "action 2 (notify):",
+ * "agent.run:", "… did not complete successfully:", "claude-code execution
+ * failed:". Any other prefix may be the reason itself, such as "Error: 401",
+ * so it stays.
+ */
+const WRAPPER =
+  /^(?:action \d+(?: \([\w.-]+\))?:\s+|[a-z][\w-]*\.[\w.-]+:\s+|[^:\n]{0,80}?did not complete successfully:\s+|[\w.-]+ execution failed:\s+)/i;
+
+/** Why a run failed, in a sentence a person can act on. The full text stays on the run. */
+export function explainWorkflowError(error: string): string {
+  let text = error.trim();
+  for (;;) {
+    const inner = text.replace(WRAPPER, "");
+    if (inner === text || inner.length === 0) break;
+    text = inner;
+  }
+  const code = /^([a-z][a-z-]*)(?: \(([a-z][a-z-]*)\))?$/.exec(text);
+  const ending = code && ENDINGS[code[1]!];
+  if (ending) {
+    const cause = code[2] && CAUSES[code[2]];
+    return cause ? `${ending} ${cause}` : ending;
+  }
+  if (code && CAUSES[code[1]!]) return CAUSES[code[1]!]!;
+  for (const [pattern, words] of MESSAGES)
+    if (pattern.test(text)) return text.replace(pattern, words);
+  if (!text) return "It failed without saying why.";
+  const sentence = text.charAt(0).toUpperCase() + text.slice(1);
+  return /[.!?…]$/.test(sentence) ? sentence : `${sentence}.`;
+}

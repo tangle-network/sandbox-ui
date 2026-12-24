@@ -113,6 +113,8 @@ export interface UseSessionStreamResult {
 }
 
 export { SessionStreamError } from './session-stream-status';
+/** The first wait after a lost stream. Later waits double. */
+export { FIRST_WAIT_MS as SESSION_STREAM_RECONNECT_DELAY_MS } from './use-reconnect';
 
 // ---------------------------------------------------------------------------
 // API message shape (what the sidecar returns)

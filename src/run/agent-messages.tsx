@@ -150,19 +150,21 @@ function recordPreview(fields: Record<string, unknown>) {
   return keys.length ? keys.slice(0, 6).join(" · ") + (keys.length > 6 ? " …" : "") : "{}"
 }
 
-interface BodyProps<M extends AgentMessage> {
+export interface AgentMessageTextProps<M extends AgentMessage = AgentMessage> {
   message: M
   read?: AgentMessagesProps<M>["read"]
+  /** Leave it out to show the opening only. */
   mode?: MessageMode
-  change: (mode?: MessageMode) => void
+  onModeChange: (mode?: MessageMode) => void
 }
 
-function MessageBody<M extends AgentMessage>({ message, read, mode, change }: BodyProps<M>) {
+/** What one message says: its opening, all of it, or the text exactly as sent. */
+export function AgentMessageText<M extends AgentMessage>({ message, read, mode, onModeChange: change }: AgentMessageTextProps<M>) {
   const expanded = mode != null, source = mode === "source"
   const body = useId()
   const text = typeof message.text === "string" ? message.text : message.summary ?? ""
   const record = useMemo(() => message.omitted ? undefined : jsonMessage(text), [message.omitted, text])
-  if (!text.trim()) return <p className={NOTE}>Message text unavailable.</p>
+  if (!text.trim()) return <p className={NOTE}>The words were not kept.</p>
   const reading: AgentMessageReading = read?.(message, record) ?? (record ? {} : { prose: text, excerpt: opening(text) })
   const direct = !!record && reading.prose === undefined
   const prose = reading.prose ?? text
@@ -183,7 +185,7 @@ function MessageBody<M extends AgentMessage>({ message, read, mode, change }: Bo
         <CopyButton text={text} aria-label="Copy original message" />
       </>}
     </div>}
-    <div id={body} className="tangle-transcript-text mt-[.2rem] [&>*]:m-0 [&>div]:max-w-full [&>div]:overflow-x-auto [&>:not(:first-child)]:mt-2.5 [&>p]:whitespace-pre-wrap [&_pre]:max-w-full [&_pre]:overflow-x-auto">
+    <div id={body} data-message-text="" className="tangle-transcript-text mt-[.2rem] [&>*]:m-0 [&>div]:max-w-full [&>div]:overflow-x-auto [&>:not(:first-child)]:mt-2.5 [&>p]:whitespace-pre-wrap [&_pre]:max-w-full [&_pre]:overflow-x-auto">
       {expanded && record && direct !== source ? <>
         <CodeBlock language="json" label="JSON" code={record.code} />
         {record.tail && <p dir="auto">{record.tail.trimStart()}</p>}
@@ -232,7 +234,7 @@ function Participants({ message, context }: { message: AgentMessage; context: Co
   </>
 }
 
-function Message<M extends AgentMessage>({ context, anchor, renderFooter, ...body }: BodyProps<M> & { context: Context; anchor: string; renderFooter?: (message: M) => ReactNode }) {
+function Message<M extends AgentMessage>({ context, anchor, renderFooter, ...body }: AgentMessageTextProps<M> & { context: Context; anchor: string; renderFooter?: (message: M) => ReactNode }) {
   const { message } = body
   const label = message.label ?? (message.kind && (messageKinds[message.kind] ?? message.kind)), count = message.count ?? 1
   return <article data-message={anchor} data-kind={message.kind} data-member={context.people.has(message.from) || undefined}
@@ -243,7 +245,7 @@ function Message<M extends AgentMessage>({ context, anchor, renderFooter, ...bod
       <MessageStamp at={message.at} />
       {count > 1 && message.until != null && <span>to <MessageStamp at={message.until} /></span>}
     </div>
-    <MessageBody {...body} />
+    <AgentMessageText {...body} />
     {message.omitted != null && message.omitted > 0 && <p className={NOTE}>
       Partial message · {message.omitted.toLocaleString()} {message.omitted === 1 ? "character" : "characters"} omitted
     </p>}
@@ -308,7 +310,7 @@ export function AgentMessages<M extends AgentMessage = AgentMessage>(props: Agen
     {visible.slice(-limit).reverse().map(row => {
       // Use the original position across filters, never a message body in history.
       const key = row.id ?? JSON.stringify([row.at, row.kind, positions.get(row)])
-      return <Message key={key} anchor={key} message={row} context={context} read={read} renderFooter={renderFooter} mode={view.expanded[key]} change={mode => expand(key, mode)} />
+      return <Message key={key} anchor={key} message={row} context={context} read={read} renderFooter={renderFooter} mode={view.expanded[key]} onModeChange={mode => expand(key, mode)} />
     })}
     {visible.length > limit && <Button size="sm" variant="secondary" onClick={() => update({ limit: limit + PAGE })}>Show earlier messages</Button>}
   </section>

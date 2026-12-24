@@ -64,7 +64,7 @@ export function AgentWallCard({ name, mark, status, state, tone, idle, failure, 
     {said && (onOpenWords ? <Button variant="bare" onClick={onOpenWords} className={cn(PRESS, "grid justify-items-start gap-[.2rem] font-normal leading-[1.5]")}>{said}</Button>
       : <div className="grid justify-items-start gap-[.2rem] leading-[1.5]">{said}</div>)}
     {detail}
-    {readings && readings.length > 0 && <div className={cn("tabular-nums leading-[1.55]", QUIET)}>{readings.join(" · ")}</div>}
+    {readings && readings.length > 0 && <div className={cn(QUIET, "tabular-nums leading-[1.55]")}>{readings.join(" · ")}</div>}
     {children}
   </article>
 }

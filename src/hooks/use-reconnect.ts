@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 
 /** A connection that lived this long was real, so the next loss starts the waits again. */
 const SETTLED_MS = 10_000;
-const FIRST_WAIT_MS = 1_000;
+export const FIRST_WAIT_MS = 1_000;
 const LONGEST_WAIT_MS = 30_000;
 
 export interface Reconnect {

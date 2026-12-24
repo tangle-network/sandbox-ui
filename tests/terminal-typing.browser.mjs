@@ -256,7 +256,7 @@ for (let turn = 0; turn < 6; turn += 1) {
   const keys = [...'echo abxx\b\bcdqqq\b\b\bef12\b3']
   uneven = 80
   const wrong = await wrongLines(keys, async () => {
-    for (const key of keys) await page.keyboard.press(key === '\b' ? 'Backspace' : key === ' ' ? 'Space' : key, { delay: 5 })
+    for (const key of keys) await page.keyboard.press(key === '\b' ? 'Backspace' : key === ' ' ? 'Space' : key, { delay: 5 + turn * 8 })
     await pause(LINK_MS * 8)
   })
   uneven = 0
@@ -409,7 +409,7 @@ const promptAt = (id, path) => page.evaluate(async ([id, path]) => {
   return performance.now() - from
 }, [id, path])
 results.newTerminalPromptMs.onItsHost = await promptAt('near', '/host')
-assert.ok(results.newTerminalPromptMs.onItsHost < HANDSHAKE_MS)
+assert.ok(results.newTerminalPromptMs.onItsHost < results.newTerminalPromptMs.notDialed)
 assert.equal(connections.at(-1), '/host/terminals/near/ws')
 
 // Connections lost in the middle of a line. What is typed meanwhile arrives

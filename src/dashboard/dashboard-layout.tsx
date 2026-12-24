@@ -318,7 +318,7 @@ function DashboardLayoutInner({
       <>
         <SidebarRail wide={showLabels}>
           <RailHeader
-            brand={<Logo variant={variant} size="sm" iconOnly={!showLabels} />}
+            brand={<Logo variant={variant} size="md" iconOnly={!showLabels} />}
             brandHref={logoHref}
             collapsed={!showLabels}
             onToggle={toggleRail}
@@ -489,7 +489,7 @@ function DashboardLayoutInner({
       <SidebarSkipLink target={contentId} />
       <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
         <nav aria-label="Mobile navigation" className="fixed inset-x-0 top-0 z-40 flex h-12 items-center justify-between border-b border-[var(--md3-outline-variant)] bg-surface-container-low px-4 lg:hidden">
-          <Link href={logoHref} to={logoHref} aria-label="Home" className={cn("rounded-md p-1", focusRing)}><Logo variant={variant} size="sm" iconOnly /></Link>
+          <Link href={logoHref} to={logoHref} aria-label="Home" className={cn("rounded-md p-1", focusRing)}><Logo variant={variant} size="md" iconOnly /></Link>
           <DialogTrigger asChild><button type="button" aria-label="Open menu" className={cn("flex h-10 w-10 items-center justify-center rounded-md hover:bg-surface-container-high", focusRing)}><Menu className="h-5 w-5" /></button></DialogTrigger>
         </nav>
         <DialogContent aria-describedby={undefined} hideCloseButton

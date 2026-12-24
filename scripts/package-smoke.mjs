@@ -316,7 +316,7 @@ createRoot(document.getElementById("root")).render(
   const paneEntries = {};
   for (const [pane, bindings] of [
     ["record", "foldAgentRows, useAgentStream, replyLabel, timelineItems"],
-    ["trace", "TraceWorkspace, TraceWaterfall"],
+    ["trace", "TraceWorkspace, TraceWaterfall, AgentMessages, AgentWall"],
   ]) {
     const file = join(consumerDir, "src", pane + ".js");
     writeFileSync(file, `export { ${bindings} } from "@tangle-network/sandbox-ui/run/${pane}";\n`);

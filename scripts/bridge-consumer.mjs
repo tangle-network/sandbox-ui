@@ -37,7 +37,7 @@ function match(actual, expected, names, entry) {
 }
 
 match(record, run, ["foldAgentRows", "useAgentStream", "replyLabel", "timelineItems"], "run/record");
-match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark"], "run/trace");
+match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark", "AgentMessages", "AgentWall", "AgentWallCard"], "run/trace");
 // UI added these after 11.51.91, the oldest UI this package accepts. A named re-export of one would not link
 // there, and the release refuses a blanket re-export, so apps import them from @tangle-network/ui.
 const afterOldestUi = {

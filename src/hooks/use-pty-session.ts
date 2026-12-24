@@ -1,5 +1,6 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { terminalRefusal } from './refusal-words';
 import {
   DIRECT_WITHIN_MS,
   type DirectTerminal,
@@ -623,7 +624,7 @@ export function usePtySession({
       });
 
       if (!streamRes.ok || !streamRes.body) {
-        const err = new Error(`SSE stream failed: ${streamRes.status}`);
+        const err = new Error(terminalRefusal(streamRes.status));
         (err as Error & { httpStatus?: number }).httpStatus = streamRes.status;
         throw err;
       }
@@ -930,18 +931,22 @@ export function usePtySession({
   // from racing through the network to the sidecar, we serialize dispatch
   // and coalesce any keystrokes that arrive while a request is in flight.
 
+  // A shell attached over a WebSocket takes input there only. While that socket
+  // closes, input waits for the next one: sent over HTTP it would race it.
+  const canSend = useCallback(
+    () =>
+      Boolean(sessionIdRef.current && transportReadyRef.current) &&
+      (shouldDeleteSessionRef.current ||
+        exactAttachRequiredRef.current ||
+        wsRef.current?.readyState === WebSocket.OPEN),
+    [],
+  );
+
   const drainInputQueue = useCallback(async () => {
     while (pendingBatchRef.current.data.length > 0) {
       const sid = sessionIdRef.current;
-      if (!sid || !transportReadyRef.current) {
-        // No session yet (mount-time race: xterm is already accepting
-        // input while `connect()` is still awaiting POST /terminals) or
-        // we're between sessions after cleanup. Leave the buffer intact
-        // and exit — `connect` calls `ensureDrainRunning` once the new
-        // session is ready, and `cleanup` explicitly rejects any
-        // still-pending waiters. This avoids both the pre-fix behavior
-        // (silently swallowing keystrokes) and spurious "not connected"
-        // rejections during the first few ms after mount.
+      if (!sid || !canSend()) {
+        // Queued until `connect` attaches a shell; `cleanup` rejects it.
         return;
       }
 
@@ -1011,7 +1016,7 @@ export function usePtySession({
         // null so the next iteration exits immediately.
       }
     }
-  }, [apiUrl]);
+  }, [apiUrl, canSend]);
 
   const ensureDrainRunning = useCallback(() => {
     if (drainPromiseRef.current) return;
@@ -1034,18 +1039,14 @@ export function usePtySession({
     // and the drain picks up the buffered keystrokes from there.
     const run = (): Promise<void> =>
       drainInputQueue().finally(() => {
-        if (
-          pendingBatchRef.current.data.length > 0 &&
-          sessionIdRef.current &&
-          transportReadyRef.current
-        ) {
+        if (pendingBatchRef.current.data.length > 0 && canSend()) {
           drainPromiseRef.current = run();
         } else {
           drainPromiseRef.current = null;
         }
       });
     drainPromiseRef.current = run();
-  }, [drainInputQueue]);
+  }, [drainInputQueue, canSend]);
   ensureDrainRunningRef.current = ensureDrainRunning;
 
   const sendCommand = useCallback((command: string): Promise<void> => {

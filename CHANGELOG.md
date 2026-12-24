@@ -1,3 +1,37 @@
+## 12.1.7
+
+- A page that shows no product logo no longer loads the logos. The shared logo used to pull all of `@tangle-network/ui/primitives`, logos included, into every page. An app that patched `shared-product-mark` to import `ProductMark` by name can drop that part of its patch. UI 11 still works, except in an app built with webpack, which needs UI 12.
+- The graph and the wall of agents say what a step is in words, such as "Running a command", "Searching the web" or "Writing to Draw the maps". They used to print "Started Bash" and "Started SendMessage". A step the host named itself keeps its name.
+- The list beside a trace is headed "Messages". `AgentMessages` takes a `title` for a heading of your own and shows the count without one.
+- Needs `@tangle-network/charts` 4.0.72, which gives a long name on a crowded graph two lines and tells apart names that start the same.
+
+## 12.1.6
+
+- Letters typed after a delete are drawn where the box puts them. A delete brings the cursor back over the same text, and the terminal took that screen for a later key than the one it answered, so `abxx`, two deletes and `c` showed `abxc` for a moment.
+- After keys whose effect the terminal cannot know, nothing is drawn ahead until the box has caught up.
+- Input typed while a terminal connection closes waits for the next connection. It was sent over HTTP beside it, so letters could arrive twice, out of order or not at all.
+- A program's old question, replayed after a reconnect, is no longer answered into the shell when the page is slow to read the replay.
+
+## 12.1.5
+
+- `TraceWorkspace` takes `messages`: what the agents said to each other, live or recorded. The list stands beside the timeline and the graph, and the graph draws each message as it is sent. An agent's conversation takes the list's place while it is open.
+- `TraceWorkspace` takes `wall`: the graph's Grid layout becomes a wall of agents, one card each with its state, its latest step and its last message.
+- One play control moves the timeline, the graph, the wall and the messages together, and so does dragging the timeline.
+- `AgentMessages`, `AgentMessageText`, `AgentWall` and `AgentWallCard` are exported from `/run` and `/run/trace` for a page of your own. They take plain data.
+- Opening an agent on the hub graph shows its conversation only. A card used to open over the graph as well.
+- Needs `@tangle-network/charts` 4.0.71, which keeps a replayed message lit long enough to read.
+
+## 12.1.4
+
+- `SnapshotList` says a snapshot is being made, with the seconds so far, when `onCreate` returns its request. It takes a `description` under its one "Snapshots" heading, so the page does not add a second.
+- A lost chat stream waits longer after each failed attempt (1 s, doubling to 30 s) instead of asking every second forever. Coming back to the tab or the network tries again at once.
+- A sandbox that is starting, restarting or gone says so in plain words, in chat and in the terminal, instead of "Sidecar with id … is not ready (SIDECAR_NOT_READY)" or "Failed to create terminal: 429". `errorCode` still carries the code.
+
+## 12.1.3
+
+- `useSessionStream` joins a turn that was already running when the page opened. It shows the work so far, then the live stream, and `isStreaming` is true. It used to show the question alone, as if nothing ran.
+- A long turn's stream carries each growing text once instead of in full on every frame.
+
 ## 12.1.2
 
 - `TerminalView` and `dialTerminal` take `direct`: a function that finds a terminal on its own host. A shell then opens there, past the proxies in front of `apiUrl`, and goes through `apiUrl` when the host cannot be reached. The connection is replaced in a quiet moment before its token expires.

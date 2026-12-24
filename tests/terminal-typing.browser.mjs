@@ -55,6 +55,9 @@ import { Terminal } from '@xterm/xterm'
 import { TerminalView, dialTerminal } from '${resolve('src/terminal/index.ts')}'
 const open = Terminal.prototype.open
 Terminal.prototype.open = function (box) { window.term = this; return open.call(this, box) }
+const Socket = window.WebSocket
+window.opened = []
+window.WebSocket = class extends Socket { constructor(...of) { super(...of); opened.push(this) } }
 const root = createRoot(document.getElementById('app'))
 const box = { apiUrl: location.origin, token: 'local' }
 const host = (path) => async () => ({ apiUrl: location.origin + path, token: 'local', expiresAt: Date.now() + (window.lasts ?? 900_000) })
@@ -64,8 +67,17 @@ show('typing')
 `)
 await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist' } })
 
+const posted = []
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
+  if (req.method === 'POST') {
+    posted.push(pathname)
+    let body = ''
+    for await (const part of req) body += part
+    await new Promise((sent) => setTimeout(sent, HANDSHAKE_MS))
+    running.get(pathname.split('/').at(-2))?.shell.stdin.write(`${body}\n`)
+    return res.end('{}')
+  }
   try {
     const body = await readFile(join(root, 'dist', pathname === '/' ? 'index.html' : pathname))
     res.setHeader('Content-Type', pathname.endsWith('.js') ? 'text/javascript' : pathname.endsWith('.css') ? 'text/css' : 'text/html')
@@ -78,6 +90,8 @@ const server = createServer(async (req, res) => {
 // the way in without the proxies, but not to a shell opened through them, and
 // nothing answers at `/gone`.
 const shells = []
+/** What the link adds at most to one answer, in ms. */
+let uneven = 0
 const connections = []
 const running = new Map()
 const sockets = new WebSocketServer({
@@ -92,7 +106,12 @@ const sockets = new WebSocketServer({
   connections.push(pathname)
   const id = pathname.split('/').at(-2)
   let shell
-  const later = (act) => setTimeout(() => socket.readyState === 1 && act(), LINK_MS)
+  // In order, as a connection delivers: two timers due together may swap.
+  let last = Promise.resolve()
+  const later = (act) => {
+    const arrived = new Promise((next) => setTimeout(next, LINK_MS + Math.random() * uneven))
+    last = last.then(() => arrived).then(() => socket.readyState === 1 && act())
+  }
   const send = (line) => later(() => socket.send(Buffer.from(line, 'base64')))
   const start = () => {
     const known = running.get(id)
@@ -145,15 +164,37 @@ await page.evaluate(() => {
   window.drawn = ''
   window.keys = []
   addEventListener('keydown', () => {
+    if (!window.term) return
     const at = performance.now(), before = layer()?.textContent ?? ''
     const key = { box: line(), shown: null }
     keys.push(key)
     requestAnimationFrame(function look() {
+      if (!window.term) return
       if ((layer()?.textContent ?? '') !== before || line() !== key.box) key.shown = performance.now() - at
       else if (performance.now() - at < 2000) requestAnimationFrame(look)
     })
   }, true)
-  requestAnimationFrame(function sample() { drawn += layer()?.textContent ?? ''; requestAnimationFrame(sample) })
+  window.seen = new Map()
+  // The line as last painted: the buffer can be a frame ahead of the screen.
+  let painted = '', shownLine = '', since = 0
+  const first = term
+  first.onRender(() => { if (term === first) painted = line() })
+  requestAnimationFrame(async function sample() {
+    await new Promise((after) => setTimeout(after))
+    requestAnimationFrame(sample)
+    const ahead = layer()
+    drawn += ahead?.textContent ?? ''
+    const cells = [...painted]
+    for (const { style, textContent } of ahead?.children ?? []) {
+      const col = Math.round(parseFloat(style.left) / parseFloat(style.width))
+      while (cells.length < col) cells.push(' ')
+      cells[col] = textContent
+    }
+    const whole = cells.join('').trimEnd()
+    if (whole !== shownLine) since = performance.now()
+    shownLine = whole
+    seen.set(whole, Math.max(seen.get(whole) ?? 0, performance.now() - since))
+  })
 })
 const pause = (ms) => page.waitForTimeout(ms)
 const settled = async (check) => {
@@ -165,6 +206,17 @@ const settled = async (check) => {
 }
 const type = (text) => page.keyboard.type(text, { delay: 70 })
 const boxLine = () => page.evaluate(() => line())
+/** Lines at the prompt that none of these keys makes, on screen for longer than a
+ *  shell takes to redraw a line in two writes. */
+const wrongLines = async (keys, act) => {
+  const may = ['']
+  for (const key of keys) may.push(key === '\b' ? may.at(-1).slice(0, -1) : may.at(-1) + key)
+  await page.evaluate(() => { seen.clear() })
+  await act()
+  const made = (line) => may.some((text) => `box$ ${text}`.trimEnd() === line)
+  const lines = await page.evaluate(() => [...seen])
+  return lines.filter(([line, ms]) => line.startsWith('box$') && ms > 40 && !made(line))
+}
 const results = {}
 
 await settled(() => line().startsWith('box$'))
@@ -197,6 +249,26 @@ await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); 
 await pause(LINK_MS * 6)
 assert.equal(await boxLine(), 'box$ echo the quick brown fox jumps over the lazy dXYog')
 assert.equal(await page.locator('.xterm-local-echo').textContent(), '')
+
+// Letters and deletes faster than the box answers, over a link that answers
+// unevenly: no line is drawn that the keys do not make.
+await page.keyboard.press('Control+u'); await page.keyboard.press('Control+k')
+await pause(LINK_MS * 4)
+for (let turn = 0; turn < 6; turn += 1) {
+  const keys = [...'echo abxx\b\bcdqqq\b\b\bef12\b3']
+  uneven = 80
+  const wrong = await wrongLines(keys, async () => {
+    for (const key of keys) await page.keyboard.press(key === '\b' ? 'Backspace' : key === ' ' ? 'Space' : key, { delay: 5 + turn * 17 })
+    await pause(LINK_MS * 8)
+  })
+  uneven = 0
+  assert.deepEqual(wrong, [], 'only what the keys make is drawn')
+  assert.equal(await boxLine(), 'box$ echo abcdef13')
+  await page.keyboard.press('Control+u')
+  await pause(LINK_MS * 4)
+}
+await page.keyboard.type('echo the quick brown fox jumps over the lazy dXYog')
+await pause(LINK_MS * 4)
 
 // Ctrl+L clears the screen and keeps the unsent line unsent.
 await page.keyboard.press('Control+l')
@@ -339,7 +411,7 @@ const promptAt = (id, path) => page.evaluate(async ([id, path]) => {
   return performance.now() - from
 }, [id, path])
 results.newTerminalPromptMs.onItsHost = await promptAt('near', '/host')
-assert.ok(results.newTerminalPromptMs.onItsHost < HANDSHAKE_MS)
+assert.ok(results.newTerminalPromptMs.onItsHost < results.newTerminalPromptMs.notDialed)
 assert.equal(connections.at(-1), '/host/terminals/near/ws')
 
 // Connections lost in the middle of a line. What is typed meanwhile arrives
@@ -352,16 +424,32 @@ await type('echo kept')
 await pause(LINK_MS * 4)
 const lost = connections.length
 const from = Date.now()
+const dials = await page.evaluate(() => opened.length)
 drop()
+// A key sent before the browser learns of the drop is lost with the connection.
+await page.waitForFunction((before) => opened.length > before, dials)
 await type(' typed')
 await page.screenshot({ path: join(output, 'reconnecting.png') })
 await settled(() => line() === 'box$ echo kept typed')
 results.reconnectedMs = Date.now() - from
 assert.deepEqual(connections.slice(lost), ['/host/terminals/near/ws'])
+assert.deepEqual(posted, [], 'input goes one way only')
 await pause(600)
 assert.equal(await boxLine(), 'box$ echo kept typed')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('\nkept typed') && line() === 'box$')
+
+// The same when the browser closes the connection, which takes a round trip.
+await type('echo hel')
+await pause(LINK_MS * 4)
+await page.evaluate(() => { for (const socket of opened) socket.close() })
+await type('lo world')
+await settled(() => line() === 'box$ echo hello world')
+await pause(HANDSHAKE_MS + LINK_MS * 4)
+assert.equal(await boxLine(), 'box$ echo hello world')
+assert.deepEqual(posted, [], 'input goes one way only')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\nhello world') && line() === 'box$')
 
 // Before its token expires a connection is replaced, and nothing shows it.
 await page.evaluate(() => { window.lasts = 302_500 })

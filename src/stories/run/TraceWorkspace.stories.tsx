@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import type { FlowSpan, FlowTrace } from "@tangle-network/charts";
 import { TraceWorkspace, type TraceWorkspaceProps } from "../../run";
 import { call, replayOpener, type ReplayRow } from "./fixtures/replay";
+import { teamMessages, teamStart, teamTrace } from "./fixtures/team";
 
 /**
  * The run workspace with its Timeline and Graph views over one trace: a manager that spawned four workers, one still
@@ -140,3 +141,13 @@ export const InspectorLive: StoryObj<typeof meta> = { ...inspector, args: { ...i
 /** A failed agent whose stream ended without a word: its failure, its commission and the host's reason at the top, Details open. */
 export const InspectorNoTranscript: StoryObj<typeof meta> = { ...inspector, args: { ...inspector.args, selectedAgentId: "field",
   commission: { by: "root", text: "Write the field kernels for the Goldilocks prime and benchmark them against the reference." } } };
+
+/** A recorded team at one moment, with the messages its agents had sent by then. The timeline, the graph, the wall and the
+ *  list share one clock: press play or drag it, and they move together. */
+function Replay(args: TraceWorkspaceProps) {
+  const [position, move] = useState<number | null>(16.6 * 60_000);
+  return <TraceWorkspace {...args} position={position} onTimeChange={move} />;
+}
+const team = { render: (args: TraceWorkspaceProps) => <Replay {...args} />, args: { trace: teamTrace, startedAt: teamStart, messages: teamMessages, wall: true, live: false, summary: false, defaultView: "graph" as const, label: "Walking guide" } };
+export const TeamMessages: StoryObj<typeof meta> = { ...team, args: { ...team.args, agentGraph: { defaultLayout: "hub", title: "Who talks to whom" } } };
+export const TeamWall: StoryObj<typeof meta> = { ...team, args: { ...team.args, agentGraph: { defaultLayout: "grid" } } };

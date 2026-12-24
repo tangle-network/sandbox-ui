@@ -9,6 +9,7 @@ import {
   type TerminalAddress,
   terminalSocket,
 } from '../terminal/dial';
+import { terminalRefusal } from './refusal-words';
 
 /** How long a dropped connection is dialed again before the person is asked. */
 const RESTORE_FOR_MS = 10 * 60_000;
@@ -160,7 +161,7 @@ export async function createHttpTerminal(
     credentials: 'include',
     body: JSON.stringify(grid),
   });
-  if (!res.ok) throw new Error(`Failed to create terminal: ${res.status}`);
+  if (!res.ok) throw new Error(terminalRefusal(res.status));
   const body = await res.json();
   const sessionId: string = body.data?.sessionId ?? body.sessionId;
   if (!sessionId) throw new Error('No sessionId in response');

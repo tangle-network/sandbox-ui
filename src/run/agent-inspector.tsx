@@ -14,12 +14,14 @@ import { ModelBrandStack, modelBrandFor } from "../lib/model-brand"
 export { usePhone } from "@tangle-network/ui/hooks"
 
 const WIDTH_KEY = "sandbox-ui:trace-inspector-width", MIN_PX = 360, MIN_LEFT_PX = 320, STEP = 0.02
-const readWidth = () => { try { const value = Number(localStorage.getItem(WIDTH_KEY)); return value > 0 && value < 1 ? value : 0.4 } catch { return 0.4 } }
+const readWidth = (key: string, initial: number) => { try { const value = Number(localStorage.getItem(key)); return value > 0 && value < 1 ? value : initial } catch { return initial } }
 
-/** The docked inspector's share of the workspace: dragged or arrowed, remembered for this viewer, never under 360px. */
-export function useSplit(root: RefObject<HTMLElement | null>) {
-  const [fraction, setFraction] = useState(0.4), [total, setTotal] = useState(0)
-  useEffect(() => setFraction(readWidth()), [])
+/** The docked column's share of the workspace: dragged or arrowed, remembered for this viewer, never under 360px. A column
+ *  that is always there, as beside a graph, starts narrow and keeps its own width. */
+export function useSplit(root: RefObject<HTMLElement | null>, standing = false) {
+  const key = standing ? WIDTH_KEY + ":standing" : WIDTH_KEY, initial = standing ? 0.25 : 0.4
+  const [fraction, setFraction] = useState(initial), [total, setTotal] = useState(0)
+  useEffect(() => setFraction(readWidth(key, initial)), [key, initial])
   useEffect(() => {
     const element = root.current
     if (!element) return
@@ -32,7 +34,7 @@ export function useSplit(root: RefObject<HTMLElement | null>) {
   const commit = (next: number) => {
     const value = Math.min(0.85, Math.max(0.1, next))
     setFraction(value)
-    try { localStorage.setItem(WIDTH_KEY, String(value)) } catch { /* private window: the width lasts this visit */ }
+    try { localStorage.setItem(key, String(value)) } catch { /* private window: the width lasts this visit */ }
   }
   const separator = {
     role: "separator", tabIndex: 0, "aria-orientation": "vertical" as const, "aria-label": "Resize agent inspector",

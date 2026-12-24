@@ -14,12 +14,14 @@ import { useSessionStream } from '@tangle-network/sandbox-ui/hooks';
 function App() {
   const [sessionId, select] = useState('first');
   const [admitted, onAdmission] = useState(false);
-  const { messages, send, connected, reconnecting, error, errorCode, isStreaming } = useSessionStream({ apiUrl: location.origin, token: 'example', sessionId });
+  const { messages, partMap, send, connected, reconnecting, error, errorCode, isStreaming } = useSessionStream({ apiUrl: location.origin, token: 'example', sessionId });
   const staleHistory = messages.some(m => m.id === 'first-history');
-  const state = { sessionId, connected, reconnecting, errorCode, error, isStreaming, admitted, staleHistory };
+  const text = messages.flatMap(m => partMap[m.id] ?? []).map(p => p.type === 'tool' ? p.tool + ' ' + p.state.status : p.text).join(' | ');
+  const state = { sessionId, connected, reconnecting, errorCode, error, isStreaming, admitted, staleHistory, text };
   return <>
     <button onClick={() => send('Test').then(() => onAdmission(true))}>Send</button>
     <button onClick={() => select('second')}>Switch chat</button>
+    <button onClick={() => select('running')}>Open the running chat</button>
     <output>{JSON.stringify(state)}</output>
   </>;
 }
@@ -33,6 +35,18 @@ createRoot(document.getElementById('root')).render(<App/>);`)
   const requestedSend = new Promise(resolve => { resolveSend = resolve })
   let resolveSecond
   const requestedSecond = new Promise(resolve => { resolveSecond = resolve })
+  // A turn that began before the page opened: its question is in the history, its work is in the replay.
+  const question = { info: { id: 'question', role: 'user' }, parts: [{ type: 'text', text: 'Audit the links' }] }
+  const answer = { info: { id: 'running-turn', role: 'assistant' }, parts: [{ type: 'text', text: 'No link is broken' }] }
+  let finished = false
+  const frame = (type, properties, extra) => `event: ${type}\ndata: ${JSON.stringify({ type, properties, ...extra })}\n\n`
+  const part = (fields, partText) =>
+    frame('message.part.updated', { part: { messageID: 'running-turn', ...fields } }, partText && { partText })
+  const replay = [
+    part({ id: 'thought', type: 'reasoning', text: 'Read the' }, 'full'),
+    part({ id: 'thought', type: 'reasoning', text: ' sitemap' }, 'suffix'),
+    part({ id: 'crawl', type: 'tool', tool: 'bash', state: { status: 'completed' } }),
+  ].join('')
   const server = await createServer({ configFile: false, root, logLevel: 'error', plugins: [{ name: 'session-peer', configureServer(vite) {
     vite.middlewares.use('/agents', (req, res) => {
       const url = new URL(req.url, 'http://localhost')
@@ -48,12 +62,22 @@ createRoot(document.getElementById('root')).render(<App/>);`)
           resolveSend(() => res.end(JSON.stringify({ info: { id: 'first-turn' } })))
           return
         }
+        if (url.pathname === '/sessions/running') {
+          return res.end(JSON.stringify(finished ? {} : { activeExecutionId: 'running-turn', reconnectable: true }))
+        }
+        if (url.pathname === '/sessions/running/messages') {
+          return res.end(JSON.stringify(finished ? [question, answer] : [question]))
+        }
         return res.end(url.pathname.endsWith('/messages') ? '[]' : '{}')
       }
       const attach = () => {
         res.writeHead(200, { 'content-type': 'text/event-stream' })
         res.write(': connected\n\n')
         peer = res
+        if (url.searchParams.get('sessionId') !== 'running') return
+        res.write(url.searchParams.get('replayExecutionIds') === 'running-turn'
+          ? replay
+          : part({ id: 'crawl', type: 'tool', tool: 'bash', state: { status: 'running' } }))
       }
       if (holdSecond && url.searchParams.get('sessionId') === 'second') { resolveSecond(attach); return }
       if (accept) attach()
@@ -100,6 +124,12 @@ createRoot(document.getElementById('root')).render(<App/>);`)
     assert.equal(cursor.get('executionId'), null, 'another chat’s admission must not select this reconnect cursor')
     assert.equal(cursor.get('replayExecutionIds'), null)
     await wait({ connected: true, staleHistory: false })
+
+    await page.getByRole('button', { name: 'Open the running chat' }).click()
+    await wait({ isStreaming: true, text: 'Audit the links | Read the sitemap | bash completed' })
+    finished = true
+    peer.write(frame('session.idle', { executionId: 'running-turn' }))
+    await wait({ isStreaming: false, text: 'Audit the links | No link is broken' })
   } finally {
     peer?.end()
     await browser.close()

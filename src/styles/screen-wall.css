@@ -1,0 +1,311 @@
+/*
+ * ScreenWall. The frame's colour says whether a screen waits for a person, is
+ * at work, or rests. A host can set the --scw-* names; both themes follow the
+ * app's own tokens.
+ */
+.scw {
+  --scw-surface: hsl(var(--card));
+  --scw-ink: hsl(var(--foreground));
+  --scw-ink-2: color-mix(in oklab, var(--scw-ink) 82%, var(--scw-surface));
+  --scw-muted: hsl(var(--muted-foreground));
+  --scw-line: hsl(var(--border));
+  --scw-idle: color-mix(in oklab, var(--scw-ink) 12%, var(--scw-surface));
+  --scw-active: color-mix(in oklab, hsl(var(--primary)) 26%, var(--scw-surface));
+  --scw-chip-active: color-mix(in oklab, hsl(var(--primary)) 58%, var(--scw-surface));
+  --scw-needs: var(--pc-needs, #f3b743);
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+  color: var(--scw-ink);
+}
+.scw :is(h2, h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scw > section {
+  min-width: 0;
+}
+.scw > section > h2 {
+  margin-bottom: 16px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.scw > section > h2 span {
+  margin-left: 9px;
+  color: var(--scw-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Screens ---------- */
+.scw ul[data-look="screens"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(212px, 100%), 1fr));
+  gap: 26px 22px;
+}
+/* Few of them stay side by side at 440px. Their buttons line up in a row,
+   whatever the length of each question. */
+.scw ul[data-look="screens"][data-large] {
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 0 24px;
+  max-width: calc(var(--scw-count) * 464px - 24px);
+  margin-bottom: -30px;
+}
+.scw-tile {
+  position: relative;
+  min-width: 0;
+}
+[data-large] > .scw-tile {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  align-content: start;
+  margin-bottom: 30px;
+}
+.scw-frame {
+  align-self: start;
+  margin-bottom: 11px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--scw-idle);
+}
+.scw-frame[data-tone="active"] {
+  background: var(--scw-active);
+}
+.scw-frame[data-tone="needs"] {
+  background: var(--scw-needs);
+}
+[data-large] > .scw-tile > .scw-frame {
+  padding: 8px;
+  border-radius: 17px;
+}
+.scw-screen {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  contain: strict;
+  border-radius: 8px;
+  background: var(--scw-surface);
+}
+[data-large] > .scw-tile .scw-screen {
+  border-radius: 10px;
+}
+.scw-screen > :is(img, video, iframe) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.scw-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.scw h3 {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.scw-head h3 {
+  flex: 1;
+}
+.scw :is(h3, p) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scw p {
+  color: var(--scw-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+[data-large] > .scw-tile h3 {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+[data-large] > .scw-tile > p {
+  display: -webkit-box;
+  align-self: start;
+  color: var(--scw-ink-2);
+  font-size: 16px;
+  text-wrap: pretty;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* The whole tile opens it. Its buttons and its menu stay above that link. */
+.scw-open {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+.scw-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 14px;
+}
+.scw-open:focus-visible::after {
+  outline: 2px solid hsl(var(--ring, var(--primary)));
+  outline-offset: 3px;
+}
+:is(.scw-actions, .scw-menu) {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scw-tile > .scw-actions {
+  align-content: start;
+  margin-top: 12px;
+}
+.scw-actions > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.scw-menu {
+  flex: none;
+  margin-block: -6px;
+}
+@media (hover: hover) {
+  .scw-tile .scw-menu {
+    opacity: 0;
+  }
+  .scw-tile:is(:hover, :focus-within) .scw-menu,
+  .scw-tile .scw-menu:has([data-state="open"]) {
+    opacity: 1;
+  }
+}
+
+/* ---------- Lines ---------- */
+.scw-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 0 10px;
+  border-top: 1px solid var(--scw-line);
+}
+.scw-line:last-child {
+  border-bottom: 1px solid var(--scw-line);
+}
+.scw-line:hover {
+  background: color-mix(in oklab, var(--scw-ink) 4%, var(--scw-surface));
+}
+.scw-line .scw-open::after {
+  border-radius: 8px;
+}
+.scw-line .scw-open:focus-visible::after {
+  outline-offset: -2px;
+}
+.scw-chip {
+  flex: none;
+  width: 26px;
+  height: 20px;
+  border: 4px solid var(--scw-idle);
+  border-radius: 6px;
+  background: var(--scw-idle);
+}
+.scw-chip[data-tone="active"] {
+  border-color: var(--scw-chip-active);
+  background: var(--scw-surface);
+}
+.scw-chip[data-tone="needs"] {
+  border-color: var(--scw-needs);
+  background: var(--scw-surface);
+}
+.scw-words {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 16px;
+  min-width: 0;
+}
+.scw-line:has(.scw-chip[data-tone="needs"]) p {
+  color: var(--scw-ink-2);
+}
+.scw-fact {
+  flex: none;
+  width: 104px;
+  color: var(--scw-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scw-line .scw-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 286px;
+  max-width: 42%;
+}
+
+/* ---------- TerminalScreen ---------- */
+.scw-terminal {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 4%;
+  container-type: inline-size;
+  background: #14141b;
+  color: #d9d9e3;
+}
+.scw-terminal pre {
+  margin: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: clamp(6px, 2.5cqw, 12px);
+  line-height: 1.55;
+  white-space: pre;
+}
+
+@media (max-width: 1100px) {
+  .scw-line .scw-actions {
+    min-width: 0;
+  }
+  .scw-words {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (max-width: 600px) {
+  .scw {
+    gap: 34px;
+  }
+  .scw ul[data-look="screens"],
+  .scw ul[data-look="screens"][data-large] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+  }
+  .scw-line {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 12px 0;
+  }
+  .scw-fact {
+    order: 3;
+    width: auto;
+  }
+  .scw-fact:first-of-type {
+    margin-left: 38px;
+  }
+  .scw-line .scw-actions {
+    order: 4;
+    max-width: 100%;
+    margin-left: auto;
+  }
+}

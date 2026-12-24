@@ -22,3 +22,11 @@ export { EmbeddedAppView, type EmbeddedApp, type EmbeddedAppViewProps } from "./
 export type { PreviewReadiness, PreviewAccess } from "./preview-policy"
 export { CodeSurface, CODE_THEME, type CodeSurfaceProps } from "./syntax"
 export { computeDiffStats, buildUnifiedPatch, type DiffStats } from "./diff-utils"
+export {
+  ScreenWall,
+  TerminalScreen,
+  type ScreenGroup,
+  type ScreenTile,
+  type ScreenTone,
+  type ScreenWallProps,
+} from "./screen-wall"

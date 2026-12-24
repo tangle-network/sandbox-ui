@@ -222,6 +222,11 @@
   min-width: 0;
   max-width: 100%;
 }
+/* A button is the size of the row it is in; the shared one is a step smaller. */
+.wft-act > *,
+.wft > section > button {
+  font-size: 15px;
+}
 
 /* ---------- A workflow's runs ---------- */
 .wft-run {

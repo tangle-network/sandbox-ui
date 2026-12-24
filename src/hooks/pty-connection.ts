@@ -11,12 +11,18 @@ import {
 } from '../terminal/dial';
 import { terminalRefusal } from './refusal-words';
 
-/** The box's host is updating: nothing was opened, and dialing again works once it is back. */
-export class HostUpdating extends Error {
-  constructor() {
-    super('The sandbox is restarting. Try again in a minute.');
+/** The box did not answer, so no terminal was opened: dialing again works once it is back. */
+export class NotAnswering extends Error {
+  constructor(
+    message: string,
+    /** Its host said that it is updating, which can take minutes. */
+    readonly hostUpdating = false,
+  ) {
+    super(message);
   }
 }
+/** What a proxy answers for a box it cannot reach. */
+const UNREACHED = new Set([502, 503, 504]);
 
 /** How long a dropped connection is dialed again before the person is asked. */
 const RESTORE_FOR_MS = 10 * 60_000;
@@ -167,11 +173,15 @@ export async function createHttpTerminal(
     },
     credentials: 'include',
     body: JSON.stringify(grid),
+  }).catch(() => {
+    throw new NotAnswering(terminalRefusal(503));
   });
   if (!res.ok) {
     const refused = await res.json().catch(() => null);
-    if (refused?.code === 'HOST_AGENT_RESTARTING') throw new HostUpdating();
-    throw new Error(terminalRefusal(res.status));
+    if (refused?.code === 'HOST_AGENT_RESTARTING')
+      throw new NotAnswering('The sandbox is restarting. Try again in a minute.', true);
+    const words = terminalRefusal(res.status);
+    throw UNREACHED.has(res.status) ? new NotAnswering(words) : new Error(words);
   }
   const body = await res.json();
   const sessionId: string = body.data?.sessionId ?? body.sessionId;

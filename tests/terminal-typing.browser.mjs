@@ -69,6 +69,8 @@ await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist'
 
 /** While its host updates, a box refuses every dial and holds a create before it says why. */
 let updating = false
+/** The box is not reached: the proxies answer for it, and name no reason. */
+let unreached = false
 /** The box was removed: a create is refused for good. */
 let removed = false
 let creates = 0
@@ -79,6 +81,7 @@ const server = createServer(async (req, res) => {
   if (updating && pathname === '/terminals') {
     creates += 1
     if (removed) return res.writeHead(404).end()
+    if (unreached) return res.writeHead(creates === 1 ? 502 : 503).end()
     await new Promise((held) => setTimeout(held, CREATE_HELD_MS))
     res.writeHead(503, { 'Content-Type': 'application/json' })
     return res.end(JSON.stringify({ status: 'error', code: 'HOST_AGENT_RESTARTING' }))
@@ -503,6 +506,24 @@ const back = Date.now()
 await settled(() => window.term && line() === 'box$')
 results.openedAfterUpdateMs = Date.now() - back
 assert.ok(results.openedAfterUpdateMs < CREATE_HELD_MS + 5000, `opened after ${results.openedAfterUpdateMs} ms`)
+assert.equal(await page.getByRole('status').count(), 0)
+
+// A box the proxies cannot reach for a while is dialed again until it answers,
+// and takes once what was typed meanwhile. (24 December 2026: 502, then 503,
+// then nothing more was asked, and the box was back within 25 s.)
+updating = true
+unreached = true
+creates = 0
+await page.evaluate(() => { window.term = undefined; show('unreached') })
+await says('Reconnecting')
+await page.screenshot({ path: join(output, 'not-answering.png') })
+await page.keyboard.type('echo typed-$((40+2))')
+await page.keyboard.press('Enter')
+await pause(25_000)
+await says('Reconnecting')
+updating = unreached = false
+await settled(() => window.term && screenText().includes('typed-42') && line() === 'box$')
+assert.equal((await page.evaluate(() => screenText())).split('typed-42').length, 2, 'typed once')
 assert.equal(await page.getByRole('status').count(), 0)
 
 // A box that goes away during the update is not waited for.

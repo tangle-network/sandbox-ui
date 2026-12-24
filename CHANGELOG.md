@@ -1,3 +1,7 @@
+## 12.1.13
+
+- A terminal opened while its sandbox does not answer keeps trying for two minutes, says "Reconnecting", and opens by itself when the sandbox is back. It used to ask once after the connection failed, then stop at an error with a button. What was typed meanwhile is sent once. After two minutes it says why and offers "Retry connection".
+
 ## 12.1.12
 
 - The dashboard's sidebar shows the Tangle logo and the product's name at 28 px, up from 24. With brand 1.31.35 or later, the name is as tall as the logo's own letters.

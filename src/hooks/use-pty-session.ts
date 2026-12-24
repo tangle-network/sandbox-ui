@@ -13,8 +13,8 @@ import {
 import {
   createHttpTerminal,
   dialEitherWay,
-  HostUpdating,
   initFrame,
+  NotAnswering,
   readFrame,
   readTerminalStream,
   renewBeforeExpiry,
@@ -186,7 +186,7 @@ export function usePtySession({
 }: UsePtySessionOptions): UsePtySessionReturn {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { waiting, opening, updating } = useOpeningNotice(isConnected || error !== null);
+  const { waiting, opening, unanswered } = useOpeningNotice(isConnected || error !== null);
 
   const sessionIdRef = useRef<string | null>(null);
   // Monotonic token bumped once per `connect()` call. Each cycle captures
@@ -701,7 +701,7 @@ export function usePtySession({
   // -- Full connect: create terminal + open transport ------------------------
 
   const connect = useCallback(async () => {
-    // What was typed while the host updates waits for the terminal.
+    // What was typed while the box does not answer waits for the terminal.
     cleanup(opening());
     const myGen = ++connectGenRef.current;
     protocolFailureRef.current = false;
@@ -797,7 +797,10 @@ export function usePtySession({
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
       if (!mountedRef.current || connectGenRef.current !== myGen) return;
-      const again = err instanceof HostUpdating ? updating(() => connectRef.current?.()) : undefined;
+      const again =
+        err instanceof NotAnswering
+          ? unanswered(() => connectRef.current?.(), err.hostUpdating)
+          : undefined;
       if (again !== undefined) {
         retryTimerRef.current = again;
       } else {

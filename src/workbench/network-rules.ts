@@ -17,6 +17,20 @@ export interface NetworkRow {
   keyed?: boolean
 }
 
+/** One request, as the proxy answered it. */
+export interface NetworkRequest {
+  host: string
+  action: "allow" | "reject"
+  /** ISO time. */
+  at: string
+  /** What the host answered. Without one, a request that was let through got no answer. */
+  status?: number
+  /** Identical refusals this one stands for. */
+  count?: number
+  /** One of Tangle's own hosts, which share a line. */
+  tangle?: boolean
+}
+
 /** Whether a policy lets a host through. The app passes the same check its proxy enforces. */
 export type NetworkCheck = (policy: NetworkPolicy, host: string) => boolean
 
@@ -127,7 +141,7 @@ export function networkPolicyPatch(policy: NetworkPolicy): NetworkPolicy {
 
 const policyKey = (policy: NetworkPolicy) => {
   const { allowDomains, ...rest } = networkPolicyPatch(policy)
-  return JSON.stringify([rest, (allowDomains ?? []).map(domainOf).toSorted()])
+  return JSON.stringify([rest, (allowDomains ?? []).map(domainOf).sort()])
 }
 export const sameNetworkPolicy = (a: NetworkPolicy, b: NetworkPolicy) =>
   policyKey(a) === policyKey(b)

@@ -16,6 +16,9 @@ import openclawLogo from "@lobehub/icons-static-svg/icons/openclaw.svg";
 import opencodeLogo from "@lobehub/icons-static-svg/icons/opencode.svg";
 import cursorLogo from "@lobehub/icons-static-svg/icons/cursor.svg";
 import geminiCliLogo from "@lobehub/icons-static-svg/icons/geminicli-color.svg";
+import deepseekLogo from "@lobehub/icons-static-svg/icons/deepseek-color.svg";
+import gooseLogo from "@lobehub/icons-static-svg/icons/goose.svg";
+import qwenLogo from "@lobehub/icons-static-svg/icons/qwen-color.svg";
 import acpLogo from "./harness-marks/acp.png";
 import exoLogo from "./harness-marks/exo.svg";
 import factoryLogo from "./harness-marks/factory.svg";
@@ -35,7 +38,7 @@ export interface HarnessBrand {
 
 // Presentation only — a Partial over the canonical HarnessType: the UI provides brand marks for the
 // harnesses it surfaces, and any other canonical harness falls back to its name + a generic glyph.
-export const HARNESS_BRAND: Partial<Record<HarnessType | "glm" | "kimi" | "grok" | "nanocode" | "exo", HarnessBrand>> = {
+export const HARNESS_BRAND: Partial<Record<HarnessType | "glm" | "kimi" | "grok" | "nanocode" | "exo" | "deepseek-harness" | "goose" | "qwen-code", HarnessBrand>> = {
   opencode: { label: "OpenCode", logoUrl: opencodeLogo, color: "var(--tone-teal-icon)" },
   "claude-code": { label: "Claude Code", logoUrl: claudeCodeLogo, fullColor: true },
   codex: { label: "Codex", logoUrl: codexLogo, color: "hsl(var(--foreground))" },
@@ -48,6 +51,9 @@ export const HARNESS_BRAND: Partial<Record<HarnessType | "glm" | "kimi" | "grok"
   grok: { label: "Grok", logoUrl: grokLogo },
   cursor: { label: "Cursor", logoUrl: cursorLogo },
   gemini: { label: "Gemini CLI", logoUrl: geminiCliLogo, fullColor: true },
+  "deepseek-harness": { label: "DeepSeek Harness", logoUrl: deepseekLogo, fullColor: true },
+  goose: { label: "Goose", logoUrl: gooseLogo },
+  "qwen-code": { label: "Qwen Code", logoUrl: qwenLogo, fullColor: true },
   "factory-droids": { label: "Factory Droids", logoUrl: factoryLogo, fullColor: true },
   nanoclaw: { label: "NanoClaw", logoUrl: nanoClawLogo, fullColor: true },
   nanocode: { label: "NanoCode", logoUrl: nanoCodeLogo, fullColor: true },
@@ -57,6 +63,9 @@ export const HARNESS_BRAND: Partial<Record<HarnessType | "glm" | "kimi" | "grok"
   acp: { label: "ACP", logoUrl: acpLogo },
   "cli-base": { label: "CLI base", icon: Terminal },
 };
+
+// Early UI 12 releases have no artwork for these harnesses. Keep their shipped images.
+const LOCAL_MARKS = new Set(["nanoclaw", "gemini", "cli-base", "deepseek-harness", "goose", "qwen-code"]);
 
 export interface HarnessLogoProps {
   type: string;
@@ -71,8 +80,7 @@ export interface HarnessLogoProps {
 export function HarnessLogo({ type, model, size = 16, className }: HarnessLogoProps) {
   const key = type.toLowerCase().replace(/^claude$/, "claude-code").replace(/^glm(?:[-/].*)?$/, "glm").replace(/^kimi(?:[-/].*)?$/, "kimi").replace(/^grok(?:[-/].*)?$/, "grok");
   const brand: HarnessBrand = HARNESS_BRAND[key as keyof typeof HARNESS_BRAND] ?? { label: type, icon: Bot };
-  // UI 12 has no artwork for these two harnesses. Keep their shipped images.
-  const useLocal = key === "nanoclaw" || key === "gemini" || key === "cli-base";
+  const useLocal = LOCAL_MARKS.has(key);
   if (SharedProductMark && !useLocal) {
     const sharedId = type.toLowerCase() === "kimi-code" ? "kimi-code" : key;
     return <span title={[brand.label, model].filter(Boolean).join(" · ")} className={className}>

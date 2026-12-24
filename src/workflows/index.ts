@@ -59,8 +59,12 @@ export {
 export {
   type WorkflowLink,
   type WorkflowNeed,
+  WorkflowNeedLine,
+  type WorkflowNeedLineProps,
   type WorkflowQuestion,
   WorkflowRunBars,
+  WorkflowRunList,
+  type WorkflowRunListProps,
   WorkflowTable,
   type WorkflowTableItem,
   type WorkflowTableProps,

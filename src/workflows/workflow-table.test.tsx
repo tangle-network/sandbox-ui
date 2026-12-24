@@ -162,5 +162,15 @@ describe("describeWorkflowStart", () => {
         { kind: "schedule", cron: "0 9 * * *", enabled: false },
       ]),
     ).toMatchObject({ text: "Daily at 09:00", paused: true });
+    // Nine in the morning somewhere else is not nine in the morning here.
+    expect(
+      describeWorkflowStart([
+        {
+          kind: "schedule",
+          cron: "0 9 * * *",
+          timezone: "Pacific/Kiritimati",
+        },
+      ]).text,
+    ).toBe("Daily at 09:00 in Kiritimati");
   });
 });

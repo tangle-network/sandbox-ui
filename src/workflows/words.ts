@@ -18,6 +18,8 @@ export interface WorkflowStartTrigger {
     repo?: string | null;
   } | null;
   cron?: string | null;
+  /** The zone the schedule's hours are in, such as `America/New_York`. */
+  timezone?: string | null;
   nextFireAt?: string | null;
 }
 
@@ -32,6 +34,16 @@ export interface WorkflowStart {
   written?: string;
 }
 
+/** Whose clock an hour is on, said only when it is not the reader's: " in New York". */
+function elsewhere(zone: string | null | undefined): string {
+  if (!zone || zone === new Intl.DateTimeFormat().resolvedOptions().timeZone)
+    return "";
+  const place = zone.split("/").pop()!.replaceAll("_", " ");
+  return zone.includes("/") && !zone.startsWith("Etc/")
+    ? ` in ${place}`
+    : ` ${place}`;
+}
+
 function startText(trigger: WorkflowStartTrigger): {
   text: string;
   written?: string;
@@ -40,9 +52,10 @@ function startText(trigger: WorkflowStartTrigger): {
     const cron = trigger.cron?.trim();
     if (!cron) return { text: "On a schedule with no time set" };
     const text = describeCron(cron);
-    return text === cron
-      ? { text: "On its own schedule", written: cron }
-      : { text };
+    if (text === cron) return { text: "On its own schedule", written: cron };
+    return {
+      text: / at \d/.test(text) ? text + elsewhere(trigger.timezone) : text,
+    };
   }
   if (trigger.kind === "webhook") return { text: "When its webhook is called" };
   const { event, action, repo } = trigger.eventFilter ?? {};

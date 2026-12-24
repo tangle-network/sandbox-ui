@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   type WorkflowQuestion,
   type WorkflowRunFacts,
+  WorkflowRunList,
   WorkflowTable,
   type WorkflowTableItem,
 } from "../../workflows";
@@ -279,6 +280,31 @@ export const Extremes: Story = {
         },
       ]}
     />
+  ),
+};
+
+/** One workflow's runs, as its own page lists them. */
+export const Runs: Story = {
+  render: () => (
+    <div className="mx-auto w-full max-w-[1120px]">
+      <WorkflowRunList
+        nowMs={NOW}
+        runHref={(runId) => `#/runs/${runId}`}
+        runs={runs("each", "rwxfcxf", {
+          ago: 4 * MINUTE,
+          every: 26 * HOUR,
+          took: 12 * MINUTE,
+        }).map((run, index) => ({
+          ...run,
+          error:
+            index === 2
+              ? "all-children-down (nested-recovery)"
+              : run.status === "failed"
+                ? "action 1 (notify): notify: HTTP 405: Method Not Allowed"
+                : null,
+        }))}
+      />
+    </div>
   ),
 };
 

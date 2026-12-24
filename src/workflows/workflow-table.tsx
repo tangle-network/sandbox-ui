@@ -13,6 +13,7 @@ import {
   describeWorkflowStart,
   describeWorkflowSteps,
   explainWorkflowError,
+  sayDuration,
   sayWhen,
   type WorkflowRunFacts,
   type WorkflowRunLook,
@@ -44,6 +45,7 @@ export interface WorkflowQuestion {
   workflowId: string;
   runId: string;
   title: string;
+  /** The answers to choose from. Empty when it takes more than a choice: the row then opens the run. */
   options: readonly string[];
 }
 
@@ -151,6 +153,7 @@ export function WorkflowRunBars({
             href={runHref(run.id)}
             tabIndex={-1}
             title={describeWorkflowRun(run, nowMs)}
+            className="wft-mark"
             data-look={workflowRunLook(run.status)}
             style={
               {
@@ -381,49 +384,137 @@ function WorkflowRow({
         {menu?.(workflow)}
       </div>
       {need && (
-        <div className="wft-need">
-          <p>{need.text}</p>
-          <div className="wft-act">
-            {need.kind === "question" &&
-            onAnswer &&
-            need.question.options.length <= MOST_ANSWERS ? (
-              need.question.options.map((option) => (
-                <Button
-                  key={option}
-                  variant="outline"
-                  disabled={waiting}
-                  onClick={() => onAnswer(need.question, option)}
-                >
-                  <span className="truncate">{sentenceCase(option)}</span>
-                </Button>
-              ))
-            ) : need.kind === "question" || need.kind === "waiting" ? (
-              <Button asChild>
-                <Link href={runHref(id, need.runId)}>Answer</Link>
-              </Button>
-            ) : need.kind === "failed" ? (
-              <>
-                {onRunAgain && (
-                  <Button
-                    variant="outline"
-                    disabled={waiting}
-                    onClick={() => onRunAgain(workflow, need.runId)}
-                  >
-                    Run again
-                  </Button>
-                )}
-                <Button asChild variant="ghost">
-                  <Link href={runHref(id, need.runId)}>Open the run</Link>
-                </Button>
-              </>
-            ) : (
-              <Button asChild variant="outline">
-                <Link href={workflowHref(id)}>Fix it</Link>
-              </Button>
-            )}
-          </div>
-        </div>
+        <WorkflowNeedLine
+          need={need}
+          busy={waiting}
+          runHref={(runId) => runHref(id, runId)}
+          fixHref={workflowHref(id)}
+          LinkComponent={Link}
+          onAnswer={onAnswer}
+          onRunAgain={onRunAgain && ((runId) => onRunAgain(workflow, runId))}
+        />
       )}
     </li>
+  );
+}
+
+export interface WorkflowNeedLineProps {
+  need: WorkflowNeed;
+  /** A change is on its way, so the buttons wait. */
+  busy?: boolean;
+  /** Leave it out on the run's own page. */
+  runHref?: (runId: string) => string;
+  /** Where a workflow that cannot run is put right. */
+  fixHref?: string;
+  LinkComponent?: WorkflowLink;
+  onAnswer?: (question: WorkflowQuestion, option: string) => void;
+  onRunAgain?: (runId: string) => void;
+}
+
+/** What a workflow needs, in a sentence, with the buttons that settle it. */
+export function WorkflowNeedLine({
+  need,
+  busy,
+  runHref,
+  fixHref,
+  LinkComponent: Link = PlainLink,
+  onAnswer,
+  onRunAgain,
+}: WorkflowNeedLineProps) {
+  // With no page to send a longer list to, every answer is given here.
+  const answers =
+    need.kind === "question" &&
+    onAnswer &&
+    need.question.options.length > 0 &&
+    (!runHref || need.question.options.length <= MOST_ANSWERS)
+      ? need.question.options
+      : null;
+  return (
+    <div className="wft-need">
+      <p className="wft-mark" data-look="waiting">
+        {need.text}
+      </p>
+      <div className="wft-act">
+        {answers?.map((option) => (
+          <Button
+            key={option}
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              need.kind === "question" && onAnswer?.(need.question, option)
+            }
+          >
+            <span className="truncate">{sentenceCase(option)}</span>
+          </Button>
+        ))}
+        {(need.kind === "question" || need.kind === "waiting") &&
+          !answers &&
+          runHref && (
+            <Button asChild>
+              <Link href={runHref(need.runId)}>Answer</Link>
+            </Button>
+          )}
+        {need.kind === "failed" && onRunAgain && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => onRunAgain(need.runId)}
+          >
+            Run again
+          </Button>
+        )}
+        {need.kind === "failed" && runHref && (
+          <Button asChild variant="ghost">
+            <Link href={runHref(need.runId)}>Open the run</Link>
+          </Button>
+        )}
+        {need.kind === "broken" && fixHref && (
+          <Button asChild variant="outline">
+            <Link href={fixHref}>Fix it</Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export interface WorkflowRunListProps {
+  /** Newest first, as the platform lists them. */
+  runs: readonly (WorkflowRunFacts & { error?: string | null })[];
+  nowMs: number;
+  runHref: (runId: string) => string;
+  LinkComponent?: WorkflowLink;
+}
+
+/** A workflow's runs, one to a line: how each went, why it failed, when and for how long. */
+export function WorkflowRunList({
+  runs,
+  nowMs,
+  runHref,
+  LinkComponent: Link = PlainLink,
+}: WorkflowRunListProps) {
+  return (
+    <div className="wft">
+      <ul>
+        {runs.map((run) => {
+          const at = run.completedAt ?? run.createdAt;
+          const length = workflowRunLength(run, nowMs);
+          return (
+            <li key={run.id} className="wft-row wft-run">
+              <h3 className="wft-mark" data-look={workflowRunLook(run.status)}>
+                <Link href={runHref(run.id)} className="wft-open">
+                  {workflowRunWord(run.status)}
+                </Link>
+              </h3>
+              <p className="wft-why">
+                {run.status === "failed" && explainWorkflowError(run.error ?? "")}
+              </p>
+              <p title={new Date(at).toLocaleString()}>{sayWhen(at, nowMs)}</p>
+              <p>{length !== null && sayDuration(length)}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

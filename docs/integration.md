@@ -25,6 +25,15 @@ Load `TraceWorkspace` or `TraceWaterfall` from `@tangle-network/sandbox-ui/run/t
 when the reader opens the timeline. Both entry points export the same bindings as
 `@tangle-network/sandbox-ui/run`.
 
+To let a reader watch a team work together, give `TraceWorkspace` the `messages` its agents sent and `wall`:
+
+```tsx
+<TraceWorkspace trace={trace} startedAt={startedAt} live={false} wall
+  messages={[{ id: "1", from: "lead", to: ["maps"], kind: "task", at: 1793786700000, arrivedAt: 1793786704000, text: "Draw one map per walk." }]} />
+```
+
+Agents are named by their span id, and times are ISO strings or epoch milliseconds. The list, the wall and the graph all show the team as of the timeline's playhead. `messageOptions.others` names senders that are not agents. On a page of your own, `AgentMessages` and `AgentWall` take the same data directly.
+
 `@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems`, `ToolStep` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
 
 For an unanswered command, a producer can attach `event.recordedExit` to a unique `tool-call` row after verifying the saved process against the session, execution, call ID and arguments. Send the integer `exitCode`, `startedAtMs` and `completedAtMs`. The call timestamp must fall inside that interval. A replay must omit this field until its clock reaches `completedAtMs`. The fold marks `entry.command.recorded`, leaves output absent and uses completion time for `resultAt`. The number of rows and their cursors stay unchanged.

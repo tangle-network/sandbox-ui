@@ -1,3 +1,12 @@
+## 12.1.5
+
+- `TraceWorkspace` takes `messages`: what the agents said to each other, live or recorded. The list stands beside the timeline and the graph, and the graph draws each message as it is sent. An agent's conversation takes the list's place while it is open.
+- `TraceWorkspace` takes `wall`: the graph's Grid layout becomes a wall of agents, one card each with its state, its latest step and its last message.
+- One play control moves the timeline, the graph, the wall and the messages together, and so does dragging the timeline.
+- `AgentMessages`, `AgentMessageText`, `AgentWall` and `AgentWallCard` are exported from `/run` and `/run/trace` for a page of your own. They take plain data.
+- Opening an agent on the hub graph shows its conversation only. A card used to open over the graph as well.
+- Needs `@tangle-network/charts` 4.0.71, which keeps a replayed message lit long enough to read.
+
 ## 12.1.4
 
 - `SnapshotList` says a snapshot is being made, with the seconds so far, when `onCreate` returns its request. It takes a `description` under its one "Snapshots" heading, so the page does not add a second.

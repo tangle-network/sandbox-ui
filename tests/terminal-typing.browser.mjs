@@ -175,9 +175,11 @@ await page.evaluate(() => {
   window.seen = new Map()
   // The line as last painted: the buffer can be a frame ahead of the screen.
   let painted = '', shownLine = '', since = 0
-  term.onRender(() => { painted = line() })
+  const first = term
+  first.onRender(() => { if (term === first) painted = line() })
   requestAnimationFrame(async function sample() {
     await new Promise((after) => setTimeout(after))
+    requestAnimationFrame(sample)
     const ahead = layer()
     drawn += ahead?.textContent ?? ''
     const cells = [...painted]
@@ -190,7 +192,6 @@ await page.evaluate(() => {
     if (whole !== shownLine) since = performance.now()
     shownLine = whole
     seen.set(whole, Math.max(seen.get(whole) ?? 0, performance.now() - since))
-    requestAnimationFrame(sample)
   })
 })
 const pause = (ms) => page.waitForTimeout(ms)
@@ -421,7 +422,10 @@ await type('echo kept')
 await pause(LINK_MS * 4)
 const lost = connections.length
 const from = Date.now()
+const dials = await page.evaluate(() => opened.length)
 drop()
+// A key sent before the browser learns of the drop is lost with the connection.
+await page.waitForFunction((before) => opened.length > before, dials)
 await type(' typed')
 await page.screenshot({ path: join(output, 'reconnecting.png') })
 await settled(() => line() === 'box$ echo kept typed')

@@ -34,6 +34,8 @@ To let a reader watch a team work together, give `TraceWorkspace` the `messages`
 
 Agents are named by their span id, and times are ISO strings or epoch milliseconds. The list, the wall and the graph all show the team as of the timeline's playhead. `messageOptions.others` names senders that are not agents. On a page of your own, `AgentMessages` and `AgentWall` take the same data directly.
 
+To show each step by what it was for, give it a title. On a trace's span, put the title in `name`, the tool in `detail` and the command in `input`, and list the agent's tool counts in its own span's `tools`. In an agent's stream, set `event.title` on the `tool-call` row; opening the step shows its command and output.
+
 `@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems`, `ToolStep` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
 
 For an unanswered command, a producer can attach `event.recordedExit` to a unique `tool-call` row after verifying the saved process against the session, execution, call ID and arguments. Send the integer `exitCode`, `startedAtMs` and `completedAtMs`. The call timestamp must fall inside that interval. A replay must omit this field until its clock reaches `completedAtMs`. The fold marks `entry.command.recorded`, leaves output absent and uses completion time for `resultAt`. The number of rows and their cursors stay unchanged.

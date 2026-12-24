@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
+import { assertListedImportEffects, importEffects } from "./import-effects.mjs";
 import { writeIntegrationsContract } from "./integrations-package-contract.mjs";
 import { validateInterfaceContract } from "./interface-package-contract.mjs";
 import { verifySessionReconnect } from './session-reconnect-contract.mjs';
@@ -311,15 +312,20 @@ createRoot(document.getElementById("root")).render(
   writeIntegrationsContract({ root, consumerDir });
   validateInterfaceContract({ root, consumerDir });
 
-  // Compile the two real pane imports against the installed tarball. Inspect
+  // A bundler drops an unused file that "sideEffects" does not list, without an error, so each file that acts on import is listed.
+  assert.deepEqual(importEffects('"use client"; import { add } from "x"; const own = {}; own.name = "a"; add(own); window.y = 1'), ["add(own);", "window.y = 1"]);
+  assertListedImportEffects(join(consumerDir, "node_modules", manifest.name, "dist"), manifest.sideEffects);
+
+  // Compile the real entry imports against the installed tarball. Inspect
   // just the initial JS graph, leaving lazily opened features unconstrained.
   const paneEntries = {};
-  for (const [pane, bindings] of [
+  for (const [pane, bindings, entry = `run/${pane}`] of [
     ["record", "foldAgentRows, useAgentStream, replyLabel, timelineItems"],
     ["trace", "TraceWorkspace, TraceWaterfall, AgentMessages, AgentWall"],
+    ["layout", "WorkspaceLayout", "workspace"],
   ]) {
     const file = join(consumerDir, "src", pane + ".js");
-    writeFileSync(file, `export { ${bindings} } from "@tangle-network/sandbox-ui/run/${pane}";\n`);
+    writeFileSync(file, `export { ${bindings} } from "@tangle-network/sandbox-ui/${entry}";\n`);
     paneEntries[pane] = file;
   }
   const panes = await build({
@@ -332,7 +338,7 @@ createRoot(document.getElementById("root")).render(
     const entry = js.find(chunk => chunk.isEntry && chunk.name === pane);
     assert.ok(entry, `Missing packed ${pane} entry`);
     const pending = new Set([entry.fileName]);
-    const engines = pane === "record" ? ["@xyflow/react", "@xterm/xterm", "@pierre/diffs"] : ["@xterm/xterm", "@pierre/diffs"];
+    const engines = ["@xterm/xterm", "@pierre/diffs", ...(pane === "trace" ? [] : ["@xyflow/react"]), ...(pane === "layout" ? ["pdfjs-dist", "katex", "react-markdown"] : [])];
     for (const file of pending) {
       const chunk = chunks.get(file);
       assert.ok(chunk, `Unresolved static pane import ${file}`);

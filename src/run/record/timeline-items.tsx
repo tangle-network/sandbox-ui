@@ -16,6 +16,7 @@ import { replyLabel, type AgentTranscriptEntry } from '../agent-stream.js'
 interface ToolCall {
   id: string
   name: string
+  title?: string
   input?: string
   command?: Extract<AgentTranscriptEntry, { kind: 'tool' }>['command']
 }
@@ -87,8 +88,9 @@ function toolItem(id: string, call: ToolCall, output: string | undefined, state:
     metadata: { ...(note ? { note } : {}), ...(cost !== undefined ? { costUsd: cost } : {}) },
   } }
   // Each tool row already derives its subject from the captured input. Keep commands and paths out of the group heading.
-  const detail = argsLabel(call.input)
-  return { id, kind: 'tool', part, call: { id, type: TYPES[name.toLowerCase()] ?? 'unknown', label: toolTitle(part), status: status === 'error' ? 'error' : status === 'running' ? 'running' : 'success', ...(detail ? { detail } : {}), ...(duration !== undefined ? { duration } : {}) } }
+  // A titled step says what it is for; its command or path waits inside.
+  const detail = argsLabel(call.input) ?? (call.title ? '' : null)
+  return { id, kind: 'tool', part, call: { id, type: TYPES[name.toLowerCase()] ?? 'unknown', label: call.title ?? toolTitle(part), status: status === 'error' ? 'error' : status === 'running' ? 'running' : 'success', ...(detail !== null ? { detail } : {}), ...(duration !== undefined ? { duration } : {}) } }
 }
 
 /** The same prompt control for every turn; opening state belongs to the reader. */
@@ -167,7 +169,7 @@ export function timelineItems(entries: readonly AgentTranscriptEntry[], streamin
       if (entry.responseStatus) return { id: entry.id, kind: 'custom', content: <RecordedReply entry={entry} /> }
       const input = entry.input === undefined ? entry.call.detail : typeof entry.input === 'string' ? entry.input : JSON.stringify(entry.input)
       const state = entry.call.status === 'error' ? 'error' : entry.call.status === 'running' ? streaming ? 'pending' : 'missing' : 'returned'
-      return toolItem(entry.id, { id: entry.id, command: entry.command, name: entry.name ?? entry.call.label, input },
+      return toolItem(entry.id, { id: entry.id, command: entry.command, name: entry.name ?? entry.call.label, title: entry.title, input },
         entry.call.output, state, entry.call.duration ?? null, streaming, entry.costUsd)
     }
     if (entry.kind === 'notice' && entry.isError) return { id: entry.id, kind: 'status', tone: 'error', label: 'Execution error', detail: entry.text }

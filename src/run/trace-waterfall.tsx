@@ -1,17 +1,20 @@
 import type { ReactNode } from "react";
-import { FlowWaterfall, type FlowWaterfallProps } from "@tangle-network/charts/react";
+import { FlowWaterfall, toolGlyph, type FlowWaterfallProps } from "@tangle-network/charts/react";
 import type { FlowSpan } from "@tangle-network/charts";
 import { ProviderIcon } from "../integrations/provider-logo";
 import { ModelBrandStack, modelBrandFor } from "../lib/model-brand";
+import { stepTool } from "./step-words";
 
-/** Agent and model spans show their lab/host mark; tool spans show their provider's mark. Unknown keeps the kind glyph. */
+/** Agent and model spans show their lab/host mark; tool spans show their provider's mark, and a titled step its tool's. Unknown keeps the kind glyph. */
 export function traceSpanMark(span: FlowSpan): ReactNode {
   if (span.kind === "pipeline" || span.kind === "model") {
     const identity = span.detail ? modelBrandFor(span.detail) : null;
     return identity ? <ModelBrandStack identity={identity} size="sm" /> : undefined;
   }
   const provider = span.icon;
-  return provider ? <ProviderIcon id={provider} displayName={provider} size={14} className="rounded-[3px]" /> : undefined;
+  if (provider) return <ProviderIcon id={provider} displayName={provider} size={14} className="rounded-[3px]" />;
+  const tool = stepTool(span);
+  return tool === span.name ? undefined : toolGlyph(tool);
 }
 
 export type TraceWaterfallProps = FlowWaterfallProps;

@@ -14,7 +14,7 @@ import { AgentConversationView, RecordingStatus, useAgentConversation } from "./
 import { AgentInspector, usePhone, useSplit } from "./agent-inspector"
 import { AgentMessages, agentMessagesAt, messageTime, type AgentMember, type AgentMessage, type AgentMessagesProps } from "./agent-messages"
 import { TraceWall } from "./trace-wall"
-import { messageRecipients, stepGlyph, stepWords, type StepPhase, type TraceStepEvent } from "./step-words"
+import { messageRecipients, stepGlyph, stepTool, stepWords, type StepPhase, type TraceStepEvent } from "./step-words"
 
 type GraphLayout = NonNullable<AgentGraphProps["layout"]>
 
@@ -106,7 +106,7 @@ function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number 
     const events = recorded.get(owner.id) ?? []
     const endpoints: { suffix: string; phase: StepPhase; time: number }[] = [{ suffix: "start", phase: "running", time: span.startMs }]
     if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", phase: span.status === "failed" ? "failed" : "done", time: span.endMs })
-    for (const endpoint of endpoints) events.push({ id: (span.id ?? String(index)) + ":" + endpoint.suffix, label: stepWords(span, endpoint.phase, recipients?.get(span)), tool: span.name, at: epoch == null || !Number.isFinite(epoch) ? undefined : epoch + endpoint.time })
+    for (const endpoint of endpoints) events.push({ id: (span.id ?? String(index)) + ":" + endpoint.suffix, label: stepWords(span, endpoint.phase, recipients?.get(span)), tool: stepTool(span), at: epoch == null || !Number.isFinite(epoch) ? undefined : epoch + endpoint.time })
     recorded.set(owner.id, events)
   }
   for (const span of spans) {

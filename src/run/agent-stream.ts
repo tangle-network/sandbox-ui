@@ -18,6 +18,8 @@ export interface AgentStreamRow {
     provenance?: string
     toolCallId?: string
     toolName?: string
+    /** What the step is for, in a person's words. The conversation shows it before the command or path. */
+    title?: string
     args?: unknown
     result?: unknown
     exitCode?: number
@@ -45,7 +47,7 @@ export type AgentTranscriptEntry =
   | { id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "reasoning"; text: string }
   | {
       id: string; at: number; scope?: string; attempt?: number; provenance?: string; isError?: boolean; kind: "tool"
-      seq?: number; call: ToolCallData; name?: string; input?: unknown; costUsd?: number
+      seq?: number; call: ToolCallData; name?: string; title?: string; input?: unknown; costUsd?: number
       /** Result or independently recorded completion time in epoch milliseconds. Omitted for carried clocks and pending calls. */
       resultAt?: number
       /** A reply was recorded without a final outcome. Check before call.status, which stays pending ("running"). */
@@ -393,6 +395,7 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
       const name = existing?.name ?? event.toolName ?? (done ? "Tool result" : "tool")
       const type = name === "command_execution" ? "bash" : name.toLowerCase()
       const input = event.args ?? existing?.input
+      const title = (typeof event.title === "string" && event.title.trim()) || existing?.title
       // A result-only page records the result at observation time. state.time.start
       // measures duration and must not backdate output to before it was available.
       const started = existing?.at ?? at
@@ -416,7 +419,7 @@ export function foldAgentRows(entries: AgentTranscriptEntry[], rows: readonly Pr
         ...(existing ?? base), ...(repeatOf && { repeatOf }), id, kind: "tool", seq: existing?.seq ?? row.seq,
         ...(done && event.atBasis !== "carried" && Number.isFinite(at) ? { resultAt: at } : {}),
         ...(exitCode === undefined ? {} : { command: { exitCode, output: failure ? textOf(failure.output ?? failure.error) : output } }),
-        name, input, isError: unresolved && !error ? undefined : error, costUsd: event.costUsd ?? existing?.costUsd,
+        name, ...(title && { title }), input, isError: unresolved && !error ? undefined : error, costUsd: event.costUsd ?? existing?.costUsd,
         call: { id, type: (TOOL_TYPES.has(type) ? type : "unknown") as ToolCallType, label: name, detail: textOf(input),
           status: !done ? "running" : error ? "error" : unresolved ? "running" : "success",
           ...(done ? { output, duration } : {}) },

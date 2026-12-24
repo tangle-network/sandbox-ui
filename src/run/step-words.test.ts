@@ -17,8 +17,10 @@ describe("stepWords", () => {
     expect(stepWords(tool("Read brief.md"), "done")).toBe("Read brief.md")
   })
 
-  it("keeps a step the host named itself", () => {
-    expect(stepWords(tool("Compare both maps"), "running")).toBe("Started Compare both maps")
+  it("keeps the title a host gave a step", () => {
+    expect((["running", "done", "failed"] as const).map(phase => stepWords(tool("Compare both maps"), phase))).toEqual(["Compare both maps", "Compare both maps", "Failed: Compare both maps"])
+    // `detail` names the tool, so the first word of a title is not taken for one.
+    expect(stepWords({ ...tool("Patch the leak"), detail: "Bash" }, "running")).toBe("Patch the leak")
     expect(stepWords({ kind: "model", name: "plan" }, "done")).toBe("plan")
   })
 

@@ -46,6 +46,17 @@ describe('foldAgentRows incremental folding', () => {
   })
 })
 
+describe('a titled tool call', () => {
+  it('keeps the title its call recorded when the result arrives', () => {
+    const at = '2026-01-05T10:00:00Z'
+    const [entry] = foldAgentRows([], [
+      { seq: 1, at, event: { kind: 'tool-call', toolCallId: 't', toolName: 'Bash', title: 'Time each walk', args: { command: 'python3 walks.py' } } },
+      { seq: 2, at, event: { kind: 'tool-result', toolCallId: 't', result: 'ok' } },
+    ])
+    expect(entry).toMatchObject({ kind: 'tool', name: 'Bash', title: 'Time each walk', call: { status: 'success' } })
+  })
+})
+
 /** Real native rows, captured from a live child agent's transcript on the wall (canary-fork-20261103a:s0): before the
  *  adapter these were dropped by the fold and the agent rendered nothing. */
 describe('foldAgentRows native rows', () => {

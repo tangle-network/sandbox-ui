@@ -164,10 +164,12 @@ await page.evaluate(() => {
   window.drawn = ''
   window.keys = []
   addEventListener('keydown', () => {
+    if (!window.term) return
     const at = performance.now(), before = layer()?.textContent ?? ''
     const key = { box: line(), shown: null }
     keys.push(key)
     requestAnimationFrame(function look() {
+      if (!window.term) return
       if ((layer()?.textContent ?? '') !== before || line() !== key.box) key.shown = performance.now() - at
       else if (performance.now() - at < 2000) requestAnimationFrame(look)
     })
@@ -256,7 +258,7 @@ for (let turn = 0; turn < 6; turn += 1) {
   const keys = [...'echo abxx\b\bcdqqq\b\b\bef12\b3']
   uneven = 80
   const wrong = await wrongLines(keys, async () => {
-    for (const key of keys) await page.keyboard.press(key === '\b' ? 'Backspace' : key === ' ' ? 'Space' : key, { delay: 5 + turn * 8 })
+    for (const key of keys) await page.keyboard.press(key === '\b' ? 'Backspace' : key === ' ' ? 'Space' : key, { delay: 5 + turn * 17 })
     await pause(LINK_MS * 8)
   })
   uneven = 0

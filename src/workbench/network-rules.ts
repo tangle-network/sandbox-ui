@@ -127,7 +127,7 @@ export function networkPolicyPatch(policy: NetworkPolicy): NetworkPolicy {
 
 const policyKey = (policy: NetworkPolicy) => {
   const { allowDomains, ...rest } = networkPolicyPatch(policy)
-  return JSON.stringify([rest, (allowDomains ?? []).map(domainOf).toSorted()])
+  return JSON.stringify([rest, (allowDomains ?? []).map(domainOf).sort()])
 }
 export const sameNetworkPolicy = (a: NetworkPolicy, b: NetworkPolicy) =>
   policyKey(a) === policyKey(b)

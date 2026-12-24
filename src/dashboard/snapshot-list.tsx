@@ -20,7 +20,7 @@ export interface SnapshotListProps {
   /** What a snapshot is for, under the heading. */
   description?: React.ReactNode
   /** Return the request's promise: the list then says a snapshot is being made until it settles. */
-  onCreate: (tags?: string[]) => void | Promise<void>
+  onCreate: (tags?: string[]) => void
   onRestore: (snapshotId: string) => void
   onSaveAsTemplate?: (snapshotId: string) => void
   /** Override the empty message, or pass null when a list error is already visible. */
@@ -82,10 +82,10 @@ export function SnapshotList({ snapshots, description, onCreate, onRestore, onSa
   const handleCreate = async () => {
     if (creating) return
     const tagList = tags.trim() ? tags.trim().split(",").map((t) => t.trim()).filter(Boolean) : undefined
-    const request = onCreate(tagList)
+    const request: unknown = onCreate(tagList)
     setTags("")
     setShowCreate(false)
-    if (!request) return
+    if (!(request instanceof Promise)) return
     setCreating(true)
     try {
       await request

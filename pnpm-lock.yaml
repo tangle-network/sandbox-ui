@@ -267,8 +267,8 @@ importers:
         specifier: 1.31.24
         version: 1.31.24(react@19.3.1)
       '@tangle-network/charts':
-        specifier: ^4.0.71
-        version: 4.0.71(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^4.0.72
+        version: 4.0.72(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tangle-network/sandbox-ui':
         specifier: link:.
         version: 'link:'
@@ -2131,8 +2131,9 @@ packages:
       react:
         optional: true
 
-  '@tangle-network/charts@4.0.65':
-    resolution: {integrity: sha512-TMeqG+JJ6ntj0ZafrWU0X7UFFT5CHarZmlaHqyNB/1rSw5YKTjI7BG9D37lUF4DljYnyVB49nnACGeC15dy5CA==}
+  '@tangle-network/charts@4.0.71':
+    resolution: {integrity: sha512-ELTgKAWtb+dmz0m60LgXNYpY+Jydg2al2JB2j4aL0iviXbTBCXdurNSpVFqA+YUEwJGVG+Tbb8vEVszo9YdIlg==}
+    hasBin: true
     peerDependencies:
       '@tangle-network/brand': ^1.31.3
       '@tangle-network/ui': ^11.51.22 || ^12.0.0
@@ -2154,8 +2155,8 @@ packages:
       react-dom:
         optional: true
 
-  '@tangle-network/charts@4.0.71':
-    resolution: {integrity: sha512-ELTgKAWtb+dmz0m60LgXNYpY+Jydg2al2JB2j4aL0iviXbTBCXdurNSpVFqA+YUEwJGVG+Tbb8vEVszo9YdIlg==}
+  '@tangle-network/charts@4.0.72':
+    resolution: {integrity: sha512-BwUyFRnLYRttkRJ621ZXrOjY7zVwqoCM24aPYbHUr4EEsnwvqj/MPTsIYH5NYooUsZtB5HpRim01Ek2BqZIqSw==}
     hasBin: true
     peerDependencies:
       '@tangle-network/brand': ^1.31.3
@@ -4810,7 +4811,7 @@ snapshots:
 
   '@drewstone/agent-record@file:vendor/drewstone-agent-record-4.0.8.tgz(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/sandbox-ui@+)(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tangle-network/charts': 4.0.65(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@tangle-network/charts': 4.0.71(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tangle-network/harness-sessions': 0.1.7
       '@tangle-network/sandbox-ui': link:.
       react: 19.3.1
@@ -6147,7 +6148,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@tangle-network/charts@4.0.65(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tangle-network/charts@4.0.71(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
       '@tangle-network/brand': 1.31.24(react@19.3.1)
       '@tangle-network/ui': 12.0.2(f405af8459ec40e9035e2d28983d62cd)
@@ -6156,7 +6157,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tangle-network/charts@4.0.71(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tangle-network/charts@4.0.72(@tangle-network/brand@1.31.24(react@19.3.1))(@tangle-network/ui@12.0.2(f405af8459ec40e9035e2d28983d62cd))(@xyflow/react@12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(elkjs@0.12.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
       '@tangle-network/brand': 1.31.24(react@19.3.1)
       '@tangle-network/ui': 12.0.2(f405af8459ec40e9035e2d28983d62cd)

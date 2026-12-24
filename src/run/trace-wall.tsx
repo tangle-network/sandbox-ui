@@ -2,13 +2,13 @@
 
 import { type ReactNode, useMemo } from "react"
 import type { FlowSpan, FlowTrace } from "@tangle-network/charts"
-import { toolGlyph } from "@tangle-network/charts/react"
 import { isOpen, statusMeta } from "@tangle-network/ui/run"
 import { formatSpanDuration, plainTextFromMarkdown } from "@tangle-network/ui/utils"
 import { ModelBrandStack, modelBrandFor } from "../lib/model-brand"
 import { type AgentGraphNode, type AgentGraphProps } from "../workflows/AgentGraph"
 import { quietActivity } from "../workflows/run-ui-state"
 import type { AgentMessage } from "./agent-messages"
+import { stepGlyph } from "./step-words"
 import { AgentWall, type AgentWallAgent } from "./agent-wall"
 
 interface TraceWallProps {
@@ -69,7 +69,7 @@ export function TraceWall({ trace, nodes, messages, at, live, now, onOpenAgent, 
         ...(ended && isOpen(node.status) && { state: "Last seen " + statusMeta(node.status).label.toLowerCase(), tone: "neutral" as const }),
         seat: renderAgentSeat ? renderAgentSeat(node) : node.model && <span className="inline-flex min-w-0 items-center gap-1.5">{brand && <ModelBrandStack identity={brand} size="sm" />}{node.model}</span>,
         activity: step && <p className="m-0 flex min-w-0 items-center gap-2 text-sm [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
-          {toolGlyph(step.label)}<span className="min-w-0 truncate">{step.label}</span>
+          {stepGlyph(step)}<span className="min-w-0 truncate">{step.label}</span>
           {now !== undefined && step.at != null && <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{formatSpanDuration(Math.max(0, now - step.at))} ago</span>}
         </p>,
         words: text ? { label: said.from === node.id ? "To " + (other || "the team") : "From " + (other || "outside the team"), text: plainTextFromMarkdown(text) } : undefined,

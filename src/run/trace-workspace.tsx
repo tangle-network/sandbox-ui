@@ -7,12 +7,14 @@ import { runStatus } from "@tangle-network/ui/run"
 import { SegmentedControl } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { activityTiming } from "../workflows/run-ui-state"
-import { AgentGraph, type AgentGraphEdge, type AgentGraphNode, type AgentGraphEvent, type AgentGraphProps } from "../workflows/AgentGraph"
+import { AgentGraph, type AgentGraphCall, type AgentGraphEdge, type AgentGraphNode, type AgentGraphEvent, type AgentGraphProps } from "../workflows/AgentGraph"
 import type { AgentStreamOpener } from "./agent-stream"
 import { TraceWaterfall, type TraceWaterfallProps } from "./trace-waterfall"
 import { useFollowTail } from "./use-follow-tail"
 import { AgentConversationView, RecordingStatus, useAgentConversation } from "./agent-conversation"
 import { AgentInspector, usePhone, useSplit } from "./agent-inspector"
+import { AgentMessages, agentMessagesAt, messageTime, type AgentMember, type AgentMessage, type AgentMessagesProps } from "./agent-messages"
+import { TraceWall } from "./trace-wall"
 
 type GraphLayout = NonNullable<AgentGraphProps["layout"]>
 
@@ -63,6 +65,14 @@ export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" |
   /** Compact harness and model names with marks, alongside the agent's own identity.
    * Charts 4.0.53 and later use this slot. Older peers keep their text labels. */
   renderAgentSeat?: (agent: AgentGraphNode) => ReactNode
+  /** What the agents said to each other, live or recorded, beside the timeline and the graph. The list follows the time
+   * cursor, and the graph draws each message as it is sent unless `agentGraph` has its own `calls`. An agent's
+   * conversation takes the list's place while it is open. Times are read against `startedAt`. */
+  messages?: readonly AgentMessage[]
+  /** Senders that are not agents, how to read a message, and the list's other options. */
+  messageOptions?: Omit<AgentMessagesProps, "messages" | "members" | "through" | "onOpenAgent">
+  /** Make the graph's Grid layout a wall of agents: one card each with what it is doing at the cursor and its last message. */
+  wall?: boolean
   className?: string
 }
 
@@ -147,13 +157,43 @@ function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number 
   return { nodes, edges }
 }
 
+/** The trace's agents, and the host's untimed ones, as people who can send and receive a message. */
+function traceMembers(trace: FlowTrace, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"]): AgentMember[] {
+  const members = new Map<string, AgentMember>()
+  for (const span of trace.spans) if (span.kind === "pipeline" && span.id && !members.has(span.id)) {
+    members.set(span.id, { id: span.id, name: cards?.[span.id]?.label ?? span.name, startedAt: (epoch ?? 0) + span.startMs })
+  }
+  for (const [id, card] of Object.entries(cards ?? {})) if (!members.has(id)) members.set(id, { id, name: card.label ?? id })
+  return [...members.values()]
+}
+
+/** Each message as a stroke on the graph, once per recipient, and each pair that has spoken as an edge. */
+function messageCalls(messages: readonly AgentMessage[]): AgentGraphCall[] {
+  return messages.flatMap((message, index) => {
+    const at = messageTime(message.at), arrived = messageTime(message.arrivedAt)
+    if (at === null) return []
+    return [...new Set(message.to)].filter(to => to !== message.from).map(to => ({
+      id: (message.id ?? String(index)) + ":" + to, kind: "message" as const, from: message.from, to, startedAt: at,
+      durationMs: arrived === null ? 0 : Math.max(0, arrived - at), label: message.summary ?? message.text,
+    }))
+  })
+}
+function messageEdges(messages: readonly AgentMessage[]): AgentGraphEdge[] {
+  const pairs = new Map<string, AgentGraphEdge>()
+  for (const { from, to: recipients, count = 1 } of messages) for (const to of new Set(recipients)) if (to !== from) {
+    const key = JSON.stringify([from, to])
+    pairs.set(key, { kind: "message", from, to, count: (pairs.get(key)?.count ?? 0) + count })
+  }
+  return [...pairs.values()]
+}
+
 /**
  * The run workspace: the agent timeline and span waterfall over one clock, filling its parent's height, with the selected
  * agent's conversation at the center of its inspector, and the page's code workspace and scoreboard following the time cursor. Scrubbing is time travel:
  * every panel shows what was true at the cursor, and the conversation shows what had been said by then.
  */
 export function TraceWorkspace({
-  trace, streamUrl, openEventSource, events, onTimeChange, files, scoreboard, selectedAgentId, conversationOpen, onSelectAgent, renderAgentDrawer, conversationContext, transcriptNote, docked, commission, agentCards, agentGraph, renderAgentMark, renderAgentSeat, graphControls, className, ...waterfall
+  trace, streamUrl, openEventSource, events, onTimeChange, files, scoreboard, selectedAgentId, conversationOpen, onSelectAgent, renderAgentDrawer, conversationContext, transcriptNote, docked, commission, agentCards, agentGraph, renderAgentMark, renderAgentSeat, messages, messageOptions, wall, graphControls, className, ...waterfall
 }: TraceWorkspaceProps) {
   const byId = useMemo(() => new Map(trace.spans.flatMap((span) => (span.id ? [[span.id, span] as const] : []))), [trace])
   const [ownSelection, setOwnSelection] = useState<string>()
@@ -174,7 +214,14 @@ export function TraceWorkspace({
     { cursor, startedAt: waterfall.startedAt, agentStartMs: agent?.startMs, silent: agentId ? transcriptNote?.(agentId) : undefined })
   const { shown, items, live, note, silent } = conversation
   const showContextInConversation = note !== undefined && note === silent
-  const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges), [trace, byId, cursor, waterfall.startedAt, agentCards, agentGraph?.edges])
+  // One clock for everything: the messages, like the agents, are those of the cursor.
+  const members = useMemo(() => messages ? traceMembers(trace, waterfall.startedAt, agentCards) : [], [messages, trace, waterfall.startedAt, agentCards])
+  const through = cursor === null ? undefined : (waterfall.startedAt ?? 0) + cursor
+  const others = messageOptions?.others
+  const sent = useMemo(() => agentMessagesAt(messages, { members, others, through }), [messages, members, others, through])
+  const spoken = useMemo(() => messages && !agentGraph?.edges ? messageEdges(sent) : agentGraph?.edges, [messages, sent, agentGraph?.edges])
+  const calls = useMemo(() => messages && !agentGraph?.calls ? messageCalls(messages) : agentGraph?.calls, [messages, agentGraph?.calls])
+  const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, spoken), [trace, byId, cursor, waterfall.startedAt, agentCards, spoken])
   const selectedNode = graph.nodes.find(node => node.id === agentId)
   const complete = totalsVisible(agent, cursor)
   const facts = complete ? [...(agent?.facts ?? [])] : []
@@ -195,8 +242,8 @@ export function TraceWorkspace({
   const scroller = useRef<HTMLDivElement>(null)
   const { unseen, jump } = useFollowTail(scroller, { identity: showConversation ? selected : undefined, content: items })
   const root = useRef<HTMLDivElement>(null)
-  const phone = usePhone(), split = useSplit(root)
-  const mode = phone ? "sheet" : docked ? "docked" : "overlay"
+  const phone = usePhone(), split = useSplit(root, messages !== undefined)
+  const mode = phone ? "sheet" : docked || messages ? "docked" : "overlay"
   const status = live ? "running" : selectedNode?.status ?? runStatus(agent?.status ?? "unknown")
   const failure = facts.find(fact => fact.label === "Failure")?.value ?? (status === "failed" ? selectedNode?.result ?? undefined : undefined)
   // A commission the conversation already opens with is not printed twice.
@@ -204,18 +251,20 @@ export function TraceWorkspace({
 
   const left = (<>
       <div className={cn("flex min-h-[320px] min-w-0 flex-1 flex-col", showConversation && mode === "overlay" && "lg:mr-[420px]")}>
-      <TraceWaterfall {...waterfall} maxHeight={waterfall.maxHeight ?? "fill"} trace={trace} markers={events} selectedId={agentId} onDeselect={() => select(undefined)}
+      <TraceWaterfall {...waterfall} graphPlayback={waterfall.graphPlayback ?? (messages !== undefined || wall)} maxHeight={waterfall.maxHeight ?? "fill"} trace={trace} markers={events} selectedId={agentId} onDeselect={() => select(undefined)}
         onSelect={span => { const owner = agentOf(span, byId); if (owner?.id) select(owner.id) }}
         onTimeChange={time => { setCursor(time); onTimeChange?.(time) }}
         graphControls={<><SegmentedControl aria-label="Graph layout" value={graphLayout} onValueChange={setGraphLayout}
           options={[{ value: "grid", label: "Grid" }, { value: "tree", label: "Tree" }, { value: "hub", label: "Hub" }]} />{graphControls}</>}
         graph={<section className="relative flex min-h-[320px] flex-1 flex-col" style={graphLayout !== "hub" && typeof waterfall.maxHeight === "number" ? { height: waterfall.maxHeight } : undefined} aria-label="Agent graph">
-          <AgentGraph {...graphOptions} {...(renderAgentMark && { renderAgentMark })} {...(renderAgentSeat && { renderAgentSeat })}
+          {wall && graphLayout === "grid" ? <TraceWall trace={trace} nodes={graph.nodes} messages={sent} at={cursor} live={waterfall.live} now={graphNow}
+            onOpenAgent={select} renderAgentMark={renderAgentMark} renderAgentSeat={renderAgentSeat} />
+          : <AgentGraph {...graphOptions} calls={calls} {...(renderAgentMark && { renderAgentMark })} {...(renderAgentSeat && { renderAgentSeat })}
             layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
-            externalAgentReader={conversationOpen === false && onSelectAgent !== undefined}
+            externalAgentReader={conversationOpen !== false || onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
             live={graphTime === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
-            className={cn("min-h-0 flex-1", graphOptions.className)} />
+            className={cn("min-h-0 flex-1", graphOptions.className)} />}
         </section>} />
       </div>
       {/* Without files the run has no code to follow, so no empty 70vh panel is reserved for it. */}
@@ -226,14 +275,16 @@ export function TraceWorkspace({
         <section aria-label="Scoreboard at the cursor" className="shrink-0 overflow-hidden rounded-xl border border-border bg-card">{scoreboard}</section>
       )}
   </>)
+  const separator = <div {...split.separator} aria-label={showConversation ? "Resize agent inspector" : "Resize messages"} className="group relative w-3 shrink-0 cursor-col-resize touch-none outline-none">
+    <span aria-hidden className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:bg-[hsl(var(--ring))] group-focus-visible:w-0.5 group-focus-visible:bg-[hsl(var(--ring))]" />
+    <span aria-hidden className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
+  </div>
+  const nodes = useMemo(() => new Map(graph.nodes.map(node => [node.id, node])), [graph.nodes])
   return (
-    <div ref={root} className={cn("sandbox-trace-workspace flex h-full min-h-0 flex-row", className)}>
-      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col gap-3", (files || scoreboard) && "overflow-y-auto")}>{left}</div>
+    <div ref={root} className={cn("sandbox-trace-workspace flex h-full min-h-0", messages && phone ? "flex-col gap-3 overflow-y-auto" : "flex-row", messages && "[--transcript-font-size:var(--font-size-base)]", className)}>
+      <div className={cn("flex min-w-0 flex-col gap-3", messages && phone ? "h-[88%] min-h-[34rem] shrink-0" : "min-h-0 flex-1", (files || scoreboard) && "overflow-y-auto")}>{left}</div>
       {showConversation && agentId && <>
-        {mode === "docked" && <div {...split.separator} className="group relative w-3 shrink-0 cursor-col-resize touch-none outline-none">
-          <span aria-hidden className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:bg-[hsl(var(--ring))] group-focus-visible:w-0.5 group-focus-visible:bg-[hsl(var(--ring))]" />
-          <span aria-hidden className="absolute left-1/2 top-1/2 h-8 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/50 group-hover:bg-primary group-focus-visible:bg-primary" />
-        </div>}
+        {mode === "docked" && separator}
         <AgentInspector name={agentName ?? agentId} model={agentModel && !/^not recorded$/i.test(agentModel) ? agentModel : undefined} status={status} span={complete ? agent : undefined} live={live}
           failure={failure} silent={note !== undefined && note === silent} commission={said(commission?.text) ? { by: commission?.by } : commission} facts={facts} tools={complete ? agent?.tools : undefined} detail={conversationContext && !showContextInConversation ? <>{detail}{conversationContext}</> : detail} scroller={scroller} unseen={unseen} onJump={() => jump()}
           onClose={() => select(undefined)} mode={mode} style={mode === "docked" ? { width: split.width } : undefined}>
@@ -241,6 +292,18 @@ export function TraceWorkspace({
           <AgentConversationView conversation={conversation} />
           <RecordingStatus conversation={conversation} />
         </AgentInspector>
+      </>}
+      {messages && (phone || !showConversation) && <>
+        {!phone && separator}
+        <aside aria-label="Messages between agents" style={phone ? undefined : { width: split.width }}
+          className={cn("shrink-0 rounded-xl border border-border bg-card px-3 py-2.5 [@media(pointer:fine)]:[&_[data-message-member]]:min-h-7", !phone && "min-h-0 overflow-y-auto")}>
+          <AgentMessages {...messageOptions} messages={sent} members={members} onOpenAgent={select}
+            renderMark={messageOptions?.renderMark ?? (renderAgentMark && (member => {
+              const node = nodes.get(member.id)
+              return node && renderAgentMark(node, "tree", 24)
+            }))}
+            empty={messageOptions?.empty ?? (cursor === null ? undefined : "No messages yet.")} />
+        </aside>
       </>}
     </div>
   )

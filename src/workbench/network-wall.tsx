@@ -2,6 +2,7 @@ import { Button, Input, SegmentedControl } from "@tangle-network/ui/primitives"
 import { timeAgo } from "@tangle-network/ui/utils"
 import { LoaderCircle, LockKeyhole } from "lucide-react"
 import {
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
   useCallback,
@@ -16,6 +17,7 @@ import {
   describeNetworkPolicy,
   type NetworkCheck,
   type NetworkPolicy,
+  type NetworkRequest,
   type NetworkRow,
   reachesHost,
   reachesTangle,
@@ -23,6 +25,7 @@ import {
   sameNetworkPolicy,
   withMode,
 } from "./network-rules"
+import { useRequestMarks } from "./use-request-marks"
 
 const MODES = [
   { value: "open", label: "Open" },
@@ -30,22 +33,33 @@ const MODES = [
   { value: "blocked", label: "Blocked" },
 ] as const
 
-export interface NetworkWallProps {
-  /** What stands behind the wall, such as the sandbox's name. */
-  label: string
+interface NetworkTraffic {
   /** Whether a policy lets a host through. Pass the check your proxy enforces. */
   covers: NetworkCheck
+  rows: readonly NetworkRow[]
+  /**
+   * The latest requests, newest first, or undefined until they are read. One
+   * that is new since the last reading travels its line, at the spacing it had,
+   * and then joins the list.
+   */
+  requests?: readonly NetworkRequest[]
+}
+
+export interface NetworkWallProps extends NetworkTraffic {
+  /** What stands behind the wall, such as the sandbox's name. */
+  label: string
+  /** Requests to Tangle's own hosts, the row every mode but blocked always reaches. */
+  tangleRequests: number
   /** The rules in force. */
   saved: NetworkPolicy
   /** The rules being drawn. Any difference from `saved` is marked as not in force yet. */
   draft: NetworkPolicy
-  rows: readonly NetworkRow[]
-  /** Requests to Tangle's own hosts, the row every mode but blocked always reaches. */
-  tangleRequests: number
   onDraftChange: (next: NetworkPolicy) => void
   onApply: () => void
   onDiscard: () => void
   applying?: boolean
+  /** Why this person cannot change the rules, in a sentence. Every control that would is left out. */
+  readOnly?: string
   /** Why the last apply did not take, in a sentence. The draft stays, so Apply tries it again. */
   error?: string | null
   /** When a change takes effect: at once, or the next time the sandbox restarts. */
@@ -54,24 +68,46 @@ export interface NetworkWallProps {
   note?: ReactNode
 }
 
-const wireWidth = (requests: number) =>
-  1.5 + Math.min(4.5, Math.log10(requests + 1) * 1.7)
-const requests = (count: number) =>
+const countOf = (count: number) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? "request" : "requests"}`
+const lineWidth = (requests: number) =>
+  requests === 0 ? 1.5 : 2 + Math.min(3.5, Math.log10(requests) * 1.4)
+
+const TANGLE = "Tangle"
 /** The gate over the hosts `includeImplicitDomains` adds. Each one used has a row of its own as well. */
 const DEVELOPER = "Developer hosts"
-function nameHosts(hosts: readonly string[]): string {
-  const named = hosts.filter((host) => host !== DEVELOPER)
-  const some = named.length === 1 ? named[0] : `${named.length} hosts`
-  if (named.length === hosts.length) return some
-  return named.length
-    ? `the developer hosts and ${some}`
-    : "the developer hosts"
+/** Every host without a row. */
+const OTHER = "Any other host"
+
+interface Line {
+  host: string
+  on: boolean
+  requests: number
 }
 
-function traffic(row: NetworkRow, open: boolean): string {
+/** The gates in the wall, top to bottom: refused hosts first, then the busiest, then the groups. */
+function linesOf(policy: NetworkPolicy, { covers, rows }: NetworkTraffic, tangleRequests = 0) {
+  const hosts = rows.map((row) => ({
+    host: row.host,
+    row,
+    on: reachesHost(covers, policy, row),
+    requests: row.allowed || row.rejected,
+  }))
+  const groups: Line[] = [
+    { host: TANGLE, on: reachesTangle(policy), requests: tangleRequests },
+    { host: OTHER, on: policy.mode === "open", requests: 0 },
+  ]
+  if (policy.mode === "strict")
+    groups.unshift({ host: DEVELOPER, on: policy.includeImplicitDomains === true, requests: 0 })
+  return { hosts, groups }
+}
+
+/** The line a request travels: Tangle's, or its host's own. */
+const lineFor = (request: NetworkRequest) => (request.tangle ? TANGLE : request.host)
+
+function trafficOf(row: NetworkRow, open: boolean): string {
   const counts = [
-    row.allowed > 0 && requests(row.allowed),
+    row.allowed > 0 && countOf(row.allowed),
     row.rejected > 0 && `${row.rejected.toLocaleString("en-US")} refused`,
   ].filter(Boolean)
   if (counts.length === 0) return "Not used yet"
@@ -81,13 +117,15 @@ function traffic(row: NetworkRow, open: boolean): string {
   return `${counts.join(", ")}${before}${last}`
 }
 
+function nameHosts(hosts: readonly string[]): string {
+  const named = hosts.filter((host) => host !== DEVELOPER)
+  const some = named.length === 1 ? named[0] : `${named.length} hosts`
+  if (named.length === hosts.length) return some
+  return named.length ? `the developer hosts and ${some}` : "the developer hosts"
+}
+
 /** What applying the draft does, in one sentence. */
-function changeOf(
-  saved: NetworkPolicy,
-  draft: NetworkPolicy,
-  opens: string[],
-  shuts: string[],
-): string {
+function changeOf(saved: NetworkPolicy, draft: NetworkPolicy, opens: string[], shuts: string[]): string {
   const parts = [
     opens.length > 0 && `lets ${nameHosts(opens)} through`,
     shuts.length > 0 && `refuses ${nameHosts(shuts)}`,
@@ -101,39 +139,80 @@ function changeOf(
         ? "Any public host becomes reachable."
         : ""
   const first = parts.join(" and ")
-  return [
-    first && `This ${first}.`,
-    others || (first ? "" : "This changes the rule for new hosts."),
-  ]
+  return [first && `This ${first}.`, others || (first ? "" : "This changes the rule for new hosts.")]
     .filter(Boolean)
     .join(" ")
 }
 
+type Result = "Refused" | "Reached" | "No answer" | `Answered ${number}`
+function resultOf({ action, status }: NetworkRequest): Result {
+  if (action === "reject") return "Refused"
+  if (status === undefined) return "No answer"
+  return status < 400 ? "Reached" : `Answered ${status}`
+}
+
+/** Requests to one host this close together, as an install makes, are one entry in the list. */
+const TOGETHER_MS = 10_000
+
+/** The list of recent requests, newest first. An entry is dated by its newest request. */
+function logOf(requests: readonly NetworkRequest[]) {
+  const log: { host: string; result: Result; at: string; count: number }[] = []
+  for (const request of requests) {
+    const host = lineFor(request)
+    const result = resultOf(request)
+    const same = log.filter((entry) => entry.host === host && entry.result === result).at(-1)
+    if (same && Date.parse(same.at) - Date.parse(request.at) < TOGETHER_MS) same.count += request.count ?? 1
+    else log.push({ host, result, at: request.at, count: request.count ?? 1 })
+  }
+  return log
+}
+
+/** One request on its way: through an open gate to its place, or stopped at a closed one. */
+function Mark({ request, path, as: As = "i" }: { request: NetworkRequest; path?: string; as?: "i" | "circle" }) {
+  if (!path) return null
+  return (
+    <As
+      className="nw-mark"
+      data-stopped={request.action === "reject" || undefined}
+      style={{ ["--path" as string]: `path("${path}")` } as CSSProperties}
+    />
+  )
+}
+
+const ROW = 48
+/** A phone has no room for the sandbox's box, so its lines are short. */
+const PHONE_WIRES = 44
+
 /**
  * The sandbox on one side, the hosts it asked for on the other, and the wall
- * between them. Each host's gate in the wall opens and closes it.
+ * between them. Each host has a gate in the wall. Its line runs through the gate
+ * when it is open and stops there when it is closed, and so does each request.
  */
 export function NetworkWall({
   label,
-  covers,
+  tangleRequests,
   saved,
   draft,
-  rows,
-  tangleRequests,
   onDraftChange,
   onApply,
   onDiscard,
   applying = false,
+  readOnly,
   error,
   applies,
   note,
+  ...traffic
 }: NetworkWallProps) {
+  const { covers, rows } = traffic
+  const { marks, landed } = useRequestMarks(traffic.requests)
   const [text, setText] = useState("")
   const [bad, setBad] = useState<string | null>(null)
+  /** The host pointed at, in the wall or in the list: the other lights up too. */
+  const [lit, setLit] = useState<string | null>(null)
   const map = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const wires = useRef<HTMLDivElement>(null)
-  /** The part of the wires on screen, and the height they leave the sandbox at. */
+  /** The part of the lines on screen, and the height they leave the sandbox at. */
   const [view, setView] = useState({ width: 120, top: 0, bottom: 0, from: 0 })
   const look = useCallback(() => {
     if (!map.current || !box.current || !wires.current) return
@@ -146,10 +225,8 @@ export function NetworkWall({
       width: strip.width,
       top,
       bottom,
-      // A phone has no room for the box; its wires come in from the edge.
-      from: sandbox.height
-        ? sandbox.top + sandbox.height / 2 - strip.top
-        : (top + bottom) / 2,
+      // A phone has no room for the box; its lines come in from the edge.
+      from: sandbox.height ? sandbox.top + sandbox.height / 2 - strip.top : (top + bottom) / 2,
     })
   }, [])
   useLayoutEffect(() => {
@@ -160,68 +237,70 @@ export function NetworkWall({
     return () => observer.disconnect()
   }, [look])
 
+  const { hosts, groups } = linesOf(draft, traffic, tangleRequests)
+  const before = linesOf(saved, traffic)
+  const wasOn = new Map([...before.hosts, ...before.groups].map((line) => [line.host, line.on]))
+  // The developer hosts have no gate of their own in open, which lets them through, or in blocked.
+  wasOn.set(DEVELOPER, saved.mode === "open" || (saved.mode === "strict" && saved.includeImplicitDomains === true))
   const lines = [
-    ...rows.map((row) => ({
-      host: row.host,
-      on: reachesHost(covers, draft, row),
-      was: reachesHost(covers, saved, row),
-      requests: row.allowed || row.rejected,
+    ...hosts.map(({ row, ...line }) => ({
+      ...line,
       fixed: draft.mode === "strict" && row.keyed === true,
+      title: line.host,
       detail: row.keyed
-        ? `${traffic(row, true)}. This sandbox holds a key for it`
-        : traffic(row, reachesHost(covers, saved, row)),
+        ? `${trafficOf(row, true)}. This sandbox holds a key for it`
+        : trafficOf(row, reachesHost(covers, saved, row)),
       turn: () =>
-        onDraftChange(
-          reachesHost(covers, draft, row)
-            ? blockHost(covers, draft, row, rows)
-            : allowHosts(draft, [row.host]),
-        ),
+        onDraftChange(line.on ? blockHost(covers, draft, row, rows) : allowHosts(draft, [row.host])),
     })),
-    ...(draft.mode === "strict"
-      ? [
-          {
-            host: DEVELOPER,
-            on: draft.includeImplicitDomains === true,
-            was:
-              saved.mode === "open" ||
-              (saved.mode === "strict" &&
-                saved.includeImplicitDomains === true),
-            requests: 0,
-            fixed: false,
-            detail: "npm, PyPI, GitHub and more",
+    ...groups.map((line) => ({
+      ...line,
+      fixed: line.host === TANGLE && draft.mode !== "blocked",
+      ...(line.host === DEVELOPER
+        ? {
             title: DEVELOPER_HOSTS,
-            turn: () =>
-              onDraftChange({
-                ...draft,
-                includeImplicitDomains: !draft.includeImplicitDomains,
-              }),
-          },
-        ]
-      : []),
-    {
-      host: "Tangle",
-      on: reachesTangle(draft),
-      was: reachesTangle(saved),
-      requests: tangleRequests,
-      fixed: draft.mode !== "blocked",
-      detail: `Its models and the Sandbox API${tangleRequests ? `, ${requests(tangleRequests)}` : ""}`,
-      turn: () =>
-        onDraftChange({
-          ...draft,
-          allowControlPlane: !draft.allowControlPlane,
-        }),
-    },
-  ]
-  const rowHeight = 52
-  const height = lines.length * rowHeight
-  const { width } = view
-  // A wire to a row off screen would only cross the ones that can be read.
-  const wired = lines
-    .map((line, index) => ({ ...line, y: (index + 0.5) * rowHeight }))
-    .filter(({ y }) => y > view.top && y < view.bottom)
+            detail: "npm, PyPI, GitHub and more",
+            turn: () => onDraftChange({ ...draft, includeImplicitDomains: !line.on }),
+          }
+        : line.host === TANGLE
+          ? {
+              title: TANGLE,
+              detail: `Its models and the Sandbox API${line.requests ? `, ${countOf(line.requests)}` : ""}`,
+              turn: () => onDraftChange({ ...draft, allowControlPlane: !line.on }),
+            }
+          : { title: OTHER, detail: line.on ? "Let through" : "Refused", turn: undefined }),
+    })),
+  ].map((line, index) => ({
+    ...line,
+    y: (index + 0.5) * ROW,
+    was: wasOn.get(line.host) ?? line.on,
+  }))
+  // A line to a row off screen would only cross the ones that can be read. The
+  // hosts it never asked for have no line until something may pass.
+  const drawn = lines.filter(
+    ({ y, host, on }) => y > view.top && y < view.bottom && (on || host !== OTHER),
+  )
+  const { width, from } = view
+  /** Where a line that passes through ends, just short of the host's name. */
+  const place = width + (width > PHONE_WIRES ? 52 : 28)
+  /** The way to a host's gate, and through it. */
+  const route = (host: string, through: boolean) => {
+    const index = drawn.findIndex((line) => line.host === host)
+    if (index === -1) return
+    const { y } = drawn[index]
+    const start = from + (index - (drawn.length - 1) / 2) * Math.min(6, 60 / drawn.length)
+    return `M0 ${start}C${width * 0.5} ${start} ${width * 0.42} ${y} ${width} ${y}${through ? `H${place}` : ""}`
+  }
   const dirty = !sameNetworkPolicy(saved, draft)
-  const opens = lines.filter((l) => l.on && !l.was).map((l) => l.host)
-  const shuts = lines.filter((l) => !l.on && l.was).map((l) => l.host)
+  const changed = lines.filter((line) => line.on !== line.was && line.host !== OTHER)
+  const opens = changed.filter((line) => line.on).map((line) => line.host)
+  const shuts = changed.filter((line) => !line.on).map((line) => line.host)
+  const log = logOf(landed)
+  const point = (host: string) => ({
+    "data-lit": lit === host || undefined,
+    onPointerEnter: () => setLit(host),
+    onPointerLeave: () => setLit(null),
+  })
 
   const add = (event: FormEvent) => {
     event.preventDefault()
@@ -235,94 +314,75 @@ export function NetworkWall({
   }
 
   return (
-    <div className="nw" data-applying={applying || undefined}>
-      <p className="nw-top">
-        {describeNetworkPolicy(saved)}
-        {note && <> {note}</>}
-      </p>
+    <div className="nw" data-mode={draft.mode} data-applying={applying || undefined}>
+      <p className="sr-only">{describeNetworkPolicy(saved)}</p>
+      {note && <p className="nw-note">{note}</p>}
       <div
         className="nw-map"
         ref={map}
-        style={{ ["--row" as string]: `${rowHeight}px` }}
         onScroll={look}
+        data-alone={log.length === 0 || undefined}
+        style={{ ["--row" as string]: `${ROW}px` }}
       >
         <div className="nw-box" ref={box}>
           <b>{label}</b>
         </div>
         <div className="nw-wires" ref={wires}>
-          <svg
-            width={width}
-            height={height}
-            viewBox={`0 0 ${width} ${height}`}
-            aria-hidden="true"
-          >
-            {wired.map(({ y, ...line }, index) => {
-              const from =
-                view.from +
-                (index - (wired.length - 1) / 2) *
-                  Math.min(6, 60 / wired.length)
-              return (
-                <path
-                  key={line.host}
-                  data-on={line.on || undefined}
-                  data-new={line.on !== line.was || undefined}
-                  d={`M0 ${from}C${width * 0.5} ${from} ${width * 0.42} ${y} ${width} ${y}`}
-                  strokeWidth={wireWidth(line.requests)}
-                />
-              )
-            })}
-          </svg>
-        </div>
-        <ul aria-label="Hosts this sandbox can or cannot reach">
-          {lines.map((line) => {
-            const changed = line.on !== line.was
-            return (
-              <li
+          <svg width={width} height={lines.length * ROW} aria-hidden="true">
+            {drawn.map((line) => (
+              <g
                 key={line.host}
                 data-on={line.on || undefined}
-                data-new={changed || undefined}
+                data-new={line.on !== line.was || undefined}
+                data-lit={lit === line.host || undefined}
               >
-                {/* The button at the row's end says the same thing to a keyboard. */}
-                <button
-                  type="button"
-                  className="nw-gate"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  disabled={line.fixed || applying}
-                  onClick={line.turn}
-                >
-                  <i />
-                  <i />
-                </button>
-                <span
-                  className="nw-out"
-                  style={{ height: wireWidth(line.requests) }}
-                />
-                <span className="nw-host">
-                  <b title={"title" in line ? line.title : line.host}>
-                    {line.host}
-                  </b>
-                  <small>
-                    {changed ? (
-                      <strong>
-                        {line.on
-                          ? "Opens when you apply"
-                          : "Closes when you apply"}
-                      </strong>
-                    ) : (
-                      line.detail
-                    )}
-                  </small>
+                <path d={route(line.host, line.on)} strokeWidth={lineWidth(line.requests)} />
+                {line.on && <circle cx={place} cy={line.y} r="4" />}
+              </g>
+            ))}
+          </svg>
+          {marks.map(({ id, request }) => (
+            <Mark key={id} request={request} path={route(lineFor(request), request.action === "allow")} />
+          ))}
+        </div>
+        <ul aria-label="Hosts this sandbox can or cannot reach">
+          {lines.map((line) => (
+            <li
+              key={line.host}
+              data-on={line.on || undefined}
+              data-new={line.on !== line.was || undefined}
+              data-rest={line.host === OTHER || undefined}
+              {...point(line.host)}
+            >
+              {/* The button at the row's end says the same thing to a keyboard. */}
+              <button
+                type="button"
+                className="nw-gate"
+                tabIndex={-1}
+                aria-hidden="true"
+                disabled={!line.turn || line.fixed || applying || !!readOnly}
+                onClick={line.turn}
+              >
+                <i />
+                <i />
+              </button>
+              <span className="nw-host">
+                <b title={line.title}>{line.host}</b>
+                <small>
+                  {line.on !== line.was ? (
+                    <strong>{line.on ? "Opens when you apply" : "Closes when you apply"}</strong>
+                  ) : (
+                    line.detail
+                  )}
+                </small>
+              </span>
+              {line.fixed ? (
+                <span className="nw-fixed" title="Always reachable">
+                  <LockKeyhole size={16} role="img" aria-label="Always reachable" />
                 </span>
-                {line.fixed ? (
-                  <span className="nw-fixed" title="Always reachable">
-                    <LockKeyhole
-                      size={16}
-                      role="img"
-                      aria-label="Always reachable"
-                    />
-                  </span>
-                ) : (
+              ) : (
+                line.turn &&
+                !readOnly && (
                   <Button
                     type="button"
                     size="sm"
@@ -333,22 +393,46 @@ export function NetworkWall({
                   >
                     {line.on ? "Block" : "Allow"}
                   </Button>
-                )}
-              </li>
-            )
-          })}
+                )
+              )}
+            </li>
+          ))}
         </ul>
       </div>
+      {log.length > 0 && (
+        <section className="nw-log" aria-label="Traffic">
+          <h3>Traffic</h3>
+          <ol>
+            {log.map(({ host, result, at, count }, index) => (
+              // The list grows at its top, so an entry is known by its place from the end.
+              <li key={log.length - index} data-refused={result === "Refused" || undefined} {...point(host)}>
+                <time dateTime={at}>{new Date(at).toLocaleTimeString()}</time>
+                <span>
+                  <b>{host}</b>
+                  {count > 1 && ` ${countOf(count)}`}
+                </span>
+                <em>{result}</em>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <div className="nw-foot">
-        <SegmentedControl
-          aria-label="Network mode"
-          value={draft.mode}
-          onValueChange={(mode) => {
-            if (!applying) onDraftChange(withMode(draft, saved, mode, rows))
-          }}
-          options={[...MODES]}
-        />
-        {draft.mode !== "open" && (
+        {readOnly ? (
+          <p>
+            {describeNetworkPolicy(saved)} {readOnly}
+          </p>
+        ) : (
+          <SegmentedControl
+            aria-label="Network mode"
+            value={draft.mode}
+            onValueChange={(mode) => {
+              if (!applying) onDraftChange(withMode(draft, saved, mode, rows))
+            }}
+            options={[...MODES]}
+          />
+        )}
+        {draft.mode !== "open" && !readOnly && (
           <form onSubmit={add}>
             <Input
               aria-label="Allow a host"
@@ -364,32 +448,24 @@ export function NetworkWall({
                 setBad(null)
               }}
             />
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={!text.trim() || applying}
-            >
+            <Button type="submit" variant="outline" disabled={!text.trim() || applying}>
               Allow
             </Button>
           </form>
         )}
         {bad && (
           <p className="nw-bad" role="alert">
-            “{bad}” is not a host name. Use the host only, such as
-            api.github.com.
+            “{bad}” is not a host name. Use the host only, such as api.github.com.
           </p>
         )}
         {applying ? (
           <p role="status" className="nw-apply">
-            <LoaderCircle className="animate-spin" size={16} aria-hidden="true" />
+            <LoaderCircle className="nw-spin" size={16} aria-hidden="true" />
             Applying…
           </p>
-        ) : dirty || error ? (
+        ) : (dirty || error) && !readOnly ? (
           <div className="nw-apply">
-            <p
-              role={error ? "alert" : undefined}
-              data-failed={error ? "" : undefined}
-            >
+            <p role={error ? "alert" : undefined} data-failed={error ? "" : undefined}>
               {error ?? (
                 <>
                   <b>{changeOf(saved, draft, opens, shuts)}</b>{" "}
@@ -412,39 +488,52 @@ export function NetworkWall({
   )
 }
 
-/** The same picture at thumbnail size. */
-export function NetworkWallMini({
-  covers,
-  rows,
-  policy,
-}: {
-  covers: NetworkCheck
-  rows: readonly NetworkRow[]
+export interface NetworkWallMiniProps extends NetworkTraffic {
   policy: NetworkPolicy
-}) {
-  const shown = [
-    ...rows
-      .slice(0, 7)
-      .map((row) => ({ host: row.host, on: reachesHost(covers, policy, row) })),
-    { host: "Tangle", on: reachesTangle(policy) },
-  ]
+}
+
+/** The same picture at thumbnail size, with the same requests passing or stopped. */
+export function NetworkWallMini({ policy, ...traffic }: NetworkWallMiniProps) {
+  const { marks } = useRequestMarks(traffic.requests)
+  const { hosts, groups } = linesOf(policy, traffic)
+  const shown: Line[] = [...hosts.slice(0, 5 - groups.length), ...groups]
+  const step = 84 / shown.length
+  const middle = (index: number) => 8 + (index + 0.5) * step
+  const route = (index: number, through: boolean) =>
+    `M40 50C66 50 66 ${middle(index)} ${through ? 92 : 89} ${middle(index)}${through ? "H132" : ""}`
+  /** A host with no gate here passes, or stops, at one that does the same. */
+  const gateOf = (request: NetworkRequest) => {
+    const own = shown.findIndex((line) => line.host === lineFor(request))
+    return own !== -1
+      ? own
+      : shown.findIndex((line) => line.host !== TANGLE && line.on === (request.action === "allow"))
+  }
   return (
-    <svg className="nw-mini" viewBox="0 0 160 100" aria-hidden="true">
-      <rect x="10" y="36" width="34" height="28" rx="5" />
+    <svg className="nw-mini" data-mode={policy.mode} viewBox="0 0 160 100" aria-hidden="true">
       {shown.map(({ host, on }, index) => {
-        const y =
-          shown.length < 2 ? 50 : 12 + (index * 76) / (shown.length - 1)
+        const y = middle(index)
         return (
-          <g key={host} data-on={on || undefined}>
-            <path d={`M44 50C70 50 74 ${y} 100 ${y}`} />
-            <path className="nw-mini-wall" d={`M100 ${y - 4.4}V${y + 4.4}`} />
-            {on && (
-              <>
-                <path d={`M100 ${y}H124`} />
-                <circle cx="130" cy={y} r="3.4" />
-              </>
-            )}
+          <g key={host} data-on={on || undefined} data-rest={host === OTHER || undefined}>
+            {(on || host !== OTHER) && <path className="nw-mini-line" d={route(index, on)} />}
+            {on && <circle cx="134" cy={y} r="3.4" />}
+            <path className="nw-mini-wall" d={`M92 ${y - step / 2}V${y - 4.5}M92 ${y + 4.5}V${y + step / 2}`} />
+            <path
+              className="nw-mini-leaf"
+              d={on ? `M92 ${y - 5}l7 1M92 ${y + 5}l7 -1` : `M92 ${y - 4}V${y + 4}`}
+            />
           </g>
+        )
+      })}
+      <rect x="10" y="35" width="34" height="30" rx="6" />
+      {marks.map(({ id, request }) => {
+        const gate = gateOf(request)
+        return (
+          <Mark
+            key={id}
+            as="circle"
+            request={request}
+            path={gate === -1 ? undefined : route(gate, request.action === "allow")}
+          />
         )
       })}
     </svg>

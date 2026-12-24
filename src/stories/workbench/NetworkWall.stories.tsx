@@ -1,44 +1,102 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react"
-import { NetworkWall, NetworkWallMini, type NetworkCheck, type NetworkPolicy, type NetworkRow } from "../../workbench"
+import {
+  NetworkWall,
+  NetworkWallMini,
+  type NetworkCheck,
+  type NetworkPolicy,
+  type NetworkRequest,
+  type NetworkRow,
+} from "../../workbench"
 
-const saved: NetworkPolicy = { mode: "strict", includeImplicitDomains: true, allowDomains: ["github.com"] }
-const rows: NetworkRow[] = [
-  { host: "git-scm.com", allowed: 0, rejected: 3 },
-  { host: "mcp.exa.ai", allowed: 0, rejected: 1 },
-  { host: "github.com", allowed: 370, rejected: 0 },
-  { host: "api.github.com", allowed: 4, rejected: 0 },
-  { host: "registry.npmjs.org", allowed: 4, rejected: 0 },
-  { host: "api.provider.example", allowed: 2, rejected: 0, keyed: true },
-]
-const developer = new Set(["github.com", "api.github.com", "registry.npmjs.org"])
+const saved: NetworkPolicy = { mode: "strict", includeImplicitDomains: true, allowDomains: ["raw.githubusercontent.com"] }
+const developer = new Set(["github.com", "api.github.com", "pypi.org", "files.pythonhosted.org"])
 /** A story has no proxy to agree with, so exact names are enough. */
 const covers: NetworkCheck = (policy, host) =>
   policy.mode === "open" ||
   (policy.mode === "strict" &&
     ((policy.includeImplicitDomains === true && developer.has(host)) || (policy.allowDomains ?? []).includes(host)))
 
+/** What one sandbox asked for in a minute, recorded from a real one: seconds from the start, host, answer. */
+const recording: [number, string, number | "refused"][] = [
+  [0, "tangle", 200],
+  [2, "tangle", 200],
+  [3.9, "github.com", 200],
+  [4.2, "github.com", 200],
+  [8.1, "api.open-meteo.com", "refused"],
+  [12.7, "pypi.org", 200],
+  [12.8, "files.pythonhosted.org", 200],
+  [13, "files.pythonhosted.org", 200],
+  [13.2, "pypi.org", 200],
+  [13.4, "files.pythonhosted.org", 200],
+  [13.6, "files.pythonhosted.org", 200],
+  [17, "www.wikipedia.org", "refused"],
+  [18.1, "api.open-meteo.com", "refused"],
+  [19.3, "raw.githubusercontent.com", 200],
+  [20.8, "api.github.com", 200],
+  [21.4, "api.github.com", 404],
+]
+const LENGTH = 25
+const read = (from: number, to: number, start: number): NetworkRequest[] =>
+  recording
+    .filter(([at]) => at >= from && at < to)
+    .map(([at, host, answer]) => ({
+      host,
+      at: new Date(start + at * 1000).toISOString(),
+      ...(host === "tangle" ? { tangle: true } : {}),
+      ...(answer === "refused" ? { action: "reject" as const } : { action: "allow" as const, status: answer }),
+    }))
+    .reverse()
+const requests = read(0, LENGTH, Date.parse("2026-09-23T11:59:30Z"))
+const rows: NetworkRow[] = [
+  { host: "api.open-meteo.com", allowed: 0, rejected: 2 },
+  { host: "www.wikipedia.org", allowed: 0, rejected: 1 },
+  { host: "files.pythonhosted.org", allowed: 14, rejected: 0 },
+  { host: "pypi.org", allowed: 7, rejected: 0 },
+  { host: "github.com", allowed: 2, rejected: 0 },
+  { host: "api.github.com", allowed: 2, rejected: 0 },
+  { host: "raw.githubusercontent.com", allowed: 1, rejected: 0 },
+]
+
+/** Plays the recording as an app reads it: every five seconds, what is new. */
+function usePlayed(): NetworkRequest[] {
+  const [played, setPlayed] = React.useState<NetworkRequest[]>([])
+  React.useEffect(() => {
+    let from = 0
+    const timer = setInterval(() => {
+      const to = from + 5
+      const next = read(from, to, Date.now() - to * 1000)
+      from = to % LENGTH
+      setPlayed((before) => [...next, ...before].slice(0, 60))
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [])
+  return played
+}
+
+function Wall(args: React.ComponentProps<typeof NetworkWall>) {
+  const [inForce, setInForce] = React.useState(args.saved)
+  const [draft, setDraft] = React.useState(args.draft ?? args.saved)
+  return (
+    <div style={{ position: "relative", height: 800, background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}>
+      <NetworkWall
+        {...args}
+        saved={inForce}
+        draft={draft}
+        onDraftChange={setDraft}
+        onDiscard={() => setDraft(inForce)}
+        onApply={() => setInForce(draft)}
+      />
+    </div>
+  )
+}
+
 const meta: Meta<typeof NetworkWall> = {
   title: "Workbench/NetworkWall",
   component: NetworkWall,
   parameters: { layout: "fullscreen" },
-  args: { label: "git-history", covers, saved, rows, tangleRequests: 16, applies: "now" },
-  render: function Render(args) {
-    const [inForce, setInForce] = React.useState(args.saved)
-    const [draft, setDraft] = React.useState(args.draft ?? args.saved)
-    return (
-      <div style={{ position: "relative", height: 560, background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}>
-        <NetworkWall
-          {...args}
-          saved={inForce}
-          draft={draft}
-          onDraftChange={setDraft}
-          onDiscard={() => setDraft(inForce)}
-          onApply={() => setInForce(draft)}
-        />
-      </div>
-    )
-  },
+  args: { label: "weather-notes", covers, saved, rows, requests, tangleRequests: 16, applies: "now" },
+  render: (args) => <Wall {...args} />,
 }
 
 export default meta
@@ -46,17 +104,44 @@ type Story = StoryObj<typeof NetworkWall>
 
 export const Strict: Story = {}
 
+export const Open: Story = { args: { saved: { mode: "open" } } }
+
+export const Blocked: Story = { args: { saved: { mode: "blocked", allowControlPlane: true } } }
+
+/** Requests travel as they are read. A person who asks for less motion sees them join the list. */
+export const Live: Story = {
+  render: function Render(args) {
+    const played = usePlayed()
+    return <Wall {...args} requests={played} />
+  },
+}
+
+/** A sandbox that has asked for nothing yet, or a host that keeps no single requests. */
+export const Quiet: Story = { args: { rows: [], requests: [], tangleRequests: 0 } }
+
 /** A drawn rule waits for Apply, and the sentence says what it will do. */
-export const Drawn: Story = { args: { draft: { ...saved, allowDomains: ["github.com", "git-scm.com"] } } }
+export const Drawn: Story = {
+  args: { draft: { ...saved, allowDomains: ["raw.githubusercontent.com", "api.open-meteo.com"] } },
+}
 
 export const Failed: Story = {
   args: { ...Drawn.args, error: "The rules changed since this page was opened.", note: "Your team set this rule." },
 }
 
+export const ReadOnly: Story = { args: { readOnly: "Only an owner or admin of its team can change that." } }
+
 export const Thumbnail: Story = {
-  render: () => (
-    <div style={{ width: 160, height: 100, margin: 24, background: "hsl(var(--card))" }}>
-      <NetworkWallMini covers={covers} rows={rows} policy={saved} />
-    </div>
-  ),
+  render: function Render() {
+    const played = usePlayed()
+    const policies: NetworkPolicy[] = [{ mode: "open" }, saved, { mode: "blocked", allowControlPlane: true }]
+    return (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, padding: 24, background: "hsl(var(--card))" }}>
+        {policies.map((policy) => (
+          <div key={policy.mode} style={{ width: 160, height: 100 }}>
+            <NetworkWallMini covers={covers} rows={rows} requests={played} policy={policy} />
+          </div>
+        ))}
+      </div>
+    )
+  },
 }

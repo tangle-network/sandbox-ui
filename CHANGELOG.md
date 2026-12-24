@@ -4,10 +4,10 @@
 - `explainWorkflowError`, `describeWorkflowStart` and `describeWorkflowRun` say a failure code, a trigger and a run in plain words. `providerLabel` gives the name a service goes by.
 - A schedule on a range of days or at several hours is said in words, here and on the graph. It used to show as the cron expression.
 
-## 12.1.10
+## 12.1.11
 
 - A terminal opened while its sandbox's host updates says so and opens by itself when the host is back. It used to show "Connecting to terminal…" for up to half a minute, then an error with a button. A terminal that takes over 3 seconds to open says it is still connecting. `usePtySession` returns that text as `waiting`.
-- `NetworkWall` draws what a sandbox can reach: the sandbox, a wall, and each host it asked for, with a gate that opens or closes it. A change is drawn first and takes effect when it is applied. `NetworkWallMini` is the same picture at thumbnail size. Both come from `/workbench`, take plain data, and ask your app which hosts a policy lets through (`covers`), so the picture agrees with the proxy that enforces it.
+- `NetworkWall` draws what a sandbox can reach: the sandbox, a wall, and a gate in it for each host. A line runs through an open gate to its host and stops at a closed one. Pass `requests`, the latest ones your proxy logged, and each new one travels its line, goes through or stops with a cross, and then joins the list of traffic with its time and result. Nothing moves without a request, or for a person who asks for less motion. A change is drawn first and takes effect when it is applied; `readOnly` leaves out every control for someone who may not change the rules, and says why. `NetworkWallMini` is the same picture at thumbnail size. Both come from `/workbench`, take plain data, and ask your app which hosts a policy lets through (`covers`), so the picture agrees with the proxy that enforces it.
 
 ## 12.1.9
 

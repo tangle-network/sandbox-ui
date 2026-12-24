@@ -113,8 +113,6 @@ export interface UseSessionStreamResult {
 }
 
 export { SessionStreamError } from './session-stream-status';
-/** The first wait after a lost stream. Later waits double. */
-export { FIRST_WAIT_MS as SESSION_STREAM_RECONNECT_DELAY_MS } from './use-reconnect';
 
 // ---------------------------------------------------------------------------
 // API message shape (what the sidecar returns)
@@ -344,6 +342,9 @@ const isSettled = (status: string | undefined): boolean =>
 // Hook
 // ---------------------------------------------------------------------------
 
+/** The first wait after a lost stream. Each failed attempt doubles it, up to 30 s. */
+export const SESSION_STREAM_RECONNECT_DELAY_MS = 1000;
+
 /**
  * Streams chat messages from a sidecar session gateway via SSE.
  *
@@ -376,7 +377,7 @@ export function useSessionStream({
   const degradation = degradationBySession.get(sessionId) ?? null;
 
   const abortRef = useRef<AbortController | null>(null);
-  const reconnect = useReconnect();
+  const reconnect = useReconnect(SESSION_STREAM_RECONNECT_DELAY_MS);
   const activeAssistantMessageIdsRef = useRef<Set<string>>(new Set());
   const completedExecutionIdsRef = useRef<Set<string>>(new Set());
   const lastEventIdRef = useRef('');

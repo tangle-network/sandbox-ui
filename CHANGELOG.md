@@ -6,7 +6,6 @@
 - `AgentMessages`, `AgentMessageText`, `AgentWall` and `AgentWallCard` are exported from `/run` and `/run/trace` for a page of your own. They take plain data.
 - Opening an agent on the hub graph shows its conversation only. A card used to open over the graph as well.
 - Needs `@tangle-network/charts` 4.0.71, which keeps a replayed message lit long enough to read.
-- `SESSION_STREAM_RECONNECT_DELAY_MS` is exported again, as the first wait after a lost stream, and `SnapshotList`'s `onCreate` keeps the type it had. 12.1.4 changed both, so it was never published and its changes arrive with this version.
 
 ## 12.1.4
 

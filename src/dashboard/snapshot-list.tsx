@@ -82,10 +82,10 @@ export function SnapshotList({ snapshots, description, onCreate, onRestore, onSa
   const handleCreate = async () => {
     if (creating) return
     const tagList = tags.trim() ? tags.trim().split(",").map((t) => t.trim()).filter(Boolean) : undefined
-    const request = onCreate(tagList) as void | Promise<void>
+    const request: unknown = onCreate(tagList)
     setTags("")
     setShowCreate(false)
-    if (!request) return
+    if (!(request instanceof Promise)) return
     setCreating(true)
     try {
       await request

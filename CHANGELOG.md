@@ -1,3 +1,9 @@
+## 12.1.8
+
+- An app loads only the parts of this package it uses. `package.json` now lists the files that act when they are imported (stylesheets and the ready-made viewers), so a bundler can leave the rest out. Importing one component used to bring in the terminal, the workflow reader and more: a page that takes only `ShellHeader` from the package root now loads 250 kB of script, not 866 kB. If your app set `moduleSideEffects` for this package in its bundler, remove that.
+  - **When you upgrade:** `@xyflow/react/dist/style.css` and `@xterm/xterm/css/xterm.css` now arrive only with this package's own graph and terminal. If your app draws its own graph with React Flow or its own terminal with xterm, import that stylesheet in your app.
+- A recorded step can carry a title. On a tool call in an agent's stream, set `title` beside `toolName`: the conversation shows it, and the command or path when the step is opened. On a trace's span, put the title in `name`, the tool in `detail` and the command in `input`: the timeline, the graph and the wall show the title with that tool's icon. The wall no longer writes "Started" before a title.
+
 ## 12.1.7
 
 - A page that shows no product logo no longer loads the logos. The shared logo used to pull all of `@tangle-network/ui/primitives`, logos included, into every page. An app that patched `shared-product-mark` to import `ProductMark` by name can drop that part of its patch. UI 11 still works, except in an app built with webpack, which needs UI 12.

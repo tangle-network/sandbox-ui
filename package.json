@@ -1,6 +1,6 @@
 {
   "name": "@tangle-network/sandbox-ui",
-  "version": "12.1.7",
+  "version": "12.1.8",
   "license": "MIT",
   "packageManager": "pnpm@12.6.0",
   "description": "Unified UI component library for Tangle Sandbox \u2014 primitives, chat, dashboard, terminal, editor, and workspace components",
@@ -13,6 +13,12 @@
     "url": "https://github.com/tangle-network/sandbox-ui/issues"
   },
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./dist/workspace-viewer.js",
+    "./dist/report-viewer.js",
+    "./dist/runtime-viewer/**"
+  ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {

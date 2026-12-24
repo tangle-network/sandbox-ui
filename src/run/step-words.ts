@@ -9,6 +9,10 @@ import { messageTime, type AgentMessage } from "./agent-messages"
 export interface TraceStepEvent extends AgentGraphEvent { tool?: string }
 export const stepGlyph = (event: TraceStepEvent) => toolGlyph(event.tool ?? event.label)
 
+/** The tool behind a step: its name, or its `detail` when the host gave the step a title, such as `Check every date` with `Bash`. */
+export const stepTool = (span: Pick<FlowSpan, "kind" | "name" | "detail">) =>
+  span.kind === "tool" && /\s/.test(span.name) && span.detail && toolGlyph(span.detail) ? span.detail : span.name
+
 export type StepPhase = "running" | "done" | "failed"
 type Words = Readonly<Record<StepPhase, string>>
 
@@ -34,11 +38,11 @@ const THINK: Words = { running: "Thinking", done: "Finished thinking", failed: "
 const MESSAGE = /send|message|hand|steer|reply/i
 
 /** A recorded step in words a person uses: what the agent is doing, did, or could not do. A tool that has no words here
- *  keeps its own name, and so does a step the host named itself. */
-export function stepWords(span: Pick<FlowSpan, "kind" | "name">, phase: StepPhase, recipient?: string): string {
+ *  keeps its own name. A step the host titled keeps its title. */
+export function stepWords(span: Pick<FlowSpan, "kind" | "name" | "detail">, phase: StepPhase, recipient?: string): string {
   if (recipient) return { running: "Writing to " + recipient, done: "Wrote to " + recipient, failed: "Couldn’t reach " + recipient }[phase]
   if (span.kind === "model" && /^(model|llm)( call)?$/i.test(span.name)) return THINK[phase]
-  if (span.kind === "tool" || span.kind === "handoff") {
+  if ((span.kind === "tool" || span.kind === "handoff") && stepTool(span) === span.name) {
     // One tool is spelled many ways: `WebSearch`, `web_search`, `mcp__browser__web_search`.
     const tool = span.name.replace(/^mcp__.+?__/, "").replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase()
     const words = tool === "web_search" ? SEARCH_WEB : tool === "web_fetch" || tool === "fetch" ? READ_WEB : WORDS[getToolCategory(tool)]
@@ -51,6 +55,7 @@ export function stepWords(span: Pick<FlowSpan, "kind" | "name">, phase: StepPhas
       return { running: "Using " + name, done: "Used " + name, failed: "Failed to use " + name }[phase]
     }
   }
+  if (/\s/.test(span.name)) return (phase === "failed" ? "Failed: " : "") + span.name
   return { running: "Started ", done: "", failed: "Failed " }[phase] + span.name
 }
 

@@ -64,6 +64,9 @@ export const HARNESS_BRAND: Partial<Record<HarnessType | "glm" | "kimi" | "grok"
   "cli-base": { label: "CLI base", icon: Terminal },
 };
 
+// Early UI 12 releases have no artwork for these harnesses. Keep their shipped images.
+const LOCAL_MARKS = new Set(["nanoclaw", "gemini", "cli-base", "deepseek-harness", "goose", "qwen-code"]);
+
 export interface HarnessLogoProps {
   type: string;
   /** Recorded model shown with the harness name on hover. */
@@ -77,8 +80,7 @@ export interface HarnessLogoProps {
 export function HarnessLogo({ type, model, size = 16, className }: HarnessLogoProps) {
   const key = type.toLowerCase().replace(/^claude$/, "claude-code").replace(/^glm(?:[-/].*)?$/, "glm").replace(/^kimi(?:[-/].*)?$/, "kimi").replace(/^grok(?:[-/].*)?$/, "grok");
   const brand: HarnessBrand = HARNESS_BRAND[key as keyof typeof HARNESS_BRAND] ?? { label: type, icon: Bot };
-  // UI 12 has no artwork for these two harnesses. Keep their shipped images.
-  const useLocal = key === "nanoclaw" || key === "gemini" || key === "cli-base";
+  const useLocal = LOCAL_MARKS.has(key);
   if (SharedProductMark && !useLocal) {
     const sharedId = type.toLowerCase() === "kimi-code" ? "kimi-code" : key;
     return <span title={[brand.label, model].filter(Boolean).join(" · ")} className={className}>

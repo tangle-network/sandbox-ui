@@ -25,3 +25,18 @@ for (const theme of ['light', 'dark']) {
     })
   }
 }
+
+for (const [place, top] of [['top', 20], ['middle', 180], ['bottom', 320]]) {
+  test(`the agent list stays on a short screen with its button at the ${place}`, async ({ page, baseURL }) => {
+    await openStory(page, 'chat-agentprofilepicker--host-editor', 'light', { width: 390, height: 380 }, baseURL)
+    const trigger = page.getByRole('button', { name: 'Agent profile', exact: true })
+    await trigger.locator('..').evaluate((element, top) => Object.assign(element.style, { position: 'fixed', top: top + 'px', left: '16px' }), top)
+    await trigger.click()
+    const list = page.getByTestId('agent-profile-popover')
+    const box = await list.boundingBox()
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(380)
+    await page.getByRole('button', { name: 'New agent…', exact: true }).click()
+    await expect(list).toHaveCount(0)
+  })
+}

@@ -478,7 +478,7 @@ For that, compose directly from:
 | `/chat` | ChatContainer, ChatInput, ChatMessage, AgentTimeline, ThinkingIndicator |
 | `/run` | ToolCallFeed, RunGroup, InlineToolItem, ExpandedToolDetail |
 | `/workspace` | WorkspaceFilesPane, WorkspaceArtifactView, SandboxWorkbench, WorkspaceLayout, DirectoryPane, RuntimePane, StatusBar |
-| `/workbench` | DiffView, ChangesPane, CodeView, artifact and preview components |
+| `/workbench` | DiffView, ChangesPane, CodeView, NetworkWall, artifact and preview components |
 | `/openui` | OpenUIArtifactRenderer and schema types for structured artifact rendering |
 | `/files` | FileTree, FilePreview, FileTabs, FileArtifactPane, PdfViewer, FileCard, FileList |
 | `/workbench/embedded-app` | EmbeddedAppView and preview status types without terminal or editor modules |

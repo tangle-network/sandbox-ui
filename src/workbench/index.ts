@@ -22,3 +22,14 @@ export { EmbeddedAppView, type EmbeddedApp, type EmbeddedAppViewProps } from "./
 export type { PreviewReadiness, PreviewAccess } from "./preview-policy"
 export { CodeSurface, CODE_THEME, type CodeSurfaceProps } from "./syntax"
 export { computeDiffStats, buildUnifiedPatch, type DiffStats } from "./diff-utils"
+export { NetworkWall, NetworkWallMini, type NetworkWallProps } from "./network-wall"
+export {
+  DEVELOPER_HOSTS,
+  describeNetworkPolicy,
+  networkPolicyPatch,
+  reachesHost,
+  sameNetworkPolicy,
+  type NetworkCheck,
+  type NetworkPolicy,
+  type NetworkRow,
+} from "./network-rules"

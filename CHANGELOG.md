@@ -1,6 +1,7 @@
 ## 12.1.10
 
 - A terminal opened while its sandbox's host updates says so and opens by itself when the host is back. It used to show "Connecting to terminal…" for up to half a minute, then an error with a button. A terminal that takes over 3 seconds to open says it is still connecting. `usePtySession` returns that text as `waiting`.
+- `NetworkWall` draws what a sandbox can reach: the sandbox, a wall, and each host it asked for, with a gate that opens or closes it. A change is drawn first and takes effect when it is applied. `NetworkWallMini` is the same picture at thumbnail size. Both come from `/workbench`, take plain data, and ask your app which hosts a policy lets through (`covers`), so the picture agrees with the proxy that enforces it.
 
 ## 12.1.9
 

@@ -13,8 +13,9 @@ import {
   describeWorkflowStart,
   describeWorkflowSteps,
   explainWorkflowError,
+  sayAgo,
   sayDuration,
-  sayWhen,
+  sayWorkflowTiming,
   type WorkflowRunFacts,
   type WorkflowRunLook,
   type WorkflowStartTrigger,
@@ -339,11 +340,7 @@ function WorkflowRow({
   const waiting = busy?.has(id) ?? false;
   // An older platform sends the last run alone. One bar is still true.
   const runs = workflow.recentRuns ?? (lastRun ? [lastRun] : []);
-  const timing = !enabled
-    ? "Off"
-    : start.paused
-      ? "Paused"
-      : start.nextAt && `Next ${sayWhen(start.nextAt, nowMs)}`;
+  const timing = sayWorkflowTiming(enabled, start, nowMs);
   return (
     <li className="wft-row" data-off={!enabled || undefined}>
       <div className="wft-what">
@@ -509,7 +506,7 @@ export function WorkflowRunList({
               <p className="wft-why">
                 {run.status === "failed" && explainWorkflowError(run.error ?? "")}
               </p>
-              <p title={new Date(at).toLocaleString()}>{sayWhen(at, nowMs)}</p>
+              <p title={new Date(at).toLocaleString()}>{sayAgo(at, nowMs)}</p>
               <p>{length !== null && sayDuration(length)}</p>
             </li>
           );

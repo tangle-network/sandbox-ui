@@ -160,6 +160,14 @@ export function sayWhen(at: string | null | undefined, nowMs: number): string {
   return relative.format(Math.trunc(delta / ms), unit);
 }
 
+/**
+ * When something that has happened did. The reader's clock can be behind the
+ * platform's, and what is over never reads as still to come.
+ */
+export function sayAgo(at: string | null | undefined, nowMs: number): string {
+  return sayWhen(at, Math.max(nowMs, (at && Date.parse(at)) || 0));
+}
+
 /** "45 seconds", "12 minutes", "3 hours 20 minutes". */
 export function sayDuration(ms: number): string {
   const count = (value: number, unit: string) =>
@@ -172,6 +180,20 @@ export function sayDuration(ms: number): string {
   return minutes === 0 || hours >= 10
     ? count(hours, "hour")
     : `${count(hours, "hour")} ${count(minutes, "minute")}`;
+}
+
+/** When a workflow starts next: "Next in 14 hours", or why it will not. Empty when nothing sets a time. */
+export function sayWorkflowTiming(
+  enabled: boolean,
+  { paused, nextAt }: Pick<WorkflowStart, "paused" | "nextAt">,
+  nowMs: number,
+): string {
+  if (!enabled) return "Off";
+  if (paused) return "Paused";
+  if (!nextAt) return "";
+  return Date.parse(nextAt) <= nowMs
+    ? "Starting now"
+    : `Next ${sayWhen(nextAt, nowMs)}`;
 }
 
 // ---------- Runs ----------
@@ -226,7 +248,7 @@ export function workflowRunLength(
       ? nowMs
       : Number.NaN;
   const ms = end - start;
-  return Number.isNaN(ms) || ms < 0 ? null : ms;
+  return Number.isNaN(ms) ? null : Math.max(0, ms);
 }
 
 /** One run in a sentence: "Failed 2 hours ago, after 12 minutes". */
@@ -238,7 +260,7 @@ export function describeWorkflowRun(
   const length = workflowRunLength(run, nowMs);
   if (run.status === "running")
     return length === null ? word : `${word} for ${sayDuration(length)}`;
-  const when = sayWhen(run.completedAt ?? run.createdAt, nowMs);
+  const when = sayAgo(run.completedAt ?? run.createdAt, nowMs);
   const text = when ? `${word} ${when}` : word;
   if (length === null || run.status === "waiting") return text;
   return `${text}, after ${sayDuration(length)}`;

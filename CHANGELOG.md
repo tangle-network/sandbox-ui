@@ -1,3 +1,10 @@
+## 12.1.7
+
+- A page that shows no product logo no longer loads the logos. The shared logo used to pull all of `@tangle-network/ui/primitives`, logos included, into every page. An app that patched `shared-product-mark` to import `ProductMark` by name can drop that part of its patch. UI 11 still works, except in an app built with webpack, which needs UI 12.
+- The graph and the wall of agents say what a step is in words, such as "Running a command", "Searching the web" or "Writing to Draw the maps". They used to print "Started Bash" and "Started SendMessage". A step the host named itself keeps its name.
+- The list beside a trace is headed "Messages". `AgentMessages` takes a `title` for a heading of your own and shows the count without one.
+- Needs `@tangle-network/charts` 4.0.72, which gives a long name on a crowded graph two lines and tells apart names that start the same.
+
 ## 12.1.6
 
 - Letters typed after a delete are drawn where the box puts them. A delete brings the cursor back over the same text, and the terminal took that screen for a later key than the one it answered, so `abxx`, two deletes and `c` showed `abxc` for a moment.

@@ -11,7 +11,8 @@ test('one clock moves the messages, the wall and the graph together', async ({ p
   await expect(page.locator('[data-call-id="m7:access"]')).toBeAttached()
 
   await page.getByRole('slider', { name: 'Playback position' }).fill(String(10 * 60_000))
-  await expect(messages(page)).toContainText('5 messages')
+  await expect(messages(page).getByText('Messages', { exact: true })).toBeVisible()
+  await expect(messages(page).locator('article')).toHaveCount(5)
   await expect(messages(page).locator('article').first()).toContainText('Choose one picture per stop.')
   await expect(page.locator('[data-call-id="m7:access"]')).toHaveCount(0)
   await layout(page, 'Grid')

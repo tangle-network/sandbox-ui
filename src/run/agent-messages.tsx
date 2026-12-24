@@ -82,6 +82,8 @@ export interface AgentMessagesProps<M extends AgentMessage = AgentMessage> exten
   read?: (message: M, record: ReturnType<typeof jsonMessage>) => AgentMessageReading
   /** What else the record holds about a message, such as its delivery. */
   renderFooter?: (message: M) => ReactNode
+  /** The heading, in place of the count. */
+  title?: string
   /** Said once above the messages. It is given the messages the reader can choose from. */
   notes?: (messages: readonly M[]) => ReactNode
   /** Said in place of messages when there are none. */
@@ -259,7 +261,7 @@ function Message<M extends AgentMessage>({ context, anchor, renderFooter, ...bod
  * replay's playhead. It reads only the messages it is given.
  */
 export function AgentMessages<M extends AgentMessage = AgentMessage>(props: AgentMessagesProps<M>) {
-  const { messages, members, others, selected, through, onOpenAgent, renderMark, read, renderFooter, notes, empty, loading, error, onRetry, className } = props
+  const { messages, members, others, selected, through, onOpenAgent, renderMark, read, renderFooter, title, notes, empty, loading, error, onRetry, className } = props
   const rows = useMemo(() => agentMessagesAt(messages, { members, others, selected, through }), [messages, members, others, selected, through])
   const people = useMemo(() => new Map(members.map(member => [member.id, member])), [members])
   const positions = useMemo(() => new Map(rows.map((row, index) => [row, index])), [rows])
@@ -294,7 +296,7 @@ export function AgentMessages<M extends AgentMessage = AgentMessage>(props: Agen
   const context: Context = { people, others, selected, onOpenAgent, renderMark }
   return <section aria-label="Recorded messages" data-agent-messages="" className={cn("@container min-w-0 text-start text-foreground [overflow-wrap:anywhere]", className)}>
     {(!name || canFilter || count > visible.length) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[length:var(--font-size-sm)] tabular-nums [&_button]:text-[var(--accent-text)]">
-      <strong>{messagesLabel(count)}{count > visible.length && " in " + visible.length.toLocaleString() + " entries"}</strong>
+      <strong>{title ?? messagesLabel(count) + (count > visible.length ? " in " + visible.length.toLocaleString() + " entries" : "")}</strong>
       {canFilter && <Button size="sm" variant="ghost" aria-pressed={agentsOnly} onClick={() => update({ agentsOnly: !agentsOnly, direction: "all", limit: PAGE })}>
         Between agents · {messageTotal(direct).toLocaleString()}
       </Button>}

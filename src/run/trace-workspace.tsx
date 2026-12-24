@@ -1,13 +1,12 @@
 "use client"
 
 import { type ReactNode, useMemo, useRef, useState } from "react"
-import { toolGlyph } from "@tangle-network/charts/react"
 import type { FlowMarker, FlowSpan, FlowTrace } from "@tangle-network/charts"
 import { runStatus } from "@tangle-network/ui/run"
 import { SegmentedControl } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { activityTiming } from "../workflows/run-ui-state"
-import { AgentGraph, type AgentGraphCall, type AgentGraphEdge, type AgentGraphNode, type AgentGraphEvent, type AgentGraphProps } from "../workflows/AgentGraph"
+import { AgentGraph, type AgentGraphCall, type AgentGraphEdge, type AgentGraphNode, type AgentGraphProps } from "../workflows/AgentGraph"
 import type { AgentStreamOpener } from "./agent-stream"
 import { TraceWaterfall, type TraceWaterfallProps } from "./trace-waterfall"
 import { useFollowTail } from "./use-follow-tail"
@@ -15,6 +14,7 @@ import { AgentConversationView, RecordingStatus, useAgentConversation } from "./
 import { AgentInspector, usePhone, useSplit } from "./agent-inspector"
 import { AgentMessages, agentMessagesAt, messageTime, type AgentMember, type AgentMessage, type AgentMessagesProps } from "./agent-messages"
 import { TraceWall } from "./trace-wall"
+import { messageRecipients, stepGlyph, stepWords, type StepPhase, type TraceStepEvent } from "./step-words"
 
 type GraphLayout = NonNullable<AgentGraphProps["layout"]>
 
@@ -92,11 +92,11 @@ function totalsVisible(agent: FlowSpan | undefined, at: number | null) {
 
 /** The trace's agents as a spawn tree at the cursor: an agent not started by then is left out, one that ends after it is
  *  still running, so the Graph and the Timeline always show the same moment. */
-function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = []) {
+function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number | null, epoch: number | undefined, cards: TraceWorkspaceProps["agentCards"], extraEdges: readonly AgentGraphEdge[] = [], recipients?: ReadonlyMap<FlowSpan, string>) {
   const { spans } = trace
   const nodes: AgentGraphNode[] = [], edges: AgentGraphEdge[] = [], seen = new Set<string>()
   const timed = new Set(spans.flatMap(span => span.kind === "pipeline" && span.id ? [span.id] : []))
-  const recorded = new Map<string, AgentGraphEvent[]>()
+  const recorded = new Map<string, TraceStepEvent[]>()
   for (const [index, span] of spans.entries()) {
     // Waiting spans describe elapsed gaps. Their boundaries are not
     // observations and must never wake a quiet agent or displace a tool.
@@ -104,9 +104,9 @@ function agentGraphAt(trace: FlowTrace, byId: Map<string, FlowSpan>, at: number 
     const owner = agentOf(span, byId)
     if (!owner?.id) continue
     const events = recorded.get(owner.id) ?? []
-    const endpoints = [{ suffix: "start", label: "Started ", time: span.startMs }]
-    if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", label: span.status === "failed" ? "Failed " : "", time: span.endMs })
-    for (const endpoint of endpoints) events.push({ id: (span.id ?? String(index)) + ":" + endpoint.suffix, label: endpoint.label + span.name, at: epoch == null || !Number.isFinite(epoch) ? undefined : epoch + endpoint.time })
+    const endpoints: { suffix: string; phase: StepPhase; time: number }[] = [{ suffix: "start", phase: "running", time: span.startMs }]
+    if (span.status !== "running" && span.endMs !== span.startMs && (at === null || span.endMs <= at)) endpoints.push({ suffix: "end", phase: span.status === "failed" ? "failed" : "done", time: span.endMs })
+    for (const endpoint of endpoints) events.push({ id: (span.id ?? String(index)) + ":" + endpoint.suffix, label: stepWords(span, endpoint.phase, recipients?.get(span)), tool: span.name, at: epoch == null || !Number.isFinite(epoch) ? undefined : epoch + endpoint.time })
     recorded.set(owner.id, events)
   }
   for (const span of spans) {
@@ -221,7 +221,12 @@ export function TraceWorkspace({
   const sent = useMemo(() => agentMessagesAt(messages, { members, others, through }), [messages, members, others, through])
   const spoken = useMemo(() => messages && !agentGraph?.edges ? messageEdges(sent) : agentGraph?.edges, [messages, sent, agentGraph?.edges])
   const calls = useMemo(() => messages && !agentGraph?.calls ? messageCalls(messages) : agentGraph?.calls, [messages, agentGraph?.calls])
-  const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, spoken), [trace, byId, cursor, waterfall.startedAt, agentCards, spoken])
+  const recipients = useMemo(() => {
+    if (!messages) return undefined
+    const names = new Map(members.map(member => [member.id, member.name]))
+    return messageRecipients(trace.spans, span => agentOf(span, byId)?.id, messages, waterfall.startedAt ?? 0, id => names.get(id) ?? others?.get(id)?.name)
+  }, [trace, byId, messages, members, others, waterfall.startedAt])
+  const graph = useMemo(() => agentGraphAt(trace, byId, cursor, waterfall.startedAt, agentCards, spoken, recipients), [trace, byId, cursor, waterfall.startedAt, agentCards, spoken, recipients])
   const selectedNode = graph.nodes.find(node => node.id === agentId)
   const complete = totalsVisible(agent, cursor)
   const facts = complete ? [...(agent?.facts ?? [])] : []
@@ -260,7 +265,7 @@ export function TraceWorkspace({
           {wall && graphLayout === "grid" ? <TraceWall trace={trace} nodes={graph.nodes} messages={sent} at={cursor} live={waterfall.live} now={graphNow}
             onOpenAgent={select} renderAgentMark={renderAgentMark} renderAgentSeat={renderAgentSeat} />
           : <AgentGraph {...graphOptions} calls={calls} {...(renderAgentMark && { renderAgentMark })} {...(renderAgentSeat && { renderAgentSeat })}
-            layout={graphLayout} renderEventIcon={event => toolGlyph(event.label)} nodes={graph.nodes} edges={graph.edges}
+            layout={graphLayout} renderEventIcon={stepGlyph} nodes={graph.nodes} edges={graph.edges}
             externalAgentReader={conversationOpen !== false || onSelectAgent !== undefined}
             selectedId={agentId ?? null} onSelect={select} showLatestEvents={false} now={graphNow}
             live={graphTime === null && graph.nodes.some(node => ["running", "waiting", "needs-you", "failed"].includes(node.status))}
@@ -297,7 +302,7 @@ export function TraceWorkspace({
         {!phone && separator}
         <aside aria-label="Messages between agents" style={phone ? undefined : { width: split.width }}
           className={cn("shrink-0 rounded-xl border border-border bg-card px-3 py-2.5 [@media(pointer:fine)]:[&_[data-message-member]]:min-h-7", !phone && "min-h-0 overflow-y-auto")}>
-          <AgentMessages {...messageOptions} messages={sent} members={members} onOpenAgent={select}
+          <AgentMessages title="Messages" {...messageOptions} messages={sent} members={members} onOpenAgent={select}
             renderMark={messageOptions?.renderMark ?? (renderAgentMark && (member => {
               const node = nodes.get(member.id)
               return node && renderAgentMark(node, "tree", 24)

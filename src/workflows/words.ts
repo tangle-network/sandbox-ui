@@ -108,6 +108,10 @@ const STEP_WORDS: Readonly<Record<string, string>> = {
   "line.send": "send a text",
   notify: "send a message",
   decision: "ask you",
+  "wait.timer": "wait",
+  "wait.event": "wait for an event",
+  parallel: "do several things at once",
+  foreach: "do the same for each item",
 };
 
 function stepWords({ kind, config }: WorkflowStep): string {

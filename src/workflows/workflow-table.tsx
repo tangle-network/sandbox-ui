@@ -517,7 +517,12 @@ export function WorkflowRunList({
                 {run.status === "failed" && explainWorkflowError(run.error ?? "")}
               </p>
               <p>{sayAgo(at, nowMs)}</p>
-              <p>{length !== null && sayDuration(length)}</p>
+              {/* A run at work has gone on since it began, and that is said beside it. */}
+              <p>
+                {length !== null &&
+                  run.status !== "running" &&
+                  sayDuration(length)}
+              </p>
             </li>
           );
         })}

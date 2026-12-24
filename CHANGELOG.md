@@ -1,3 +1,8 @@
+## 12.1.9
+
+- The harness picker names DeepSeek Harness, Goose and Qwen Code and shows their marks. It used to print their ids.
+- The agent list, and the note on a locked control, open toward the side of the screen that has room for them.
+
 ## 12.1.8
 
 - An app loads only the parts of this package it uses. `package.json` now lists the files that act when they are imported (stylesheets and the ready-made viewers), so a bundler can leave the rest out. Importing one component used to bring in the terminal, the workflow reader and more: a page that takes only `ShellHeader` from the package root now loads 250 kB of script, not 866 kB. If your app set `moduleSideEffects` for this package in its bundler, remove that.

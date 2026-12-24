@@ -1,3 +1,9 @@
+## 12.2.0
+
+- `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.
+- `explainWorkflowError`, `describeWorkflowStart` and `describeWorkflowRun` say a failure code, a trigger and a run in plain words. `providerLabel` gives the name a service goes by.
+- A schedule on a range of days or at several hours is said in words, here and on the graph. It used to show as the cron expression.
+
 ## 12.1.10
 
 - A terminal opened while its sandbox's host updates says so and opens by itself when the host is back. It used to show "Connecting to terminal…" for up to half a minute, then an error with a button. A terminal that takes over 3 seconds to open says it is still connecting. `usePtySession` returns that text as `waiting`.

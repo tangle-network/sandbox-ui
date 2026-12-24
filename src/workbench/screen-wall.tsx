@@ -72,7 +72,7 @@ const PlainLink: NonNullable<ScreenWallProps["LinkComponent"]> = (props) => (
 
 type Watch = (element: Element, seen: (near: boolean) => void) => () => void
 
-/** One observer for the whole wall, told which tiles are within a screen of the window. */
+/** One observer for the whole wall, told which tiles are within a row of the window. */
 function useNearness(): Watch {
   const seen = useRef(new Map<Element, (near: boolean) => void>())
   const observer = useRef<IntersectionObserver | null>(null)
@@ -93,7 +93,7 @@ function useNearness(): Watch {
         for (const entry of entries)
           seen.current.get(entry.target)?.(entry.isIntersecting)
       },
-      { rootMargin: "320px 0px" },
+      { rootMargin: "200px 0px" },
     )
     seen.current.set(element, onChange)
     observer.current.observe(element)

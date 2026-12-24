@@ -87,6 +87,7 @@
   aspect-ratio: 16 / 10;
   overflow: hidden;
   contain: strict;
+  content-visibility: auto;
   border-radius: 8px;
   background: var(--scw-surface);
 }

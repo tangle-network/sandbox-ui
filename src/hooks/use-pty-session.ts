@@ -1,6 +1,7 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { terminalRefusal } from './refusal-words';
+import { useOpeningNotice } from './use-opening-notice';
 import {
   DIRECT_WITHIN_MS,
   type DirectTerminal,
@@ -12,9 +13,12 @@ import {
 import {
   createHttpTerminal,
   dialEitherWay,
+  HostUpdating,
   initFrame,
   readFrame,
+  readTerminalStream,
   renewBeforeExpiry,
+  UPDATING_LONGEST_PAUSE_MS,
   restoreConnection,
 } from './pty-connection';
 
@@ -64,6 +68,8 @@ export interface UsePtySessionReturn {
   isConnected: boolean;
   /** Connection or API error, if any. */
   error: string | null;
+  /** Why a terminal that is still opening takes long, or null. */
+  waiting?: string | null;
   /** Send a command to the PTY session. */
   sendCommand: (command: string) => Promise<void>;
   /** Safely resize the remote PTY. */
@@ -181,6 +187,7 @@ export function usePtySession({
 }: UsePtySessionOptions): UsePtySessionReturn {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { waiting, opening, updating, settled } = useOpeningNotice();
 
   const sessionIdRef = useRef<string | null>(null);
   // Monotonic token bumped once per `connect()` call. Each cycle captures
@@ -209,7 +216,7 @@ export function usePtySession({
     incarnationId !== undefined || control !== undefined,
   );
   const connectStreamRef = useRef<((sessionId: string) => Promise<void>) | null>(null);
-  const restoreRef = useRef<(() => void) | null>(null);
+  const restoreRef = useRef<((longestPauseMs?: number) => void) | null>(null);
   const dialRef = useRef<(connectionId: string, gen: number) => Promise<boolean>>(
     async () => false,
   );
@@ -641,42 +648,9 @@ export function usePtySession({
         }
       }
 
-      const reader = streamRes.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split('\n\n');
-        buffer = frames.pop() ?? '';
-
-        for (const frame of frames) {
-          if (!frame.trim()) continue;
-          for (const line of frame.split('\n')) {
-            if (line.startsWith('data:')) {
-              const raw = line.slice(5).trim();
-              if (!raw) continue;
-              try {
-                const event = JSON.parse(raw);
-                if (event.type === 'data.stdout' || event.type === 'data.stderr') {
-                  const text = event.properties?.text ?? '';
-                  if (text && mountedRef.current) {
-                    onDataRef.current(text);
-                  }
-                }
-              } catch {
-                // Not JSON — forward raw (backwards compat with raw PTY streams)
-                if (mountedRef.current) {
-                  onDataRef.current(raw);
-                }
-              }
-            }
-          }
-        }
-      }
+      await readTerminalStream(streamRes.body, (text) => {
+        if (mountedRef.current) onDataRef.current(text);
+      });
 
       // Stream ended cleanly (server closed connection) — reconnect to existing session
       if (mountedRef.current) {
@@ -740,6 +714,7 @@ export function usePtySession({
       setError('Interactive terminal identity is incomplete');
       return;
     }
+    opening();
 
     try {
       // Reuse the caller-supplied stable id when present so the sidecar
@@ -821,12 +796,19 @@ export function usePtySession({
       await connectStream(sessionId);
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
-      if (mountedRef.current) {
+      if (!mountedRef.current || connectGenRef.current !== myGen) return;
+      if (err instanceof HostUpdating && providedConnectionId) {
+        updating();
+        sessionIdRef.current = providedConnectionId;
+        restoreRef.current?.(UPDATING_LONGEST_PAUSE_MS);
+      } else {
         const message = err instanceof Error ? err.message : 'Terminal connection failed';
         setError(message);
         transportReadyRef.current = false;
         setIsConnected(false);
       }
+    } finally {
+      if (connectGenRef.current === myGen) settled();
     }
   }, [
     apiUrl,
@@ -863,11 +845,12 @@ export function usePtySession({
     return connected;
   };
 
-  restoreRef.current = () => {
+  restoreRef.current = (longestPauseMs) => {
     const connectionId = sessionIdRef.current;
     if (!connectionId || !providedConnectionId) return void connect();
     let gen = 0;
     void restoreConnection({
+      longestPauseMs,
       attempt: async () => {
         cleanup(true);
         gen = ++connectGenRef.current;
@@ -1079,5 +1062,5 @@ export function usePtySession({
     };
   }, [enabled, connect, cleanup]);
 
-  return { isConnected, error, sendCommand, resizeTerminal, reconnect: connect };
+  return { isConnected, error, waiting, sendCommand, resizeTerminal, reconnect: connect };
 }

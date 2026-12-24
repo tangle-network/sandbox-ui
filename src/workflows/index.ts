@@ -70,6 +70,7 @@ export {
   type WorkflowTableProps,
   workflowNeed,
 } from "./workflow-table";
+export { providerLabel } from "./provider-label";
 export {
   describeWorkflowRun,
   describeWorkflowStart,

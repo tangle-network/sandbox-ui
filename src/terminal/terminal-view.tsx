@@ -68,7 +68,7 @@ const replayWindow = () => {
 };
 
 /** Covers a terminal that has no shell yet; a later drop leaves its screen. */
-function ConnectionState({ connected, error, retry }: { connected: boolean; error: string | null; retry: () => void }) {
+function ConnectionState({ connected, error, waiting, retry }: { connected: boolean; error: string | null; waiting?: string | null; retry: () => void }) {
   const [attached, setAttached] = useState(connected);
   if (connected && !attached) setAttached(true);
   if (connected && !error) return null;
@@ -91,7 +91,7 @@ function ConnectionState({ connected, error, retry }: { connected: boolean; erro
           </button>
         </div>
       ) : (
-        <p className="text-[13px] text-muted-foreground">Connecting to terminal…</p>
+        <p role="status" className="px-4 text-center text-[13px] text-muted-foreground">{waiting ?? 'Connecting to terminal…'}</p>
       )}
     </div>
   );
@@ -344,7 +344,7 @@ export default function TerminalView({
     direct,
     onReplay,
   });
-  const { isConnected, error, sendCommand, resizeTerminal, reconnect } =
+  const { isConnected, error, waiting, sendCommand, resizeTerminal, reconnect } =
     session ?? shellSession;
   const subscribeData = session?.subscribeData;
   const grid = session && isObserved(session) ? session.observedSize : undefined;
@@ -569,7 +569,7 @@ export default function TerminalView({
           : { backgroundColor: resolvedTheme.background }}
       />
 
-      <ConnectionState connected={isConnected} error={error} retry={reconnect} />
+      <ConnectionState connected={isConnected} error={error} waiting={waiting} retry={reconnect} />
     </div>
   );
 }

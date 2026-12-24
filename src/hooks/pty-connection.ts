@@ -11,6 +11,13 @@ import {
 } from '../terminal/dial';
 import { terminalRefusal } from './refusal-words';
 
+/** The box's host is updating: nothing was opened, and dialing again works once it is back. */
+export class HostUpdating extends Error {
+  constructor() {
+    super('The sandbox is restarting. Try again in a minute.');
+  }
+}
+
 /** How long a dropped connection is dialed again before the person is asked. */
 const RESTORE_FOR_MS = 10 * 60_000;
 const RESTORE_PAUSE_MS = 500;
@@ -161,7 +168,11 @@ export async function createHttpTerminal(
     credentials: 'include',
     body: JSON.stringify(grid),
   });
-  if (!res.ok) throw new Error(terminalRefusal(res.status));
+  if (!res.ok) {
+    const refused = await res.json().catch(() => null);
+    if (refused?.code === 'HOST_AGENT_RESTARTING') throw new HostUpdating();
+    throw new Error(terminalRefusal(res.status));
+  }
   const body = await res.json();
   const sessionId: string = body.data?.sessionId ?? body.sessionId;
   if (!sessionId) throw new Error('No sessionId in response');
@@ -227,5 +238,39 @@ export function readFrame(data: string | ArrayBuffer): Frame {
         type: 'broken',
         message: `Unknown terminal control frame: ${typeof type === 'string' ? type : '<missing type>'}`,
       };
+  }
+}
+
+/** Hands on what the HTTP stream of a terminal carries, until the server ends it. */
+export async function readTerminalStream(
+  body: ReadableStream<Uint8Array>,
+  onText: (text: string) => void,
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split('\n\n');
+    buffer = frames.pop() ?? '';
+    for (const line of frames.flatMap((frame) => frame.split('\n'))) {
+      const raw = line.startsWith('data:') ? line.slice(5).trim() : '';
+      if (!raw) continue;
+      let event = null;
+      try {
+        event = JSON.parse(raw);
+      } catch {
+        // Not JSON: an older stream sends the shell's output as it is.
+      }
+      if (event === null) {
+        onText(raw);
+        continue;
+      }
+      if (event.type !== 'data.stdout' && event.type !== 'data.stderr') continue;
+      const text = event.properties?.text;
+      if (text) onText(text);
+    }
   }
 }

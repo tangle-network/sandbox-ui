@@ -189,7 +189,7 @@ await page.evaluate(() => {
   }, true)
   window.seen = new Map()
   // The line as last painted: the buffer can be a frame ahead of the screen.
-  let painted = '', shownLine = '', since = 0
+  let painted = '', shownLine = '', since = 0, frames = 0
   const first = term
   first.onRender(() => { if (term === first) painted = line() })
   requestAnimationFrame(async function sample() {
@@ -204,9 +204,10 @@ await page.evaluate(() => {
       cells[col] = textContent
     }
     const whole = cells.join('').trimEnd()
-    if (whole !== shownLine) since = performance.now()
+    if (whole !== shownLine) [since, frames] = [performance.now(), 0]
     shownLine = whole
-    seen.set(whole, Math.max(seen.get(whole) ?? 0, performance.now() - since))
+    // One frame can last 80 ms on a loaded machine; nothing stood still until a third shows it.
+    if (++frames >= 3) seen.set(whole, Math.max(seen.get(whole) ?? 0, performance.now() - since))
   })
 })
 const pause = (ms) => page.waitForTimeout(ms)

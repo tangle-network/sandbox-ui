@@ -5,9 +5,19 @@
   --nw-ink: hsl(var(--foreground));
   --nw-muted: hsl(var(--muted-foreground));
   --nw-accent: hsl(var(--primary));
-  --nw-bad: hsl(var(--destructive));
+  --nw-ink-accent: var(--accent-text, var(--nw-accent));
+  /* A dark theme's danger text is close to white, and a refusal has to read as red. */
+  --nw-bad: oklch(from hsl(var(--destructive)) clamp(0, l, 0.76) max(c, 0.12) h);
+  --nw-red: oklch(from var(--nw-bad) clamp(0.5, l, 0.66) 0.18 h);
   --nw-fill: color-mix(in oklab, var(--nw-ink) 4%, var(--nw-surface));
-  --nw-flow: color-mix(in oklab, var(--nw-accent) 62%, var(--nw-surface));
+  /* In oklab this violet passes through blue on its way to white. */
+  --nw-flow: color-mix(in srgb, var(--nw-ink-accent) 42%, var(--nw-surface));
+  --nw-shut: color-mix(in oklab, var(--nw-red) 45%, var(--nw-surface));
+  --nw-wall: color-mix(in oklab, var(--nw-ink) 82%, var(--nw-surface));
+}
+/* Open has gates and hardly a wall. */
+:is(.nw, .nw-mini)[data-mode="open"] {
+  --nw-wall: color-mix(in oklab, var(--nw-ink) 26%, var(--nw-surface));
 }
 .nw {
   position: absolute;
@@ -16,30 +26,35 @@
   flex-direction: column;
   container-type: inline-size;
   font-size: 15px;
+  line-height: 1.3;
 }
-.nw-top {
+.nw-note {
   flex: none;
   margin: 0;
   padding: 14px 20px 6px;
   color: var(--nw-muted);
-  font-size: 14px;
   line-height: 1.45;
   text-wrap: pretty;
 }
 .nw-map {
   display: grid;
-  flex: 1;
-  grid-template-columns: 112px minmax(48px, 1fr) minmax(0, 440px);
+  flex: 0 1 auto;
+  grid-template-columns: 112px minmax(48px, 1fr) minmax(0, 480px);
   align-content: safe center;
   min-height: 0;
-  padding: 8px 20px;
+  max-height: 66%;
+  padding: 12px 20px;
   overflow: auto;
+}
+.nw-map[data-alone] {
+  flex: 1;
+  max-height: none;
 }
 .nw-box {
   position: sticky;
   /* On screen however long the list is, from its first row to its last. */
-  top: 40%;
-  bottom: 40%;
+  top: 34%;
+  bottom: 34%;
   display: grid;
   place-items: center;
   align-self: center;
@@ -53,33 +68,42 @@
 .nw-box b {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 14px;
   font-weight: 600;
-  line-height: 1.3;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+
+/* ---------- Lines, and the requests on them ---------- */
 .nw-wires {
+  position: relative;
   min-width: 0;
-  overflow: hidden;
+  pointer-events: none;
 }
 .nw-wires svg {
   display: block;
+  overflow: visible;
 }
 .nw-wires path {
   fill: none;
-  stroke: var(--nw-bad);
+  stroke: var(--nw-shut);
+  stroke-linecap: round;
   transition: stroke 0.2s;
 }
-.nw-wires path[data-on] {
+.nw-wires circle {
+  fill: var(--nw-flow);
+}
+.nw-wires [data-on] path {
   stroke: var(--nw-flow);
 }
-.nw path[data-new] {
-  stroke-dasharray: 3 6;
-  stroke-linecap: round;
+.nw-wires [data-lit] {
+  --nw-flow: var(--nw-ink-accent);
+  --nw-shut: var(--nw-red);
 }
-.nw[data-applying] path[data-new] {
+.nw-wires [data-new] path {
+  stroke-dasharray: 3 6;
+}
+.nw[data-applying] [data-new] path {
   animation: nw-go 1s linear infinite;
 }
 @keyframes nw-go {
@@ -87,21 +111,103 @@
     stroke-dashoffset: -18;
   }
 }
-.nw ul {
+.nw-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--nw-ink-accent);
+  fill: currentColor;
+  offset-path: var(--path);
+  offset-rotate: 0deg;
+  /* `scale` would stretch the path as well. */
+  animation: nw-pass 1s cubic-bezier(0.4, 0.1, 0.4, 1) both;
+}
+.nw-mark[data-stopped] {
+  animation: nw-stop 2.6s cubic-bezier(0.4, 0.1, 0.4, 1) both;
+}
+/* The cross a refused request turns into. */
+.nw-mark[data-stopped]::before,
+.nw-mark[data-stopped]::after {
+  content: "";
+  position: absolute;
+  inset: 5px 3px;
+  border-radius: 1px;
+  background: var(--nw-surface);
+  rotate: 45deg;
+  animation: nw-cross 2.6s step-end both;
+}
+.nw-mark[data-stopped]::after {
+  rotate: -45deg;
+}
+@keyframes nw-pass {
+  0% {
+    offset-distance: 0%;
+  }
+  80% {
+    offset-distance: 100%;
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes nw-stop {
+  0% {
+    offset-distance: 0%;
+  }
+  28% {
+    offset-distance: 100%;
+    color: var(--nw-ink-accent);
+    transform: none;
+  }
+  34%,
+  86% {
+    offset-distance: 100%;
+    color: var(--nw-red);
+    opacity: 1;
+    transform: scale(1.8);
+  }
+  100% {
+    offset-distance: 100%;
+    color: var(--nw-red);
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@keyframes nw-cross {
+  0% {
+    opacity: 0;
+  }
+  31%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* ---------- The wall ---------- */
+.nw-map ul {
   min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.nw li {
+.nw-map li {
   display: grid;
-  grid-template-columns: 14px 24px minmax(0, 1fr) auto;
+  grid-template-columns: 16px 48px minmax(0, 1fr) auto;
   align-items: center;
   height: var(--row);
+  border-radius: 10px;
 }
 .nw-gate {
   position: relative;
-  width: 14px;
+  width: 16px;
   height: var(--row);
   padding: 0;
   border: 0;
@@ -116,13 +222,17 @@
   position: absolute;
   inset: 0 -15px;
 }
+/* The wall above and below the doorway, each with its half of the gate. */
 .nw-gate i {
   position: absolute;
-  right: 2px;
-  left: 2px;
-  height: 50.5%;
-  background: color-mix(in oklab, var(--nw-ink) 78%, var(--nw-surface));
-  transition: height 0.22s cubic-bezier(0.3, 0.1, 0.2, 1);
+  right: 4px;
+  left: 4px;
+  height: calc(50% - 12px);
+  background: var(--nw-wall);
+  transition:
+    right 0.3s,
+    left 0.3s,
+    background 0.3s;
 }
 .nw-gate i:first-child {
   top: 0;
@@ -130,43 +240,64 @@
 .nw-gate i:last-child {
   bottom: 0;
 }
-.nw li:first-child .nw-gate i:first-child {
+.nw[data-mode="open"] .nw-gate i {
+  right: 6px;
+  left: 6px;
+}
+.nw[data-mode="blocked"] .nw-gate i {
+  right: 0;
+  left: 0;
+}
+.nw-map li:first-child .nw-gate i:first-child {
   border-radius: 4px 4px 0 0;
 }
-.nw li:last-child .nw-gate i:last-child {
+.nw-map li:last-child .nw-gate i:last-child {
   border-radius: 0 0 4px 4px;
 }
-.nw li[data-on] .nw-gate i {
-  height: 29%;
+.nw-gate i::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--nw-red);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 0.1, 0.2, 1),
+    background 0.35s;
 }
-.nw-gate:not(:disabled):hover i {
+.nw-gate i:first-child::after {
+  top: calc(100% - 2px);
+  transform-origin: 50% 3px;
+}
+.nw-gate i:last-child::after {
+  bottom: calc(100% - 2px);
+  transform-origin: 50% calc(100% - 3px);
+}
+.nw-map li:is([data-on], [data-rest]) .nw-gate i::after {
+  background: var(--nw-wall);
+}
+.nw-map li[data-on] .nw-gate i:first-child::after {
+  transform: rotate(-84deg);
+}
+.nw-map li[data-on] .nw-gate i:last-child::after {
+  transform: rotate(84deg);
+}
+.nw-gate:not(:disabled):hover i::after {
   background: var(--nw-accent);
-}
-.nw-out {
-  display: block;
-  background: var(--nw-flow);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  transition: transform 0.22s 0.08s;
-}
-.nw li[data-on] .nw-out {
-  transform: none;
-}
-.nw li[data-new] .nw-out {
-  opacity: 0.4;
 }
 .nw-host {
   display: grid;
+  grid-column: 3;
   min-width: 0;
-  padding: 0 12px;
-  line-height: 1.3;
+  padding: 0 12px 0 4px;
 }
 .nw-host b {
   font-weight: 500;
 }
 .nw-host small {
   color: var(--nw-muted);
-  font-size: 14px;
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
 }
 .nw-host :is(b, small) {
@@ -175,11 +306,14 @@
   white-space: nowrap;
 }
 .nw-host strong {
-  color: var(--accent-text, var(--nw-accent));
+  color: var(--nw-ink-accent);
   font-weight: 600;
 }
-.nw li:not([data-on]) .nw-host b {
+.nw-map li:not([data-on], [data-rest]) .nw-host b {
   color: var(--nw-bad);
+}
+.nw-map li[data-rest] .nw-host b {
+  color: var(--nw-muted);
 }
 .nw-fixed {
   display: grid;
@@ -187,6 +321,60 @@
   width: 68px;
   color: var(--nw-muted);
 }
+
+/* ---------- Recent requests ---------- */
+.nw-log {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 20px;
+  padding: 12px 0 8px;
+  overflow: auto;
+  border-top: 1px solid color-mix(in oklab, var(--nw-ink) 10%, var(--nw-surface));
+}
+.nw-log h3 {
+  margin: 0;
+  padding: 0 8px 6px;
+  font-size: inherit;
+  font-weight: 600;
+}
+.nw-log ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nw-log li {
+  display: grid;
+  grid-template-columns: minmax(88px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--nw-muted);
+}
+.nw-log time {
+  font-variant-numeric: tabular-nums;
+}
+.nw-log span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nw-log b {
+  color: var(--nw-ink);
+  font-weight: 500;
+}
+.nw-log em {
+  font-style: normal;
+}
+.nw-log [data-refused] :is(b, em) {
+  color: var(--nw-bad);
+}
+.nw-log li[data-lit] {
+  background: var(--nw-fill);
+}
+
+/* ---------- The rule ---------- */
 .nw-foot {
   display: flex;
   flex: none;
@@ -202,15 +390,11 @@
   min-width: 0;
   margin: 0;
   color: var(--nw-muted);
-  font-size: 14px;
   line-height: 1.45;
 }
 .nw-foot p b {
   color: var(--nw-ink);
   font-weight: 600;
-}
-.nw-foot p[data-failed] {
-  color: var(--nw-bad);
 }
 .nw-foot form {
   display: flex;
@@ -225,12 +409,22 @@
   align-items: center;
   gap: 8px;
 }
-.nw-bad {
+.nw-foot .nw-bad {
   flex: 1 0 100%;
-  margin: 0;
-  color: var(--nw-bad);
-  font-size: 14px;
 }
+.nw-foot :is(.nw-bad, [data-failed]) {
+  color: var(--nw-bad);
+}
+.nw-spin {
+  animation: nw-spin 1s linear infinite;
+}
+@keyframes nw-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- The thumbnail ---------- */
 .nw-mini {
   width: 100%;
   height: 100%;
@@ -240,52 +434,69 @@
 }
 .nw-mini path {
   fill: none;
-  stroke: var(--nw-bad);
-  stroke-width: 1.6;
+  stroke: var(--nw-shut);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
-.nw-mini [data-on] path {
+.nw-mini [data-on] .nw-mini-line {
   stroke: var(--nw-flow);
 }
-.nw-mini circle {
+.nw-mini [data-on] circle {
   fill: var(--nw-flow);
 }
-.nw-mini .nw-mini-wall,
-.nw-mini [data-on] .nw-mini-wall {
-  stroke: var(--nw-ink);
-  stroke-width: 3.4;
+.nw-mini .nw-mark {
+  r: 4px;
 }
-.nw-mini [data-on] .nw-mini-wall {
-  stroke-dasharray: 2 4.8;
+.nw-mini .nw-mini-wall {
+  stroke: var(--nw-wall);
+  stroke-width: 4;
+  stroke-linecap: butt;
 }
+.nw-mini .nw-mini-leaf {
+  stroke: var(--nw-red);
+  stroke-width: 3;
+}
+.nw-mini :is([data-on], [data-rest]) .nw-mini-leaf {
+  stroke: var(--nw-wall);
+}
+
 @container (max-width: 640px) {
   .nw-map {
-    grid-template-columns: 88px minmax(28px, 1fr) minmax(0, 360px);
-    padding: 8px 12px 8px 14px;
+    grid-template-columns: 88px minmax(48px, 1fr) minmax(0, 400px);
+    padding: 10px 12px 10px 14px;
   }
 }
 @container (max-width: 460px) {
-  .nw-top {
+  .nw-note {
     padding: 12px 14px 4px;
   }
   .nw-map {
-    grid-template-columns: 24px minmax(0, 1fr);
-    padding: 6px 8px 6px 0;
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 8px 8px 8px 0;
   }
   .nw-box {
     display: none;
   }
-  .nw li {
-    grid-template-columns: 14px 12px minmax(0, 1fr) auto;
+  .nw-map li {
+    grid-template-columns: 16px 24px minmax(0, 1fr) auto;
   }
   .nw-host {
-    padding: 0 4px 0 8px;
+    padding: 0 4px 0 2px;
+  }
+  .nw-log {
+    margin: 0 8px;
+  }
+  .nw-log li {
+    gap: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .nw * {
+  .nw *,
+  .nw *::after {
     transition: none !important;
   }
-  .nw path {
+  .nw [data-new] path,
+  .nw-spin {
     animation: none !important;
   }
 }

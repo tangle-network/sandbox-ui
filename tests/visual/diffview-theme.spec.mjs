@@ -12,8 +12,8 @@ const viewports = {
 
 for (const theme of ['light', 'dark']) {
   for (const [viewportName, viewport] of Object.entries(viewports)) {
-    test(`DiffView renderer follows ${theme} app theme on ${viewportName}`, async ({ page, baseURL }) => {
-      await openStory(page, `workbench-diffview--${theme}-theme`, theme, viewport, baseURL)
+    for (const story of [`${theme}-theme`, 'changed-line']) test(`DiffView ${story} follows ${theme} app theme on ${viewportName}`, async ({ page, baseURL }) => {
+      await openStory(page, `workbench-diffview--${story}`, theme, viewport, baseURL)
       await waitForDiffRender(page, 'retryDelay')
 
       const renderer = page.locator('[data-testid="diff-view"] diffs-container')
@@ -22,7 +22,7 @@ for (const theme of ['light', 'dark']) {
         return { background: style.backgroundColor, colorScheme: style.colorScheme }
       })
       expect(colors).toEqual({
-        background: theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(36, 41, 46)',
+        background: theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(6, 7, 13)',
         colorScheme: theme,
       })
     })

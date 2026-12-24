@@ -1,3 +1,7 @@
+## 12.1.10
+
+- A terminal opened while its sandbox's host updates says so and opens by itself when the host is back. It used to show "Connecting to terminal…" for up to half a minute, then an error with a button. A terminal that takes over 3 seconds to open says it is still connecting. `usePtySession` returns that text as `waiting`.
+
 ## 12.1.9
 
 - The harness picker names DeepSeek Harness, Goose and Qwen Code and shows their marks. It used to print their ids.

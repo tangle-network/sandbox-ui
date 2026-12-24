@@ -67,9 +67,22 @@ show('typing')
 `)
 await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist' } })
 
+/** While its host updates, a box refuses every dial and holds a create before it says why. */
+let updating = false
+/** The box was removed: a create is refused for good. */
+let removed = false
+let creates = 0
+const CREATE_HELD_MS = 4000
 const posted = []
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
+  if (updating && pathname === '/terminals') {
+    creates += 1
+    if (removed) return res.writeHead(404).end()
+    await new Promise((held) => setTimeout(held, CREATE_HELD_MS))
+    res.writeHead(503, { 'Content-Type': 'application/json' })
+    return res.end(JSON.stringify({ status: 'error', code: 'HOST_AGENT_RESTARTING' }))
+  }
   if (req.method === 'POST') {
     posted.push(pathname)
     let body = ''
@@ -98,7 +111,7 @@ const sockets = new WebSocketServer({
   server,
   verifyClient: ({ req }, accept) => {
     const [, first] = req.url.split('/')
-    setTimeout(() => accept(first !== 'gone', 503), first === 'terminals' ? HANDSHAKE_MS : 0)
+    setTimeout(() => accept(first !== 'gone' && !updating, 503), first === 'terminals' ? HANDSHAKE_MS : 0)
   },
   handleProtocols: () => 'tangle.terminal.v1',
 }).on('connection', (socket, request) => {
@@ -473,6 +486,34 @@ assert.deepEqual(connections.slice(-2), ['/host/terminals/cold/ws', '/terminals/
 
 results.newTerminalPromptMs.hostGone = await promptAt('far', '/gone')
 assert.deepEqual(connections.slice(-1), ['/terminals/far/ws'])
+
+// A terminal opened while its host updates says so, and opens by itself after.
+updating = true
+await page.evaluate(() => { window.term = undefined; show('updating') })
+const says = (text) => page.getByRole('status').filter({ hasText: text }).waitFor({ timeout: 8000 })
+const asked = Date.now()
+await says('Still connecting. The sandbox may be restarting.')
+results.slowOpenSaidMs = Date.now() - asked
+assert.ok(results.slowOpenSaidMs < 5000, `said after ${results.slowOpenSaidMs} ms`)
+await says('host is updating')
+await page.screenshot({ path: join(output, 'host-updating.png') })
+await pause(5000)
+updating = false
+const back = Date.now()
+await settled(() => window.term && line() === 'box$')
+results.openedAfterUpdateMs = Date.now() - back
+assert.ok(results.openedAfterUpdateMs < CREATE_HELD_MS + 5000, `opened after ${results.openedAfterUpdateMs} ms`)
+assert.equal(await page.getByRole('status').count(), 0)
+
+// A box that goes away during the update is not waited for.
+updating = true
+creates = 0
+await page.evaluate(() => { window.term = undefined; show('removed') })
+await says('host is updating')
+removed = true
+await page.getByText('This sandbox or session no longer exists.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
+await page.getByRole('button', { name: 'Retry connection' }).waitFor()
+assert.ok(creates >= 2, 'the box was asked again')
 
 await context.close()
 await browser.close()

@@ -23,6 +23,9 @@ const MAX_PROMPTS = 16;
 /** Lines a prompt must have echoed on before its next one is drawn unseen. A
  *  script can ask for a secret with words it asked something else with. */
 const SEEN_LINES = 2;
+/** Letters the box must answer in a row, in place, before it has caught up with
+ *  keys no guess was made for: one letter can match a key sent before it. */
+const CAUGHT_UP = 3;
 
 /** One key's effect: `char` lands in `col` and the cursor ends in `cursor`. */
 interface Guess {
@@ -48,10 +51,14 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
   let echoing = false;
   /** A key with an unknown effect was sent; its guesses stay until the box answers. */
   let closed = false;
-  /** Keys went out unguessed, so the box's cursor is behind by an unknown amount. */
+  /** Keys went out unguessed, so the box's cursor is behind by an unknown amount
+   *  and nothing is drawn: until it answers CAUGHT_UP letters, or typing pauses. */
   let behind = false;
+  let inPlace = 0;
+  let keyAt = 0;
   let disputed = false;
   let roundTrip = 0;
+  let fastest = 0;
   let drawn = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -67,7 +74,13 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
   };
   const lineAt = (row: number) => term.buffer.active.getLine(row);
 
+  const loseTrack = () => {
+    behind = true;
+    inPlace = 0;
+  };
+
   const forget = () => {
+    if (guesses.length) loseTrack();
     guesses.length = 0;
     echoing = closed = disputed = false;
     clearTimeout(timer);
@@ -75,7 +88,12 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     draw();
   };
 
-  /** How many guesses the box has answered: -1 when its screen contradicts them. */
+  /**
+   * How many guesses the box has answered: -1 when its screen contradicts them.
+   * A delete brings the cursor back to where it was, so one screen can fit
+   * several counts. The first is right or behind, and draws the same; a later one
+   * would forget a key still on its way and draw the next one in the wrong place.
+   */
   const confirmed = () => {
     const at = cursor();
     if (at.buffer !== origin.buffer) return -1;
@@ -86,9 +104,12 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     };
     // The key that closed the line moved on; the line it left shows the guesses.
     if (at.row !== origin.row) return closed && holds(guesses.length) ? guesses.length : -1;
-    for (let count = guesses.length; count > 0; count -= 1)
+    const overdue = performance.now() - GIVE_UP_MS;
+    const least = guesses.filter(({ typedAt }) => typedAt <= overdue).length;
+    if (!least && at.col === origin.col) return 0;
+    for (let count = Math.max(least, 1); count <= guesses.length; count += 1)
       if (guesses[count - 1]?.cursor === at.col && holds(count)) return count;
-    return at.col === origin.col ? 0 : -1;
+    return -1;
   };
 
   const settle = () => {
@@ -102,11 +123,18 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     if (count > 0) {
       const last = guesses.splice(0, count).at(-1) as Guess;
       const taken = performance.now() - last.typedAt;
-      roundTrip = roundTrip ? roundTrip * 0.8 + taken * 0.2 : taken;
       origin.col = last.cursor;
-      echoing = true;
-      behind = false;
-      if (origin.before.trim() && !counted) {
+      inPlace += count;
+      // No answer beats the network: a faster one is to a key sent before.
+      if (!closed && inPlace >= CAUGHT_UP && taken >= fastest) behind = false;
+      // What a closed line still holds was typed before the box fell behind.
+      const sure = closed || !behind;
+      if (sure) {
+        echoing = true;
+        roundTrip = roundTrip ? roundTrip * 0.8 + taken * 0.2 : taken;
+        fastest = Math.min(fastest || taken, taken);
+      }
+      if (sure && origin.before.trim() && !counted) {
         counted = true;
         const lines = prompts.get(origin.before) ?? 0;
         prompts.delete(origin.before);
@@ -114,7 +142,10 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
         if (prompts.size > MAX_PROMPTS) prompts.delete(prompts.keys().next().value as string);
       }
     }
-    if (closed && !guesses.length) echoing = closed = false;
+    if (closed && !guesses.length) {
+      echoing = closed = false;
+      inPlace = 0;
+    }
     recheck(GIVE_UP_MS);
   };
 
@@ -124,9 +155,8 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     if (!guesses.length) return;
     timer = setTimeout(() => {
       const count = confirmed();
-      const oldest = guesses[0]?.typedAt ?? 0;
       if (count > 0) settle();
-      else if (count < 0 || performance.now() - oldest >= GIVE_UP_MS) {
+      else if (count < 0) {
         // This prompt did not echo after all, so its next one is not trusted.
         prompts.delete(origin.before);
         forget();
@@ -137,11 +167,11 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
   }
 
   const typed = (data: string) => {
+    const typedAt = performance.now();
+    if (typedAt - keyAt > (roundTrip * 2 || GIVE_UP_MS) && !guesses.length) behind = false;
+    keyAt = typedAt;
     if (data === "\r") counted = false;
-    if (closed) {
-      behind = data !== "\r";
-      return;
-    }
+    if (closed) return loseTrack();
     const last = guesses.at(-1);
     const from = cursor();
     const row = last ? origin.row : from.row;
@@ -161,15 +191,13 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
       if (!behind && (prompts.get(before) ?? 0) >= SEEN_LINES) echoing = true;
     }
 
-    const typedAt = performance.now();
     if (guessable && isPrintable(data) && col < term.cols - 1) {
       guesses.push({ col, char: data, cursor: col + 1, typedAt });
     } else if (guessable && data === BACKSPACE && echoing && col > origin.start) {
       guesses.push({ col: col - 1, char: " ", cursor: col - 1, typedAt });
     } else {
       closed = true;
-      behind = data !== "\r";
-      return;
+      return loseTrack();
     }
     if (!timer) recheck(GIVE_UP_MS);
     draw();

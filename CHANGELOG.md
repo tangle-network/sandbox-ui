@@ -1,3 +1,10 @@
+## 12.1.6
+
+- Letters typed after a delete are drawn where the box puts them. A delete brings the cursor back over the same text, and the terminal took that screen for a later key than the one it answered, so `abxx`, two deletes and `c` showed `abxc` for a moment.
+- After keys whose effect the terminal cannot know, nothing is drawn ahead until the box has caught up.
+- Input typed while a terminal connection closes waits for the next connection. It was sent over HTTP beside it, so letters could arrive twice, out of order or not at all.
+- A program's old question, replayed after a reconnect, is no longer answered into the shell when the page is slow to read the replay.
+
 ## 12.1.5
 
 - `TraceWorkspace` takes `messages`: what the agents said to each other, live or recorded. The list stands beside the timeline and the graph, and the graph draws each message as it is sent. An agent's conversation takes the list's place while it is open.

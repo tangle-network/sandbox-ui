@@ -36,28 +36,34 @@ function decodeCopy(data: string): string | null {
  *  attributes, a mode, the cursor's place. No key sends one of these. */
 const ANSWER = /^\x1b(?:[\]P]|\[(?:[?>=]?[\d;]*[cn]|\??\d+;\d+R|\??[\d;]*\$y|[\d;]*t))/;
 /** Output that pauses this long has reached what the box sends live. */
-const REPLAY_PAUSE_MS = 200;
+const REPLAY_PAUSE_MS = 400;
 /** A program that never pauses gets its answers again after this. */
 const REPLAY_AT_MOST_MS = 5_000;
 
 /**
  * The time in which output is the box repeating what a terminal already showed.
  * A program's old question, replayed, was answered when it was asked: a second
- * answer would arrive as text at whatever reads the shell now.
+ * answer would arrive as text at whatever reads the shell now. The terminal
+ * answers as it parses, which a busy page does long after the bytes arrive.
  */
 const replayWindow = () => {
   let until = 0;
   let atMost = 0;
+  let parsing = 0;
   return {
     open() {
       until = performance.now() + REPLAY_PAUSE_MS;
       atMost = performance.now() + REPLAY_AT_MOST_MS;
     },
-    extend() {
+    /** Output arrived; call `parsed` once the terminal has read it. */
+    arrived(parsed: (act: () => void) => void) {
       const now = performance.now();
-      if (now < until) until = Math.min(now + REPLAY_PAUSE_MS, atMost);
+      if (now >= until) return;
+      until = Math.min(now + REPLAY_PAUSE_MS, atMost);
+      parsing += 1;
+      parsed(() => { parsing -= 1; });
     },
-    answers: (data: string) => performance.now() < until && ANSWER.test(data),
+    answers: (data: string) => parsing > 0 && ANSWER.test(data),
   };
 };
 
@@ -322,8 +328,8 @@ export default function TerminalView({
     writer.current?.enqueue("\x1bc");
   }, []);
   const onData = useCallback((data: string, grid?: Grid) => {
-    replay.current.extend();
     writer.current?.enqueue(data, grid);
+    replay.current.arrived((act) => (termRef.current ? termRef.current.write("", act) : act()));
   }, []);
 
   const usesCallerSession = session !== undefined;

@@ -106,10 +106,11 @@ const sockets = new WebSocketServer({
   connections.push(pathname)
   const id = pathname.split('/').at(-2)
   let shell
-  let due = 0
+  // In order, as a connection delivers: two timers due together may swap.
+  let last = Promise.resolve()
   const later = (act) => {
-    due = Math.max(due, performance.now() + LINK_MS + Math.random() * uneven)
-    setTimeout(() => socket.readyState === 1 && act(), due - performance.now())
+    const arrived = new Promise((next) => setTimeout(next, LINK_MS + Math.random() * uneven))
+    last = last.then(() => arrived).then(() => socket.readyState === 1 && act())
   }
   const send = (line) => later(() => socket.send(Buffer.from(line, 'base64')))
   const start = () => {

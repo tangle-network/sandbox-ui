@@ -172,7 +172,7 @@ await page.evaluate(() => {
       else if (performance.now() - at < 2000) requestAnimationFrame(look)
     })
   }, true)
-  window.seen = new Set()
+  window.seen = new Map()
   requestAnimationFrame(function sample() {
     const ahead = layer()
     drawn += ahead?.textContent ?? ''
@@ -182,7 +182,7 @@ await page.evaluate(() => {
       while (cells.length < col) cells.push(' ')
       cells[col] = textContent
     }
-    seen.add(cells.join('').trimEnd())
+    seen.set(cells.join('').trimEnd(), line())
     requestAnimationFrame(sample)
   })
 })
@@ -196,14 +196,16 @@ const settled = async (check) => {
 }
 const type = (text) => page.keyboard.type(text, { delay: 70 })
 const boxLine = () => page.evaluate(() => line())
-/** Lines a person saw at the prompt that none of these keys makes. */
+/** Lines a person saw at the prompt that none of these keys makes, where the
+ *  box's own line was one of them: a shell can redraw a line in two writes. */
 const wrongLines = async (keys, act) => {
   const may = ['']
   for (const key of keys) may.push(key === '\b' ? may.at(-1).slice(0, -1) : may.at(-1) + key)
   await page.evaluate(() => { seen.clear() })
   await act()
-  const lines = await page.evaluate(() => [...seen])
-  return lines.filter((line) => line.startsWith('box$') && !may.some((text) => `box$ ${text}`.trimEnd() === line))
+  const made = (line) => may.some((text) => `box$ ${text}`.trimEnd() === line)
+  const lines = await page.evaluate(() => [...seen].map(([both, own]) => ({ both, own })))
+  return lines.filter(({ both, own }) => made(own) && !made(both))
 }
 const results = {}
 

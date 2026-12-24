@@ -21,8 +21,14 @@ export class NotAnswering extends Error {
     super(message);
   }
 }
-/** What a proxy answers for a box it cannot reach. */
-const UNREACHED = new Set([502, 503, 504]);
+/**
+ * Whether the box may answer the same request later: the proxies answer these
+ * for one they cannot reach. Any other refusal is final (no access, no such
+ * sandbox, a stopped one), and so is a host that is gone, whose sandbox only
+ * its owner can resume.
+ */
+const mayAnswerLater = (status: number, code?: string) =>
+  [502, 503, 504].includes(status) && code !== 'HOST_LOST';
 
 /** How long a dropped connection is dialed again before the person is asked. */
 const RESTORE_FOR_MS = 10 * 60_000;
@@ -180,8 +186,8 @@ export async function createHttpTerminal(
     const refused = await res.json().catch(() => null);
     if (refused?.code === 'HOST_AGENT_RESTARTING')
       throw new NotAnswering('The sandbox is restarting. Try again in a minute.', true);
-    const words = terminalRefusal(res.status);
-    throw UNREACHED.has(res.status) ? new NotAnswering(words) : new Error(words);
+    const words = terminalRefusal(res.status, refused?.code);
+    throw mayAnswerLater(res.status, refused?.code) ? new NotAnswering(words) : new Error(words);
   }
   const body = await res.json();
   const sessionId: string = body.data?.sessionId ?? body.sessionId;

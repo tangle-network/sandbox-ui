@@ -71,8 +71,8 @@ await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist'
 let updating = false
 /** The box is not reached: the proxies answer for it, and name no reason. */
 let unreached = false
-/** The box was removed: a create is refused for good. */
-let removed = false
+/** A create is refused for good, by this status and code. */
+let refusal
 let creates = 0
 const CREATE_HELD_MS = 4000
 const posted = []
@@ -80,7 +80,7 @@ const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
   if (updating && pathname === '/terminals') {
     creates += 1
-    if (removed) return res.writeHead(404).end()
+    if (refusal) return res.writeHead(refusal.status).end(JSON.stringify({ code: refusal.code }))
     if (unreached) return res.writeHead(creates === 1 ? 502 : 503).end()
     await new Promise((held) => setTimeout(held, CREATE_HELD_MS))
     res.writeHead(503, { 'Content-Type': 'application/json' })
@@ -531,10 +531,25 @@ updating = true
 creates = 0
 await page.evaluate(() => { window.term = undefined; show('removed') })
 await says('host is updating')
-removed = true
+refusal = { status: 404 }
 await page.getByText('This sandbox or session no longer exists.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
 await page.getByRole('button', { name: 'Retry connection' }).waitFor()
 assert.ok(creates >= 2, 'the box was asked again')
+
+// What waiting cannot change is said at once, and not asked again.
+for (const [answer, words] of [
+  [{ status: 403 }, 'Your access to this sandbox ended. Reload the page.'],
+  [{ status: 404, code: 'SANDBOX_NOT_FOUND' }, 'This sandbox no longer exists.'],
+  [{ status: 503, code: 'HOST_LOST' }, 'The machine that ran this sandbox stopped answering.'],
+]) {
+  refusal = answer
+  creates = 0
+  await page.evaluate((id) => { window.term = undefined; show(id) }, `final-${answer.status}`)
+  await page.getByText(words).waitFor({ timeout: 5000 })
+  await page.getByRole('button', { name: 'Retry connection' }).waitFor()
+  await pause(4000)
+  assert.equal(creates, 1, `asked again after ${JSON.stringify(answer)}`)
+}
 
 await context.close()
 await browser.close()

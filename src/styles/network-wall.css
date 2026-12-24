@@ -1,0 +1,291 @@
+/* NetworkWall and its thumbnail. Every colour comes from the theme's own tokens. */
+.nw,
+.nw-mini {
+  --nw-surface: hsl(var(--card));
+  --nw-ink: hsl(var(--foreground));
+  --nw-muted: hsl(var(--muted-foreground));
+  --nw-accent: hsl(var(--primary));
+  --nw-bad: hsl(var(--destructive));
+  --nw-fill: color-mix(in oklab, var(--nw-ink) 4%, var(--nw-surface));
+  --nw-flow: color-mix(in oklab, var(--nw-accent) 62%, var(--nw-surface));
+}
+.nw {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  font-size: 15px;
+}
+.nw-top {
+  flex: none;
+  margin: 0;
+  padding: 14px 20px 6px;
+  color: var(--nw-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.nw-map {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 112px minmax(48px, 1fr) minmax(0, 440px);
+  align-content: safe center;
+  min-height: 0;
+  padding: 8px 20px;
+  overflow: auto;
+}
+.nw-box {
+  position: sticky;
+  /* On screen however long the list is, from its first row to its last. */
+  top: 40%;
+  bottom: 40%;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  min-height: 80px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  background: var(--nw-accent);
+  color: hsl(var(--primary-foreground));
+  text-align: center;
+}
+.nw-box b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.nw-wires {
+  min-width: 0;
+  overflow: hidden;
+}
+.nw-wires svg {
+  display: block;
+}
+.nw-wires path {
+  fill: none;
+  stroke: var(--nw-bad);
+  transition: stroke 0.2s;
+}
+.nw-wires path[data-on] {
+  stroke: var(--nw-flow);
+}
+.nw path[data-new] {
+  stroke-dasharray: 3 6;
+  stroke-linecap: round;
+}
+.nw[data-applying] path[data-new] {
+  animation: nw-go 1s linear infinite;
+}
+@keyframes nw-go {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+.nw ul {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nw li {
+  display: grid;
+  grid-template-columns: 14px 24px minmax(0, 1fr) auto;
+  align-items: center;
+  height: var(--row);
+}
+.nw-gate {
+  position: relative;
+  width: 14px;
+  height: var(--row);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.nw-gate:disabled {
+  cursor: default;
+}
+.nw-gate::before {
+  content: "";
+  position: absolute;
+  inset: 0 -15px;
+}
+.nw-gate i {
+  position: absolute;
+  right: 2px;
+  left: 2px;
+  height: 50.5%;
+  background: color-mix(in oklab, var(--nw-ink) 78%, var(--nw-surface));
+  transition: height 0.22s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+.nw-gate i:first-child {
+  top: 0;
+}
+.nw-gate i:last-child {
+  bottom: 0;
+}
+.nw li:first-child .nw-gate i:first-child {
+  border-radius: 4px 4px 0 0;
+}
+.nw li:last-child .nw-gate i:last-child {
+  border-radius: 0 0 4px 4px;
+}
+.nw li[data-on] .nw-gate i {
+  height: 29%;
+}
+.nw-gate:not(:disabled):hover i {
+  background: var(--nw-accent);
+}
+.nw-out {
+  display: block;
+  background: var(--nw-flow);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.22s 0.08s;
+}
+.nw li[data-on] .nw-out {
+  transform: none;
+}
+.nw li[data-new] .nw-out {
+  opacity: 0.4;
+}
+.nw-host {
+  display: grid;
+  min-width: 0;
+  padding: 0 12px;
+  line-height: 1.3;
+}
+.nw-host b {
+  font-weight: 500;
+}
+.nw-host small {
+  color: var(--nw-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.nw-host :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nw-host strong {
+  color: var(--accent-text, var(--nw-accent));
+  font-weight: 600;
+}
+.nw li:not([data-on]) .nw-host b {
+  color: var(--nw-bad);
+}
+.nw-fixed {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  color: var(--nw-muted);
+}
+.nw-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  background: var(--nw-fill);
+}
+.nw-foot p {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  color: var(--nw-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.nw-foot p b {
+  color: var(--nw-ink);
+  font-weight: 600;
+}
+.nw-foot p[data-failed] {
+  color: var(--nw-bad);
+}
+.nw-foot form {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.nw-apply {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: 8px;
+}
+.nw-bad {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--nw-bad);
+  font-size: 14px;
+}
+.nw-mini {
+  width: 100%;
+  height: 100%;
+}
+.nw-mini rect {
+  fill: var(--nw-accent);
+}
+.nw-mini path {
+  fill: none;
+  stroke: var(--nw-bad);
+  stroke-width: 1.6;
+}
+.nw-mini [data-on] path {
+  stroke: var(--nw-flow);
+}
+.nw-mini circle {
+  fill: var(--nw-flow);
+}
+.nw-mini .nw-mini-wall,
+.nw-mini [data-on] .nw-mini-wall {
+  stroke: var(--nw-ink);
+  stroke-width: 3.4;
+}
+.nw-mini [data-on] .nw-mini-wall {
+  stroke-dasharray: 2 4.8;
+}
+@container (max-width: 640px) {
+  .nw-map {
+    grid-template-columns: 88px minmax(28px, 1fr) minmax(0, 360px);
+    padding: 8px 12px 8px 14px;
+  }
+}
+@container (max-width: 460px) {
+  .nw-top {
+    padding: 12px 14px 4px;
+  }
+  .nw-map {
+    grid-template-columns: 24px minmax(0, 1fr);
+    padding: 6px 8px 6px 0;
+  }
+  .nw-box {
+    display: none;
+  }
+  .nw li {
+    grid-template-columns: 14px 12px minmax(0, 1fr) auto;
+  }
+  .nw-host {
+    padding: 0 4px 0 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nw * {
+    transition: none !important;
+  }
+  .nw path {
+    animation: none !important;
+  }
+}

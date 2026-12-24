@@ -1,3 +1,7 @@
+## 12.1.9
+
+- `NetworkWall` draws what a sandbox can reach: the sandbox, a wall, and each host it asked for, with a gate that opens or closes it. A change is drawn first and takes effect when it is applied. `NetworkWallMini` is the same picture at thumbnail size. Both come from `/workbench`, take plain data, and ask your app which hosts a policy lets through (`covers`), so the picture agrees with the proxy that enforces it.
+
 ## 12.1.8
 
 - An app loads only the parts of this package it uses. `package.json` now lists the files that act when they are imported (stylesheets and the ready-made viewers), so a bundler can leave the rest out. Importing one component used to bring in the terminal, the workflow reader and more: a page that takes only `ShellHeader` from the package root now loads 250 kB of script, not 866 kB. If your app set `moduleSideEffects` for this package in its bundler, remove that.

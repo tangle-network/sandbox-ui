@@ -60,8 +60,17 @@
 }
 .wft-row :is(h3, p) {
   overflow: hidden;
+}
+.wft-row h3 {
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Two lines of any one thing, so no text makes a row as tall as a page. */
+.wft-row p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 .wft-what p,
 .wft-start p + p,
@@ -108,8 +117,12 @@
   );
   --wft-look: var(--wft-calm);
 }
+/* The theme's dark red is made for words. On a bar five pixels wide it is pink. */
 .wft-mark[data-look="failed"] {
-  --wft-look: var(--surface-danger-text, hsl(var(--destructive)));
+  --wft-look: light-dark(
+    var(--surface-danger-text, hsl(var(--destructive))),
+    #f0625f
+  );
 }
 .wft-mark[data-look="waiting"] {
   --wft-look: light-dark(#f6bd4b, #eeb03c);
@@ -176,6 +189,9 @@
   grid-column: 1 / -1;
   margin-top: 8px;
 }
+.wft-row > .wft-need > p {
+  -webkit-line-clamp: 3;
+}
 .wft-need > p {
   position: relative;
   flex: 1 1 320px;
@@ -183,7 +199,6 @@
   margin: 0;
   padding-left: 18px;
   text-wrap: pretty;
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 .wft-need > p::before {
@@ -261,8 +276,8 @@
   .wft-row:not(.wft-run) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .wft-row :is(.wft-what p, .wft-start p) {
-    white-space: normal;
+  .wft-what p {
+    -webkit-line-clamp: 3;
   }
   .wft-tools {
     grid-row: 1;
@@ -300,6 +315,5 @@
     grid-row: 2;
     grid-column: 1 / -1;
     padding-left: 18px;
-    white-space: normal;
   }
 }

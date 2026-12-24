@@ -259,6 +259,14 @@ export const Extremes: Story = {
         workflow("many-answers", "Pick a colour for the poster", {
           recentRuns: runs("many", "w", { ago: HOUR, every: 1, took: 1 }),
         }),
+        // It waits for a time, so nobody has to do anything.
+        workflow("send-on-friday", "Write the letter, then send it on Friday", {
+          recentRuns: runs("friday", "wff", {
+            ago: 0.5 * HOUR,
+            every: 168 * HOUR,
+            took: 5 * MINUTE,
+          }),
+        }),
         ...Array.from({ length: 15 }, (_, index) =>
           workflow(`report-${index + 1}`, "Count yesterday's orders", {
             triggers: [schedule("0 7 * * *", 14)],
@@ -277,6 +285,13 @@ export const Extremes: Story = {
           runId: "many-0",
           title: "Which colour?",
           options: ["red", "blue", "green", "yellow"],
+        },
+        {
+          id: "q3",
+          workflowId: "many-answers",
+          runId: "many-1",
+          title: "Which size?",
+          options: ["small", "large"],
         },
       ]}
     />

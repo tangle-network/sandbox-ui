@@ -52,8 +52,14 @@ export interface WorkflowQuestion {
 
 /** What a workflow needs from a person. */
 export type WorkflowNeed =
-  | { kind: "question"; runId: string; text: string; question: WorkflowQuestion }
-  | { kind: "waiting"; runId: string; text: string }
+  | {
+      kind: "question";
+      runId: string;
+      text: string;
+      question: WorkflowQuestion;
+      /** Questions that come after this one. */
+      more: number;
+    }
   | { kind: "broken"; text: string }
   | { kind: "failed"; runId: string; text: string };
 
@@ -70,27 +76,25 @@ export type WorkflowLink = ComponentType<{
 const PlainLink: WorkflowLink = (props) => <a {...props} />;
 
 /**
- * What a workflow needs from a person, if anything. A failed run needs somebody
- * only while the workflow is on: switching it off settles that.
+ * What a workflow needs from a person, if anything. Its first question comes
+ * before anything else, so put the one that cannot wait first. A run can also
+ * wait for a time or an event, and that asks nothing of anybody. A failed run
+ * needs somebody only while the workflow is on: switching it off settles that.
  */
 export function workflowNeed(
   workflow: WorkflowTableItem,
-  question?: WorkflowQuestion,
+  questions: readonly WorkflowQuestion[] = [],
 ): WorkflowNeed | null {
+  const [question] = questions;
   if (question)
     return {
       kind: "question",
       runId: question.runId,
       text: question.title,
       question,
+      more: questions.length - 1,
     };
   const { lastRun } = workflow;
-  if (lastRun?.status === "waiting")
-    return {
-      kind: "waiting",
-      runId: lastRun.id,
-      text: "A run is waiting for your answer.",
-    };
   if (!workflow.enabled) return null;
   const problem = workflow.validationErrors?.[0];
   if (problem)
@@ -174,7 +178,7 @@ export function WorkflowRunBars({
 
 export interface WorkflowTableProps {
   workflows: readonly WorkflowTableItem[];
-  /** Questions that runs are waiting on, across these workflows. */
+  /** Questions that runs are waiting on, across these workflows, the most pressing first. */
   questions?: readonly WorkflowQuestion[];
   /** The time to count from. The host moves it on, so every row says the same moment. */
   nowMs: number;
@@ -230,7 +234,9 @@ export function WorkflowTable({
 }: WorkflowTableProps) {
   const base = useId();
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const asked = new Map(questions.map((each) => [each.workflowId, each]));
+  const asked = new Map<string, WorkflowQuestion[]>();
+  for (const each of questions)
+    asked.set(each.workflowId, [...(asked.get(each.workflowId) ?? []), each]);
   const wanted = find.trim().toLowerCase();
   const rows = workflows
     .map((workflow) => {
@@ -349,10 +355,10 @@ function WorkflowRow({
             {name}
           </Link>
         </h3>
-        {purpose && <p title={purpose}>{purpose}</p>}
+        {purpose && <p>{purpose}</p>}
       </div>
       <div className="wft-start">
-        <p title={start.written ?? start.text}>
+        <p>
           <span className="sr-only">Starts: </span>
           {start.text}
         </p>
@@ -430,6 +436,12 @@ export function WorkflowNeedLine({
     <div className="wft-need">
       <p className="wft-mark" data-look="waiting">
         {need.text}
+        {need.kind === "question" && need.more > 0 && (
+          <span>
+            {" "}
+            {need.more} more question{need.more === 1 ? "" : "s"} after this one.
+          </span>
+        )}
       </p>
       <div className="wft-act">
         {answers?.map((option) => (
@@ -444,13 +456,11 @@ export function WorkflowNeedLine({
             <span className="truncate">{sentenceCase(option)}</span>
           </Button>
         ))}
-        {(need.kind === "question" || need.kind === "waiting") &&
-          !answers &&
-          runHref && (
-            <Button asChild>
-              <Link href={runHref(need.runId)}>Answer</Link>
-            </Button>
-          )}
+        {need.kind === "question" && !answers && runHref && (
+          <Button asChild variant="outline">
+            <Link href={runHref(need.runId)}>Answer</Link>
+          </Button>
+        )}
         {need.kind === "failed" && onRunAgain && (
           <Button
             variant="outline"
@@ -506,7 +516,7 @@ export function WorkflowRunList({
               <p className="wft-why">
                 {run.status === "failed" && explainWorkflowError(run.error ?? "")}
               </p>
-              <p title={new Date(at).toLocaleString()}>{sayAgo(at, nowMs)}</p>
+              <p>{sayAgo(at, nowMs)}</p>
               <p>{length !== null && sayDuration(length)}</p>
             </li>
           );

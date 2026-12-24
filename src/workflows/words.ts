@@ -173,13 +173,15 @@ export function sayDuration(ms: number): string {
   const count = (value: number, unit: string) =>
     `${value} ${unit}${value === 1 ? "" : "s"}`;
   if (ms < SECOND) return "under a second";
-  if (ms < MINUTE) return count(Math.round(ms / SECOND), "second");
-  if (ms < HOUR) return count(Math.round(ms / MINUTE), "minute");
-  const hours = Math.floor(ms / HOUR);
-  const minutes = Math.round((ms % HOUR) / MINUTE);
-  return minutes === 0 || hours >= 10
+  // Rounded before it is split, so 59.6 minutes is an hour and never "60 minutes".
+  const seconds = Math.round(ms / SECOND);
+  if (seconds < 60) return count(seconds, "second");
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return count(minutes, "minute");
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 || hours >= 10
     ? count(hours, "hour")
-    : `${count(hours, "hour")} ${count(minutes, "minute")}`;
+    : `${count(hours, "hour")} ${count(minutes % 60, "minute")}`;
 }
 
 /** When a workflow starts next: "Next in 14 hours", or why it will not. Empty when nothing sets a time. */
@@ -207,7 +209,7 @@ export interface WorkflowRunFacts {
   completedAt?: string | null;
 }
 
-/** How a run looks: over well, over badly, waiting for a person, at work, or stopped. */
+/** How a run looks: over well, over badly, waiting, at work, or stopped. */
 export type WorkflowRunLook = "done" | "failed" | "waiting" | "working" | "stopped";
 
 const RUN_LOOK: Readonly<Record<string, WorkflowRunLook>> = {
@@ -226,7 +228,8 @@ export function workflowRunLook(status: string): WorkflowRunLook {
 const RUN_WORDS: Readonly<Record<string, string>> = {
   succeeded: "Finished",
   failed: "Failed",
-  waiting: "Waiting for you",
+  // For a time, an event, another workflow or a person: only its question says which.
+  waiting: "Waiting",
   running: "Running",
   queued: "Waiting to start",
   cancelled: "Cancelled",
@@ -260,10 +263,11 @@ export function describeWorkflowRun(
   const length = workflowRunLength(run, nowMs);
   if (run.status === "running")
     return length === null ? word : `${word} for ${sayDuration(length)}`;
+  // Not over, and nothing recorded when the wait began.
+  if (run.status === "waiting" || run.status === "queued") return word;
   const when = sayAgo(run.completedAt ?? run.createdAt, nowMs);
   const text = when ? `${word} ${when}` : word;
-  if (length === null || run.status === "waiting") return text;
-  return `${text}, after ${sayDuration(length)}`;
+  return length === null ? text : `${text}, after ${sayDuration(length)}`;
 }
 
 // ---------- Failures ----------
@@ -301,19 +305,19 @@ const CAUSES: Readonly<Record<string, string>> = {
   aborted: "It was stopped.",
 };
 
-/** Whole messages that name our machinery and not what happened to the person's work. */
+/**
+ * Whole messages that name our machinery and not what happened to the person's
+ * work. Each pattern takes the message to its end, so no code is left behind.
+ */
 const MESSAGES: readonly (readonly [RegExp, string])[] = [
   [
-    /^worker lease expired\b/i,
+    /^worker lease expired\b.*$/is,
     "Our server stopped partway through. The run was not repeated, so nothing was done twice.",
   ],
-  [
-    /^decision timed out\b/i,
-    "Nobody answered its question in time.",
-  ],
+  [/^decision timed out\b.*$/is, "Nobody answered its question in time."],
   [/^(run cancelled|cancelled by the owner)$/i, "It was cancelled."],
   [
-    /^CYCLE_BUDGET_EXCEEDED\b/,
+    /^CYCLE_BUDGET_EXCEEDED\b.*$/s,
     "It went around the same steps too many times and was stopped.",
   ],
   [
@@ -330,6 +334,9 @@ const MESSAGES: readonly (readonly [RegExp, string])[] = [
  */
 const WRAPPER =
   /^(?:action \d+(?: \([\w.-]+\))?:\s+|[a-z][\w-]*\.[\w.-]+:\s+|[^:\n]{0,80}?did not complete successfully:\s+|[\w.-]+ execution failed:\s+)/i;
+
+/** A script can fail with pages of output. This much of it says what happened. */
+const LONGEST_REASON = 280;
 
 /** Why a run failed, in a sentence a person can act on. The full text stays on the run. */
 export function explainWorkflowError(error: string): string {
@@ -349,6 +356,8 @@ export function explainWorkflowError(error: string): string {
   for (const [pattern, words] of MESSAGES)
     if (pattern.test(text)) return text.replace(pattern, words);
   if (!text) return "It failed without saying why.";
+  if (text.length > LONGEST_REASON)
+    text = `${text.slice(0, LONGEST_REASON).replace(/\s+\S*$/, "")}…`;
   const sentence = text.charAt(0).toUpperCase() + text.slice(1);
   return /[.!?…]$/.test(sentence) ? sentence : `${sentence}.`;
 }

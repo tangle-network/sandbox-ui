@@ -1,7 +1,15 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { describeWorkflowStart, explainWorkflowError } from "./words";
-import { WorkflowTable, type WorkflowTableItem } from "./workflow-table";
+import {
+  describeWorkflowStart,
+  explainWorkflowError,
+  sayDuration,
+} from "./words";
+import {
+  type WorkflowQuestion,
+  WorkflowTable,
+  type WorkflowTableItem,
+} from "./workflow-table";
 
 const NOW = Date.parse("2026-12-24T17:00:00.000Z");
 const at = (minutesAgo: number) =>
@@ -41,9 +49,14 @@ const fine: WorkflowTableItem = {
   lastRun: { ...run("r3", "succeeded", 65), error: null },
 };
 
-const table = (workflows: WorkflowTableItem[] = [fine, failed], find = "") => (
+const table = (
+  workflows: WorkflowTableItem[] = [fine, failed],
+  find = "",
+  questions: WorkflowQuestion[] = [],
+) => (
   <WorkflowTable
     workflows={workflows}
+    questions={questions}
     nowMs={NOW}
     find={find}
     workflowHref={(id) => `/w/${id}`}
@@ -94,6 +107,26 @@ describe("WorkflowTable", () => {
     expect(row("release-notes")).toHaveTextContent("Failed 2 hours ago");
   });
 
+  it("asks a person about a waiting run only when it has a question", () => {
+    // A run also waits for a time, an event or another workflow.
+    const parked = { ...fine, lastRun: run("r3", "waiting", 65) };
+    const { rerender } = render(table([parked]));
+    expect(screen.queryByText("1 needs you")).not.toBeInTheDocument();
+    expect(row("nightly-check")).toHaveTextContent("Waiting");
+    const ask = (id: string, title: string) => ({
+      id,
+      workflowId: "links",
+      runId: "r3",
+      title,
+      options: ["yes", "no"],
+    });
+    rerender(
+      table([parked], "", [ask("q1", "Send it?"), ask("q2", "Then archive?")]),
+    );
+    const needs = screen.getByRole("region", { name: "1 needs you" });
+    expect(needs).toHaveTextContent("Send it? 1 more question after this one.");
+  });
+
   it("opens a long list with twelve, shows the rest on request, and finds by words", () => {
     const many = Array.from({ length: 70 }, (_, index) => ({
       ...fine,
@@ -129,11 +162,32 @@ describe("explainWorkflowError", () => {
     ],
     // A reason that only looks like a layer stays whole.
     ["fetch failed: ECONNREFUSED", "Fetch failed: ECONNREFUSED."],
+    [
+      "decision timed out (onTimeout: fail)",
+      "Nobody answered its question in time.",
+    ],
     // A code nobody has words for is shown, not hidden.
     ["some-new-code", "Some-new-code."],
     ["", "It failed without saying why."],
   ])("says %j in words", (error, words) => {
     expect(explainWorkflowError(error)).toBe(words);
+  });
+
+  it("keeps a page of output to its beginning", () => {
+    const said = explainWorkflowError(`exit 1: ${"no such file ".repeat(150)}`);
+    expect(said.length).toBeLessThan(300);
+    expect(said).toMatch(/^Exit 1: no such file .*…$/);
+  });
+});
+
+describe("sayDuration", () => {
+  it.each([
+    [59_600, "1 minute"],
+    [59.6 * 60_000, "1 hour"],
+    [2 * 3_600_000 - 20_000, "2 hours"],
+    [80 * 60_000, "1 hour 20 minutes"],
+  ])("never says sixty of anything: %d ms", (ms, words) => {
+    expect(sayDuration(ms)).toBe(words);
   });
 });
 

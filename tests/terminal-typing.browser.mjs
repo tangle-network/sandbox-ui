@@ -173,16 +173,20 @@ await page.evaluate(() => {
     })
   }, true)
   window.seen = new Map()
-  requestAnimationFrame(function sample() {
+  // The line as last painted: the buffer can be a frame ahead of the screen.
+  let painted = ''
+  term.onRender(() => { painted = line() })
+  requestAnimationFrame(async function sample() {
+    await new Promise((after) => setTimeout(after))
     const ahead = layer()
     drawn += ahead?.textContent ?? ''
-    const cells = [...line()]
+    const cells = [...painted]
     for (const { style, textContent } of ahead?.children ?? []) {
       const col = Math.round(parseFloat(style.left) / parseFloat(style.width))
       while (cells.length < col) cells.push(' ')
       cells[col] = textContent
     }
-    seen.set(cells.join('').trimEnd(), line())
+    seen.set(cells.join('').trimEnd(), painted)
     requestAnimationFrame(sample)
   })
 })

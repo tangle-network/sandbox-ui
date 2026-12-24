@@ -18,7 +18,6 @@ import {
   readFrame,
   readTerminalStream,
   renewBeforeExpiry,
-  UPDATING_LONGEST_PAUSE_MS,
   restoreConnection,
 } from './pty-connection';
 
@@ -187,7 +186,7 @@ export function usePtySession({
 }: UsePtySessionOptions): UsePtySessionReturn {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { waiting, opening, updating, settled } = useOpeningNotice();
+  const { waiting, opening, updating } = useOpeningNotice(isConnected || error !== null);
 
   const sessionIdRef = useRef<string | null>(null);
   // Monotonic token bumped once per `connect()` call. Each cycle captures
@@ -216,7 +215,8 @@ export function usePtySession({
     incarnationId !== undefined || control !== undefined,
   );
   const connectStreamRef = useRef<((sessionId: string) => Promise<void>) | null>(null);
-  const restoreRef = useRef<((longestPauseMs?: number) => void) | null>(null);
+  const restoreRef = useRef<(() => void) | null>(null);
+  const connectRef = useRef<(() => void) | null>(null);
   const dialRef = useRef<(connectionId: string, gen: number) => Promise<boolean>>(
     async () => false,
   );
@@ -701,7 +701,8 @@ export function usePtySession({
   // -- Full connect: create terminal + open transport ------------------------
 
   const connect = useCallback(async () => {
-    cleanup();
+    // What was typed while the host updates waits for the terminal.
+    cleanup(opening());
     const myGen = ++connectGenRef.current;
     protocolFailureRef.current = false;
     retryCountRef.current = 0;
@@ -714,7 +715,6 @@ export function usePtySession({
       setError('Interactive terminal identity is incomplete');
       return;
     }
-    opening();
 
     try {
       // Reuse the caller-supplied stable id when present so the sidecar
@@ -797,18 +797,15 @@ export function usePtySession({
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
       if (!mountedRef.current || connectGenRef.current !== myGen) return;
-      if (err instanceof HostUpdating && providedConnectionId) {
-        updating();
-        sessionIdRef.current = providedConnectionId;
-        restoreRef.current?.(UPDATING_LONGEST_PAUSE_MS);
+      const again = err instanceof HostUpdating ? updating(() => connectRef.current?.()) : undefined;
+      if (again !== undefined) {
+        retryTimerRef.current = again;
       } else {
         const message = err instanceof Error ? err.message : 'Terminal connection failed';
         setError(message);
         transportReadyRef.current = false;
         setIsConnected(false);
       }
-    } finally {
-      if (connectGenRef.current === myGen) settled();
     }
   }, [
     apiUrl,
@@ -818,6 +815,8 @@ export function usePtySession({
     connectStream,
     exactIdentityKey,
   ]);
+
+  connectRef.current = connect;
 
   // -- The two ways in, and a dropped connection ------------------------------
 
@@ -845,12 +844,11 @@ export function usePtySession({
     return connected;
   };
 
-  restoreRef.current = (longestPauseMs) => {
+  restoreRef.current = () => {
     const connectionId = sessionIdRef.current;
     if (!connectionId || !providedConnectionId) return void connect();
     let gen = 0;
     void restoreConnection({
-      longestPauseMs,
       attempt: async () => {
         cleanup(true);
         gen = ++connectGenRef.current;

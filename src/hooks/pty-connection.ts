@@ -22,8 +22,6 @@ export class HostUpdating extends Error {
 const RESTORE_FOR_MS = 10 * 60_000;
 const RESTORE_PAUSE_MS = 500;
 const RESTORE_LONGEST_PAUSE_MS = 15_000;
-/** The same while its host updates, which refuses a dial at once and is soon back. */
-export const UPDATING_LONGEST_PAUSE_MS = 2_000;
 /** How long before its token expires a connection is replaced. */
 const RENEW_WITHIN_MS = 5 * 60_000;
 const QUIET_MS = 200;
@@ -66,17 +64,15 @@ export async function restoreConnection({
   current,
   wait,
   lost,
-  longestPauseMs = RESTORE_LONGEST_PAUSE_MS,
 }: {
   attempt: () => Promise<boolean>;
   /** No newer connect took over, and the box did not refuse. */
   current: () => boolean;
   wait: (act: () => void, ms: number) => void;
   lost: () => void;
-  longestPauseMs?: number;
 }): Promise<void> {
   const until = performance.now() + RESTORE_FOR_MS;
-  for (let pause = RESTORE_PAUSE_MS; ; pause = Math.min(pause * 2, longestPauseMs)) {
+  for (let pause = RESTORE_PAUSE_MS; ; pause = Math.min(pause * 2, RESTORE_LONGEST_PAUSE_MS)) {
     if ((await attempt()) || !current()) return;
     if (performance.now() > until) return lost();
     await new Promise<void>((act) => wait(act, pause));
@@ -262,11 +258,13 @@ export async function readTerminalStream(
     for (const line of frames.flatMap((frame) => frame.split('\n'))) {
       const raw = line.startsWith('data:') ? line.slice(5).trim() : '';
       if (!raw) continue;
-      let event;
+      let event = null;
       try {
         event = JSON.parse(raw);
       } catch {
         // Not JSON: an older stream sends the shell's output as it is.
+      }
+      if (event === null) {
         onText(raw);
         continue;
       }

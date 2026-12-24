@@ -69,11 +69,16 @@ await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist'
 
 /** While its host updates, a box refuses every dial and holds a create before it says why. */
 let updating = false
+/** The box was removed: a create is refused for good. */
+let removed = false
+let creates = 0
 const CREATE_HELD_MS = 4000
 const posted = []
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
   if (updating && pathname === '/terminals') {
+    creates += 1
+    if (removed) return res.writeHead(404).end()
     await new Promise((held) => setTimeout(held, CREATE_HELD_MS))
     res.writeHead(503, { 'Content-Type': 'application/json' })
     return res.end(JSON.stringify({ status: 'error', code: 'HOST_AGENT_RESTARTING' }))
@@ -497,8 +502,18 @@ updating = false
 const back = Date.now()
 await settled(() => window.term && line() === 'box$')
 results.openedAfterUpdateMs = Date.now() - back
-assert.ok(results.openedAfterUpdateMs < 5000, `opened after ${results.openedAfterUpdateMs} ms`)
+assert.ok(results.openedAfterUpdateMs < CREATE_HELD_MS + 5000, `opened after ${results.openedAfterUpdateMs} ms`)
 assert.equal(await page.getByRole('status').count(), 0)
+
+// A box that goes away during the update is not waited for.
+updating = true
+creates = 0
+await page.evaluate(() => { window.term = undefined; show('removed') })
+await says('host is updating')
+removed = true
+await page.getByText('This sandbox or session no longer exists.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
+await page.getByRole('button', { name: 'Retry connection' }).waitFor()
+assert.ok(creates >= 2, 'the box was asked again')
 
 await context.close()
 await browser.close()

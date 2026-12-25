@@ -1,3 +1,12 @@
+## 12.1.26
+
+- What is typed into a terminal reaches the shell once and in order, or the terminal says that it did not. Each piece now stays with the page until the box confirms it, and goes again over the next connection. A connection that dropped used to take with it whatever had just been typed, the Enter included. Needs a box from 25 December 2026 or later; an older one works as before.
+- Each piece names the one before it. A box that is missing one asks for it before it types the next, so letters lost on a connection that stays open arrive in their place. What a box refuses is shown as lost. A box from before 25 December 2026 is typed into as before.
+- A terminal whose connection stays open and confirms nothing for five seconds is connected again. On the HTTP fallback, input that is turned away (429, 503) is sent again instead of dropped, which lost single letters.
+- A terminal that is not found, or refused for an expired token, asks again for five seconds before it says so. A refused renewal of its token is asked for again while the old connection lives.
+- `TerminalView` takes `onConnectionChange`, told whether the terminal is connected.
+- A terminal opened while its sandbox does not answer keeps trying for two minutes, says "Reconnecting", and opens by itself when the sandbox is back. It used to ask once after the connection failed, then stop at an error with a button. What was typed meanwhile is sent once. After two minutes it says why and offers "Retry connection". When too many requests were made at once, it waits as long as the answer asks, within the same two minutes. A refusal that waiting cannot change (your access ended, the sandbox no longer exists, its machine is gone) still ends the opening at once.
+
 ## 12.1.25
 
 - `WorkflowTable` puts a workflow that was just made at the top, before it ever ran. It used to come last, which hid it behind "Show all" in a list of more than twelve. The table reads `createdAt`, which the platform's list already sends; a row without it stays last.

@@ -188,6 +188,8 @@ export interface TerminalViewProps {
    * of `apiUrl`, which stays the way in when the host cannot be reached.
    */
   direct?: DirectTerminal;
+  /** Told whether the terminal has a live connection, at first and at each change. */
+  onConnectionChange?: (connected: boolean) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -296,6 +298,7 @@ export default function TerminalView({
   incarnationId,
   control,
   direct,
+  onConnectionChange,
   fontSize = 13,
 }: TerminalViewProps) {
   const resolvedTheme = useMemo(
@@ -344,8 +347,11 @@ export default function TerminalView({
     direct,
     onReplay,
   });
-  const { isConnected, error, waiting, sendCommand, resizeTerminal, reconnect } =
+  const { isConnected, error, waiting, inputLost, sendCommand, resizeTerminal, reconnect } =
     session ?? shellSession;
+  useEffect(() => {
+    onConnectionChange?.(isConnected);
+  }, [isConnected, onConnectionChange]);
   const subscribeData = session?.subscribeData;
   const grid = session && isObserved(session) ? session.observedSize : undefined;
   const observing = grid !== undefined;
@@ -574,6 +580,11 @@ export default function TerminalView({
       />
 
       <ConnectionState connected={isConnected} error={error} waiting={waiting} retry={reconnect} />
+      {inputLost && (
+        <p role="alert" className="absolute left-3 top-3 z-10 rounded-md bg-surface-container-highest px-2.5 py-1 text-[13px] text-foreground">
+          Some of what you typed did not arrive. Check the line before you press Enter.
+        </p>
+      )}
     </div>
   );
 }

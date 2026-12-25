@@ -14,6 +14,14 @@
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
 - The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
 
+## 12.1.19
+
+- `ChangesPane` no longer says "+0 -0" for a file whose lines were not counted, such as one git does not track yet.
+
+## 12.1.18
+
+- A message can say what the agent may ask the person: `SendMessageOptions` takes `interactions`, for that message only. It also takes `answers`, the id of a question whose turn is over, so the sidecar takes one answer to it and refuses a later one.
+
 ## 12.1.17
 
 - Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.

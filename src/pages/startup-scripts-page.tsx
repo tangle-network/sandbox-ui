@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { Trash2 } from "lucide-react"
 import { Button, Switch } from "@tangle-network/ui/primitives"
 import { DashboardPageHeader } from "../dashboard/page-layout"
 import { cn } from "../lib/utils"
@@ -192,11 +191,9 @@ export function StartupScriptsPage({ apiClient, className }: StartupScriptsPageP
                     className="mr-2"
                   />
                   <Button variant="outline" aria-label={`Edit ${script.name}`} onClick={() => openForm(script)}>Edit</Button>
-                  <Button variant="ghost" size="icon" aria-label={`Delete ${script.name}`} onClick={() => setRemoval({ open: true, script })}>
-                    <Trash2 className="size-4" aria-hidden />
-                  </Button>
                 </>
               }
+              onDelete={() => setRemoval({ open: true, script })}
             >
               {script.description && <p className="[overflow-wrap:anywhere]">{script.description}</p>}
               <p className="text-muted-foreground [overflow-wrap:anywhere]">{script.enabled ? describe(script) : "Off. New sandboxes don't run it."}</p>

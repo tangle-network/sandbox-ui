@@ -1,3 +1,7 @@
+## 12.1.19
+
+- `SecretsPage` and `StartupScriptsPage`: on a phone, Delete sits beside the name instead of on a line of its own. The example buttons in New startup script and Choose a file in Import .env are the size of the buttons around them. No props changed.
+
 ## 12.1.18
 
 - A message can say what the agent may ask the person: `SendMessageOptions` takes `interactions`, for that message only. It also takes `answers`, the id of a question whose turn is over, so the sidecar takes one answer to it and refuses a later one.

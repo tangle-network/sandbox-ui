@@ -4,7 +4,7 @@ import { AuthPage } from "./auth-page"
 
 function card() {
   // The card is the element that holds the Tangle wordmark.
-  return screen.getByText("Tangle", { selector: "span" }).closest("div[style*='max-width']") as HTMLElement
+  return screen.getByRole("img", { name: "Tangle" }).closest("div[style*='max-width']") as HTMLElement
 }
 
 describe("AuthPage theming", () => {

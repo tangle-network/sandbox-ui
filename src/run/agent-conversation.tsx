@@ -1,8 +1,8 @@
 "use client"
 
-import { type ComponentProps, type RefObject, useMemo } from "react"
+import { type RefObject, useMemo } from "react"
 import { History } from "lucide-react"
-import { AgentTimeline, AgentTimelineColumn } from "@tangle-network/ui/chat"
+import { AgentTimeline, AgentTimelineColumn, type AgentTimelineProps } from "@tangle-network/ui/chat"
 import type { RunStatus } from "@tangle-network/ui/run"
 import { type AgentStreamOpener, type AgentStreamState, type AgentTranscriptEntry, useAgentStream } from "./agent-stream"
 import { recordingNotice, timelineItems } from "./record/timeline-items"
@@ -90,7 +90,7 @@ export function RecordingStatus({ conversation }: { conversation: AgentConversat
 export function AgentConversationView({ conversation, className, renderToolActions }: {
   conversation: AgentConversation
   className?: string
-  renderToolActions?: ComponentProps<typeof AgentTimeline>["renderToolActions"]
+  renderToolActions?: AgentTimelineProps["renderToolActions"]
 }) {
   const { items, live, note, stream, ended } = conversation
   if (note === undefined) return <AgentTimelineColumn className={className ?? "max-w-[46rem] p-0"}><AgentTimeline items={items} renderToolActions={renderToolActions} isThinking={live && items.length === 0} /></AgentTimelineColumn>

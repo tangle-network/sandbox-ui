@@ -18,3 +18,13 @@ export function formatRelativeAge(date: string | number | Date, now = Date.now()
   const unit = UNITS.find(([, duration]) => !(elapsed < duration));
   return unit ? `${Math.floor(elapsed / unit[1])}${unit[0]}` : "now";
 }
+
+const WORDS = { y: "year", mo: "month", w: "week", d: "day", h: "hour", m: "minute" } as const;
+
+/** The age in words, such as "3 hours ago" or "just now"; an invalid date is empty. */
+export function describeAge(date: string | number | Date, now = Date.now()): string {
+  const age = formatRelativeAge(date, now);
+  const [, count, unit] = /^(\d+)(\w+)$/.exec(age) ?? [];
+  if (!unit) return age && "just now";
+  return `${count} ${WORDS[unit as keyof typeof WORDS]}${count === "1" ? "" : "s"} ago`;
+}

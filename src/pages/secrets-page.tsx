@@ -1,17 +1,19 @@
 "use client"
 
 import * as React from "react"
-import { Lock, Plus, Trash2, AlertCircle, Key, Upload } from "lucide-react"
+import { Trash2 } from "lucide-react"
+import { describeAge } from "../lib/format-relative-age"
 import { cn } from "../lib/utils"
 import { DashboardPageHeader } from "../dashboard/page-layout"
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DataTableFrame,
+  Skeleton,
 } from "@tangle-network/ui/primitives"
 import { ImportSecretsDialog, SecretDialog } from "./secret-dialogs"
 import { ShellHeader } from "../workspace/shell-header"
@@ -49,10 +51,10 @@ export interface SecretsPageProps {
   createDescription?: string
   /** Text in the empty state. */
   emptyDescription?: string
-  /** Sentence after "This will permanently delete NAME." in the delete dialog. */
+  /** What deleting a secret does, in the delete dialog. */
   deleteConsequence?: string
   /**
-   * `page` renders a padded page with a bordered list.
+   * `page` renders the title above the list.
    * `pane` fills its container like a workspace pane: a header bar above an
    * edge-to-edge list that scrolls inside the available height.
    */
@@ -85,8 +87,10 @@ export function SecretsPage({
 
   const [isCreateOpen, setIsCreateOpen] = React.useState(false)
   const [replaceTarget, setReplaceTarget] = React.useState<string>()
-  const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = React.useState("")
+  const [isDeleteOpen, setIsDeleteOpen] = React.useState(false)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const [deleteError, setDeleteError] = React.useState<string>()
 
   const [isImportOpen, setIsImportOpen] = React.useState(false)
   const apiRef = React.useRef(apiClient)
@@ -126,53 +130,45 @@ export function SecretsPage({
     else await createSecret(name, value)
   }
 
-  const handleDelete = async (name: string) => {
+  const askToDelete = (name: string) => {
+    setDeleteTarget(name)
+    setDeleteError(undefined)
+    setIsDeleteOpen(true)
+  }
+
+  const handleDelete = async () => {
     setIsDeleting(true)
+    setDeleteError(undefined)
     try {
-      await apiRef.current.deleteSecret(name)
-      setDeleteTarget(null)
+      await apiRef.current.deleteSecret(deleteTarget)
+      setIsDeleteOpen(false)
       await loadSecrets(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete secret")
+      setDeleteError(err instanceof Error ? err.message : "It could not be deleted. Try again.")
     } finally {
       setIsDeleting(false)
     }
   }
 
-  const formatDate = (dateStr: string) => {
-    try {
-      const ts = /^\d+$/.test(dateStr) ? Number(dateStr) : dateStr
-      const date = new Date(ts)
-      if (Number.isNaN(date.getTime())) return dateStr
-      return date.toLocaleDateString("en-US")
-    } catch {
-      return dateStr
-    }
-  }
-
+  const add = (
+    <>
+      <Button variant="outline" onClick={() => setIsImportOpen(true)}>Import .env</Button>
+      <Button onClick={() => openSecret()}>New secret</Button>
+    </>
+  )
+  // With nothing saved, the page itself holds the ways to add a secret.
   const actions = (
     <>
-      {teamSecretsHint && <button type="button" onClick={teamSecretsHint.onNavigate}
-        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-container-high px-3 text-sm font-medium text-foreground shadow-sm hover:bg-surface-container-highest">
-        {teamSecretsHint.label ?? "Team secrets"}
-      </button>}
-      <button
-        type="button"
-        onClick={() => setIsImportOpen(true)}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--md3-outline-variant)] bg-surface-container-high px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface-container-high active:scale-[0.97] sm:gap-2"
-      >
-        <Upload className="h-4 w-4" aria-hidden="true" />
-        Import .env
-      </button>
-      <button
-        type="button"
-        onClick={() => openSecret()}
-        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-accent,transparent)] bg-[var(--btn-primary-bg)] px-3 py-2 text-sm font-semibold text-[var(--btn-primary-text)] transition-colors hover:bg-[var(--btn-primary-hover)] active:scale-[0.97] sm:gap-2 sm:px-4"
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        New secret
-      </button>
+      {teamSecretsHint && <Button variant="outline" onClick={teamSecretsHint.onNavigate}>{teamSecretsHint.label ?? "Team secrets"}</Button>}
+      {secrets.length > 0 && add}
     </>
+  )
+  const inset = pane && "px-4 sm:px-6"
+  const failure = error && (
+    <div role="alert" className={cn("space-y-3 py-4 text-base", inset)}>
+      <p className="text-[var(--surface-danger-text)]">{secrets.length ? `This list may be out of date. ${error}` : error}</p>
+      <Button variant="outline" onClick={() => void loadSecrets(!secrets.length)}>Try again</Button>
+    </div>
   )
 
   return (
@@ -190,21 +186,10 @@ export function SecretsPage({
             <h1 className="min-w-0 truncate text-base font-semibold tracking-tight text-foreground">{title}</h1>
             <div className="flex shrink-0 items-center gap-2">{actions}</div>
           </ShellHeader>
-          {description && <p className="shrink-0 px-4 pt-4 text-sm text-muted-foreground sm:px-6">{description}</p>}
+          {description && <p className="shrink-0 px-4 pt-4 text-base text-muted-foreground sm:px-6">{description}</p>}
         </>
       ) : (
         <DashboardPageHeader title={title} description={description} actions={actions} />
-      )}
-
-      {/* Error banner. A failed first load renders its own retry state in the list. */}
-      {error && (secrets.length > 0 || loading) && (
-        <div role="alert" className={cn(
-          "flex items-center gap-3 border-destructive/30 bg-destructive/10 p-4",
-          pane ? "shrink-0 border-b sm:px-6" : "rounded-lg border",
-        )}>
-          <AlertCircle className="h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
-          <p className="text-sm font-medium text-destructive">{error}</p>
-        </div>
       )}
 
       <SecretDialog
@@ -226,143 +211,54 @@ export function SecretsPage({
         refresh={() => loadSecrets(false)}
       />
 
-      {/* Delete confirmation */}
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
-        <DialogContent className="max-w-sm">
+      <Dialog open={isDeleteOpen} onOpenChange={(open) => { if (!isDeleting) setIsDeleteOpen(open) }}>
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete secret?</DialogTitle>
-            <DialogDescription>
-              This will permanently delete <span className="font-mono font-semibold text-foreground">{deleteTarget}</span>. {deleteConsequence}
-            </DialogDescription>
+            <DialogTitle className="leading-snug [overflow-wrap:anywhere]">Delete {deleteTarget}?</DialogTitle>
+            <DialogDescription>{deleteConsequence}</DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <button
-              type="button"
-              onClick={() => setDeleteTarget(null)}
-              className="rounded-md border border-[var(--md3-outline-variant)] bg-surface-container px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-container-high transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => deleteTarget && handleDelete(deleteTarget)}
-              disabled={isDeleting}
-              className="rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 transition-colors disabled:opacity-50 active:scale-[0.97]"
-            >
+          {deleteError && <p role="alert" className="text-sm text-[var(--surface-danger-text)]">{deleteError}</p>}
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button variant="outline" disabled={isDeleting} onClick={() => setIsDeleteOpen(false)}>Cancel</Button>
+            <Button variant="destructive" disabled={isDeleting} onClick={() => void handleDelete()}>
               {isDeleting ? "Deleting…" : "Delete secret"}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Secrets list */}
-      <section
-        aria-label={title}
-        className={cn(
-          pane
-            ? "min-h-0 flex-1 overflow-y-auto"
-            : "overflow-hidden rounded-lg border border-[var(--md3-outline-variant)] bg-surface-container shadow-[var(--shadow-card)]",
-        )}
-      >
+      <section aria-label={title} className={cn("text-base", pane && "min-h-0 flex-1 overflow-y-auto")}>
         {loading ? (
-          <div role="status" aria-busy="true" className="divide-y divide-border">
-            <span className="sr-only">Loading secrets…</span>
-            {[44, 36, 52].map((width) => (
-              <div key={width} className="flex items-center gap-3 px-4 py-4 sm:px-6" aria-hidden="true">
-                <div className="h-4 w-4 animate-pulse rounded bg-muted" />
-                <div className="h-4 animate-pulse rounded bg-muted" style={{ width: `${width * 4}px` }} />
-              </div>
-            ))}
+          <div role="status" aria-label="Loading secrets" className={cn("py-5", inset)}>
+            <Skeleton className="h-12 w-full max-w-sm rounded-lg" />
           </div>
-        ) : error && secrets.length === 0 ? (
-          <div role="alert" className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <AlertCircle className="mb-4 h-10 w-10 text-destructive" aria-hidden="true" />
-            <h3 className="text-base font-semibold text-foreground">Secrets could not load</h3>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">{error}</p>
-            <button
-              type="button"
-              onClick={() => void loadSecrets()}
-              className="mt-6 rounded-md border border-[var(--md3-outline-variant)] bg-surface-container px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface-container-high"
-            >
-              Retry
-            </button>
+        ) : failure}
+        {!loading && !error && secrets.length === 0 && (
+          <div className={cn("space-y-4 py-4", inset)}>
+            <p>{emptyDescription}</p>
+            <div className="flex flex-wrap gap-2">{add}</div>
           </div>
-        ) : secrets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <Lock className="mb-4 h-10 w-10 text-muted-foreground" aria-hidden="true" />
-            <h3 className="text-lg font-semibold text-foreground">No secrets yet</h3>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">{emptyDescription}</p>
-            <button
-              type="button"
-              onClick={() => openSecret()}
-              // aria-label distinguishes this empty-state CTA from the
-              // header "New secret" button for assistive tech (and tests)
-              // while keeping the visible verb consistent across the page.
-              aria-label="Create your first secret"
-              className="mt-6 inline-flex items-center gap-2 rounded-md bg-[var(--btn-primary-bg)] px-4 py-2 text-sm font-semibold text-[var(--btn-primary-text)] transition-colors hover:bg-[var(--btn-primary-hover)] active:scale-[0.97]"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New secret
-            </button>
-          </div>
-        ) : (
-          // The section is the card (or the pane), so the table draws no second surface.
-          <DataTableFrame label={`${secrets.length} secret${secrets.length !== 1 ? "s" : ""}`} surface="none" className={cn(pane && "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-background")}>
-            <thead>
-              <tr>
-                <th scope="col" className="sm:px-6">
-                  Name <span className="ml-1 font-mono tabular-nums">{secrets.length}</span>
-                </th>
-                <th scope="col" className="hidden md:table-cell">Value</th>
-                <th scope="col" data-align="end" className="hidden sm:table-cell">Updated</th>
-                <th scope="col" className="w-px sm:pr-6"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {secrets.map((secret) => {
-                const changedAt = formatDate(secret.updatedAt ?? secret.createdAt)
-                return (
-                  <tr key={secret.name}>
-                    <td className="sm:px-6">
-                      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                        <Key className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <div className="min-w-0">
-                          <span className="font-mono text-[13px] font-semibold text-foreground [overflow-wrap:anywhere] sm:text-sm">{secret.name}</span>
-                          <span className="mt-0.5 block text-xs text-muted-foreground sm:hidden">Updated {changedAt}</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="hidden md:table-cell">
-                      <span className="font-mono text-xs tracking-widest text-muted-foreground" aria-label="Value hidden">••••••••••••</span>
-                    </td>
-                    <td data-align="end" className="hidden whitespace-nowrap text-xs text-muted-foreground sm:table-cell">{changedAt}</td>
-                    <td className="whitespace-nowrap sm:pr-6">
-                      <div className="flex items-center justify-end gap-1">
-                        {canReplace && (
-                          <button
-                            type="button"
-                            onClick={() => openSecret(secret.name)}
-                            className="rounded-md px-2 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface-container-high"
-                            aria-label={`Replace value of ${secret.name}`}
-                          >
-                            Replace
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(secret.name)}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                          aria-label={`Delete ${secret.name}`}
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </DataTableFrame>
+        )}
+        {secrets.length > 0 && (
+          <ul className="divide-y divide-border">
+            {secrets.map(({ name, createdAt, updatedAt }) => {
+              const changed = updatedAt && updatedAt !== createdAt
+              return (
+                <li key={name} className={cn("flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8", inset)}>
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="font-mono font-semibold [overflow-wrap:anywhere]">{name}</h2>
+                    <p className="text-muted-foreground">{changed ? "Changed" : "Saved"} {describeAge(changed ? updatedAt : createdAt)}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {canReplace && <Button variant="outline" aria-label={`Replace the value of ${name}`} onClick={() => openSecret(name)}>Replace value</Button>}
+                    <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={() => askToDelete(name)}>
+                      <Trash2 className="size-4" aria-hidden />
+                    </Button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
         )}
       </section>
     </div>

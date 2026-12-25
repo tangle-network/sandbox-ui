@@ -117,12 +117,6 @@ export function ProviderIcon({
     }
   }
   const initial = label.charAt(0).toUpperCase() || "?";
-  // The catalog's default GitHub mark is monochrome black. Invert only that
-  // derived mark for dark themes; caller-provided brand artwork keeps its
-  // original colors.
-  const usesDefaultGithubMark =
-    !iconUrl && normalizeProviderId(id) === "github";
-
   if (!src) {
     return (
       <span
@@ -146,8 +140,9 @@ export function ProviderIcon({
       width={size}
       height={size}
       loading="lazy"
-      className={`shrink-0 object-contain ${usesDefaultGithubMark ? "dark:invert [[data-sandbox-theme='']_&]:invert" : ""} ${className ?? ""}`}
-      style={{ width: size, height: size }}
+      className={`shrink-0 object-contain ${className ?? ""}`}
+      // Many catalog pictures are dark ink on nothing, so they need a light plate on a dark page.
+      style={{ width: size, height: size, ...(src !== iconUrl && { boxSizing: "border-box", padding: size / 12, backgroundColor: "#fff" }) }}
       onError={() => setIndex((i) => i + 1)}
     />
   );

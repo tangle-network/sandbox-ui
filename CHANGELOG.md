@@ -1,3 +1,7 @@
+## 12.1.24
+
+- `TerminalView` draws letters ahead of the box over the end of a row too, and takes them back over it. A long command used to wait for the network at each wrap. On the terminal's last row the letters after the wrap still wait for one round trip, since the screen has to move up first.
+
 ## 12.1.23
 
 - `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.

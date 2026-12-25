@@ -51,9 +51,9 @@ const replayWindow = () => {
   let atMost = 0;
   let parsing = 0;
   return {
+    /** The box repeats next. A busy page or box starts late, so no pause ends it yet. */
     open() {
-      until = performance.now() + REPLAY_PAUSE_MS;
-      atMost = performance.now() + REPLAY_AT_MOST_MS;
+      until = atMost = performance.now() + REPLAY_AT_MOST_MS;
     },
     /** Output arrived; call `parsed` once the terminal has read it. */
     arrived(parsed: (act: () => void) => void) {

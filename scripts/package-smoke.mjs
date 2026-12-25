@@ -184,7 +184,7 @@ try {
       "react@19",
       "react-dom@19",
       ...optionalPeers,
-      ...presentationConsumerSpecs(manifest, process.env.SANDBOX_UI_PEER_VERSION),
+      ...presentationConsumerSpecs(manifest),
     ],
     { cwd: consumerDir, stdio: "inherit" },
   );

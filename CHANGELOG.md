@@ -4,6 +4,7 @@
 - `/css-validation` passes on the check in `@tangle-network/brand`, which is now the one copy.
   - **When you upgrade:** use `@tangle-network/ui` 12.0.49 and `@tangle-network/brand` 1.31.37 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
 - A tool call's input wraps on a narrow screen again. With recent `@tangle-network/ui` releases its long lines ran off the side.
+- Tool rows, runs and file cards show their icon again. With recent `@tangle-network/ui` releases there was an empty square, because its icons are in a Brand stylesheet this package did not load.
 
 ## 12.1.22
 

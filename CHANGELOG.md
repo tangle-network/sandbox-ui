@@ -3,6 +3,9 @@
 - `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.
 - `explainWorkflowError`, `describeWorkflowStart` and `describeWorkflowRun` say a failure code, a trigger and a run in plain words. `providerLabel` gives the name a service goes by.
 - A schedule on a range of days or at several hours is said in words, here and on the graph. It used to show as the cron expression.
+- The workflow graph names a step that waits, starts another workflow or sends a text, and gives it an icon. It used to draw a blank circle.
+- A preview of the graph stands on the card or page around it in dark, where it used to paint its own near-black box. With `fitHeight` it draws no dots, leaves no room for a toolbar it does not have, and grows its names to 15px where there is room.
+- A graph that is still loading says so without a dashed box around it.
 
 ## 12.1.12
 

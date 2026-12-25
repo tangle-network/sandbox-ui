@@ -233,11 +233,11 @@ export function openingViewport(
   height: number,
   compact: boolean,
   direction: WfDirection,
-  fitHeight?: number,
+  fit?: ContentFit,
   selected?: string,
   zoom?: typeof CANVAS_ZOOM,
 ): Viewport {
-  const content = fitHeight ? contentFrame(graph, width, fitHeight, compact, direction) : null;
+  const content = fit ? contentFrame(graph, width, fit, compact, direction) : null;
   if (content) return content.viewport;
   const bounds = graphBounds(graph);
   if (isRecordedAttempt(graph.nodes[0]?.data)) {
@@ -275,14 +275,31 @@ export function openingViewport(
  *  button row and a little air. */
 export const TOOLBAR_CLEARANCE = 44;
 
+/** What a `fitHeight` canvas may do with the space it is given. */
+export interface ContentFit {
+  /** The most it may be tall. */
+  height: number;
+  /** The most the graph is enlarged. */
+  zoom: number;
+  /** What is kept clear above it. */
+  top: number;
+}
+const GUTTER = Number.parseFloat(FIT_VIEW.padding);
+/** Nothing past the designed size, below the toolbar. */
+const FULL_FIT = { zoom: 1, top: TOOLBAR_CLEARANCE };
+/** A preview has no toolbar, and its 12px names grow to 15 beside a page's text. */
+const PREVIEW_FIT = { zoom: 1.25, top: GUTTER };
+const PREVIEW_SURFACE = {
+  "--xy-background-color": "transparent",
+} as CSSProperties;
+
 /** The zoom a `fitHeight` canvas draws a graph of `bounds` at: as large as its
- *  width and height cap allow, never past the designed size. */
-function contentZoom(bounds: Rect, width: number, maxHeight: number): number {
-  const gutter = Number.parseFloat(FIT_VIEW.padding);
+ *  width and `fit` allow. */
+function contentZoom(bounds: Rect, width: number, fit: ContentFit): number {
   return Math.min(
-    1,
-    (width - 2 * gutter) / bounds.width,
-    (maxHeight - TOOLBAR_CLEARANCE - gutter) / bounds.height,
+    fit.zoom,
+    (width - 2 * GUTTER) / bounds.width,
+    (fit.height - fit.top - GUTTER) / bounds.height,
   );
 }
 
@@ -295,19 +312,19 @@ function contentZoom(bounds: Rect, width: number, maxHeight: number): number {
 export function contentFrame(
   graph: FlowGraph,
   width: number,
-  maxHeight: number,
+  fit: ContentFit,
   compact: boolean,
   direction: WfDirection,
 ): { height: number; viewport: Viewport } | null {
   const bounds = graphBounds(graph);
-  const zoom = contentZoom(bounds, width, maxHeight);
+  const zoom = contentZoom(bounds, width, fit);
   if (zoom < (elkFloor(graph, direction) ?? fitZoomFloor(compact))) return null;
   return {
-    height: Math.ceil(bounds.height * zoom + TOOLBAR_CLEARANCE + Number.parseFloat(FIT_VIEW.padding)),
+    height: Math.ceil(bounds.height * zoom + fit.top + GUTTER),
     viewport: {
       zoom,
       x: (width - bounds.width * zoom) / 2 - bounds.x * zoom,
-      y: TOOLBAR_CLEARANCE - bounds.y * zoom,
+      y: fit.top - bounds.y * zoom,
     },
   };
 }
@@ -1870,8 +1887,9 @@ export interface WorkflowGraphProps {
   /**
    * Size the canvas to the graph instead of the graph to the canvas, up to this
    * many pixels tall. The graph is drawn whole at the largest zoom the width and
-   * this cap allow, never past 1, so a short graph is read at its designed size
-   * rather than shrunk into a fixed box; unpinned, the flow runs top to bottom
+   * this cap allow, never past 1 (1.25 for a preview, whose names then match a
+   * page's text), so a short graph is read at its designed size rather than
+   * shrunk into a fixed box; unpinned, the flow runs top to bottom
    * when that draws it larger. A graph that would shrink past its fit floor gets
    * the full cap and frames as a fixed canvas does.
    */
@@ -2082,8 +2100,15 @@ export function WorkflowCanvas({
   // the panel it lives in. Escape or the same button gives it back.
   const [fullscreen, setFullscreen] = useState(false);
   const fitHeight = fullscreen ? undefined : fitHeightProp; // full screen is the window's size
-  const fitRef = useRef(fitHeight);
-  fitRef.current = fitHeight;
+  const fit = useMemo(
+    () =>
+      fitHeight
+        ? { height: fitHeight, ...(isPreview ? PREVIEW_FIT : FULL_FIT) }
+        : undefined,
+    [fitHeight, isPreview],
+  );
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
   const selectionRef = useRef(selectedNodeId);
   selectionRef.current = selectedNodeId;
   const compact = isPreview || userCompact;
@@ -2159,9 +2184,9 @@ export function WorkflowCanvas({
   // that draws the graph larger.
   const direction = useMemo((): WfDirection => {
     if (directionProp) return directionProp;
-    if (fitHeight && canvasWidth) {
+    if (fit && canvasWidth) {
       const zoom = (d: WfDirection) =>
-        contentZoom(graphBounds(buildFlowGraph(source, { ...layoutOptions, direction: d })), canvasWidth, fitHeight);
+        contentZoom(graphBounds(buildFlowGraph(source, { ...layoutOptions, direction: d })), canvasWidth, fit);
       return zoom("TB") > zoom("LR") * 1.05 ? "TB" : "LR"; // margin: a scrollbar must not flip it
     }
     if (runLayouts && canvasWidth && runHeight) {
@@ -2172,7 +2197,7 @@ export function WorkflowCanvas({
       if (across > down * 1.05) return "LR";
     }
     return canvasAspect !== null && canvasAspect < 0.9 ? "TB" : "LR";
-  }, [directionProp, fitHeight, canvasWidth, source, layoutOptions, canvasAspect, runLayouts, runHeight]);
+  }, [directionProp, fit, canvasWidth, source, layoutOptions, canvasAspect, runLayouts, runHeight]);
   const firstLayout = useMemo(
     () => runLayouts?.[direction] ?? buildFlowGraph(source, { ...layoutOptions, direction }),
     [source, layoutOptions, direction, runLayouts],
@@ -2196,10 +2221,10 @@ export function WorkflowCanvas({
   const shownDirection = structural.direction ?? direction;
   const canvasHeight = useMemo(
     () =>
-      fitHeight && canvasWidth
-        ? (contentFrame(structural, canvasWidth, fitHeight, shownCompact, shownDirection)?.height ?? fitHeight)
-        : fitHeight,
-    [fitHeight, canvasWidth, structural, shownCompact, shownDirection],
+      fit && canvasWidth
+        ? (contentFrame(structural, canvasWidth, fit, shownCompact, shownDirection)?.height ?? fit.height)
+        : fit?.height,
+    [fit, canvasWidth, structural, shownCompact, shownDirection],
   );
   const colorMode = useColorMode(wrapperRef, !structural.error && structural.nodes.length > 0);
 
@@ -2326,7 +2351,7 @@ export function WorkflowCanvas({
       setDisplayCompact(shownCompact);
       return;
     }
-    const endViewport = openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fitHeight, selectionRef.current);
+    const endViewport = openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current);
     // This relayout IS the frame for the new structure — the effect below must
     // not also claim it once the canvas is measured.
     framedRef.current = true;
@@ -2398,7 +2423,7 @@ export function WorkflowCanvas({
       cancelAnimationFrame(raf);
       clearTimeout(flipTimer);
     };
-  }, [structural, shownCompact, setNodes, laidOut, shownDirection, fitHeight]);
+  }, [structural, shownCompact, setNodes, laidOut, shownDirection, fit]);
 
   const structuralRef = useRef(structural);
   structuralRef.current = structural;
@@ -2440,10 +2465,10 @@ export function WorkflowCanvas({
     const frame = wrapperRef.current?.getBoundingClientRect();
     if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
     inst.setViewport(
-      openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fitHeight, selectionRef.current),
+      openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current),
     );
     framedRef.current = true;
-  }, [framingCue, structural, shownCompact, shownDirection, fitHeight]);
+  }, [framingCue, structural, shownCompact, shownDirection, fit]);
 
   // Re-attempt framing when a late-measured canvas finally has a size. Only
   // until the graph is framed — after that a resize is the reader's business,
@@ -2611,6 +2636,8 @@ export function WorkflowCanvas({
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         colorMode={colorMode}
+        // React Flow paints its dark canvas near-black; a preview stands on its card.
+        style={isPreview ? PREVIEW_SURFACE : undefined}
         onInit={(inst) => {
           rfRef.current = inst;
           // The camera only becomes ours to set once the instance exists, so
@@ -2676,11 +2703,14 @@ export function WorkflowCanvas({
         preventScrolling={false}
         {...CANVAS_ZOOM}
       >
-        <Background
-          gap={18}
-          size={1.4}
-          color="hsl(var(--muted-foreground) / 0.38)"
-        />
+        {/* A preview the size of its graph is a picture on the page, not a canvas. */}
+        {!(isPreview && fitHeight) && (
+          <Background
+            gap={18}
+            size={1.4}
+            color="hsl(var(--muted-foreground) / 0.38)"
+          />
+        )}
         {structural.groups && structural.groups.length > 0 && (
           <ParallelFrames frames={structural.groups} />
         )}

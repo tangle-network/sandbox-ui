@@ -172,7 +172,7 @@ export function sayAgo(at: string | null | undefined, nowMs: number): string {
   return sayWhen(at, Math.max(nowMs, (at && Date.parse(at)) || 0));
 }
 
-/** "45 seconds", "12 minutes", "3 hours 20 minutes". */
+/** "45 seconds", "12 minutes", "3 hours 20 minutes", "2 days". */
 export function sayDuration(ms: number): string {
   const count = (value: number, unit: string) =>
     `${value} ${unit}${value === 1 ? "" : "s"}`;
@@ -183,6 +183,7 @@ export function sayDuration(ms: number): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return count(minutes, "minute");
   const hours = Math.floor(minutes / 60);
+  if (hours >= 48) return count(Math.round(hours / 24), "day");
   return minutes % 60 === 0 || hours >= 10
     ? count(hours, "hour")
     : `${count(hours, "hour")} ${count(minutes % 60, "minute")}`;

@@ -87,7 +87,8 @@ export function WorkflowGraph(props: WorkflowGraphProps) {
       <Suspense
         fallback={
           <div
-            className={`flex items-center justify-center rounded-lg border border-border border-dashed text-text-muted text-xs ${props.className ?? ""}`}
+            role="status"
+            className={`flex items-center justify-center text-muted-foreground text-sm ${props.className ?? ""}`}
             style={props.fitHeight ? { height: props.fitHeight } : undefined}
           >
             Loading graph…

@@ -227,6 +227,10 @@
 .wft > section > button {
   font-size: 15px;
 }
+/* Its words start where the rows' do; the space around them is for the pointer. */
+.wft > section > button {
+  margin-left: -16px;
+}
 
 /* ---------- A workflow's runs ---------- */
 .wft-run {

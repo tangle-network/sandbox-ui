@@ -19,6 +19,7 @@ import {
   shortModel,
 } from "./naming";
 import { providerLabel } from "./provider-label";
+import { sayDuration } from "./words";
 import { parse as parseYaml } from "yaml";
 
 export type WfNodeTone = "trigger" | "structural" | "action";
@@ -927,6 +928,48 @@ function describeActionBase(action: unknown): WfNodeData {
         tone: "action",
       };
     }
+    case "wait.timer":
+      return {
+        title: "Wait",
+        kind,
+        subtitle:
+          typeof cfg.seconds === "number"
+            ? sayDuration(cfg.seconds * 1000)
+            : undefined,
+        isRoot: false,
+        tone: "action",
+      };
+    case "wait.event": {
+      const { provider, event } = asRecord(cfg.source);
+      const from = str(provider);
+      return {
+        title: "Wait for an event",
+        kind,
+        // Without a source it waits for the next call to its own webhook.
+        subtitle: from
+          ? `${providerLabel(from)} ${humanizeIdentifier(str(event) ?? "event", "lower")}`
+          : "The next call to its webhook",
+        provider: from,
+        isRoot: false,
+        tone: "action",
+      };
+    }
+    case "workflow.run":
+      // The other workflow is named by its id, which says nothing to a reader.
+      return {
+        title: "Run another workflow",
+        kind,
+        isRoot: false,
+        tone: "action",
+      };
+    case "line.send":
+      return {
+        title: "Text message",
+        kind,
+        description: describeText(cfg.text),
+        isRoot: false,
+        tone: "action",
+      };
     default:
       return {
         // An action kind this version doesn't model yet still gets a readable

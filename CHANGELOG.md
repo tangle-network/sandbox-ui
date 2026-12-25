@@ -1,3 +1,9 @@
+## 12.1.22
+
+- `explainWorkflowError` gives the reason an agent could not start, without "agent never executed:" before it, and says in one sentence that a key does not allow a model. It used to list every model the key does allow.
+- `NetworkWallMini` draws this computer, a line to each site it reached and a cross at each site its rules stop. The wall and its doors stay in the large view, where there is room to read them.
+- A terminal that was behind another tab follows its output again when it is shown. It was fitted to no size while hidden, which left it scrolled up.
+
 ## 12.1.21
 
 - This was prepared as 12.2.0, 12.2.1 and 12.2.2, which never reached npm. Nothing here breaks an app, so it ships as a patch.

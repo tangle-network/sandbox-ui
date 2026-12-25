@@ -18,66 +18,14 @@ describe("normalizeProviderId", () => {
 });
 
 describe("providerLogoCandidates", () => {
-  it("sends protocol connectors straight to the monogram, keeping a supplied iconUrl", () => {
-    for (const id of ["email", "smtp", "webhook"]) expect(providerLogoCandidates({ id })).toEqual([]);
-    expect(providerLogoCandidates({ id: "email", iconUrl: "https://x.test/mail.svg" })).toEqual(["https://x.test/mail.svg"]);
-  });
-
-  it("pins Adobe Sign to a source that resolves before any CDN guess", () => {
-    expect(providerLogoCandidates({ id: "adobesign" })[0]).toContain("adobe.com");
-  });
-
-  it("resolves the ActivePieces CDN by id, then a simpleicons slug", () => {
-    expect(providerLogoCandidates({ id: "github" })).toEqual([
-      "https://cdn.activepieces.com/pieces/github.png",
-      "https://cdn.simpleicons.org/github",
-    ]);
-  });
-
-  it("draws ph0ny's wordmark inside the tile instead of its clipped favicon", () => {
-    for (const id of ["phony", "ph0ny"]) {
-      const [first] = providerLogoCandidates({ id });
-      expect(first.startsWith("data:image/svg+xml,")).toBe(true);
-      const svg = decodeURIComponent(first.slice("data:image/svg+xml,".length));
-      expect(svg).toContain('viewBox="0 0 64 64"');
-      expect(svg).toContain('textLength="50"');
-      expect(svg).toContain(">ph0ny</text>");
-      expect(first).not.toContain("google.com/s2/favicons");
-    }
-  });
-
-  it("puts the ActivePieces CDN first for a long-tail provider", () => {
-    expect(providerLogoCandidates({ id: "attio" })[0]).toBe(
-      "https://cdn.activepieces.com/pieces/attio.png",
-    );
-  });
-
-  it("uses a pinned override before the default ActivePieces path", () => {
-    const out = providerLogoCandidates({ id: "anthropic" });
-    expect(out[0]).toBe("https://cdn.activepieces.com/pieces/claude.png");
-    // The default `/anthropic.png` path still follows as a candidate.
-    expect(out).toContain("https://cdn.activepieces.com/pieces/anthropic.png");
-  });
-
-  it("keeps the curated simpleicons slug as a fallback after the CDN", () => {
-    const out = providerLogoCandidates({ id: "google-sheets" });
-    expect(out[0]).toBe(
-      "https://cdn.activepieces.com/pieces/google-sheets.png",
-    );
-    expect(out).toContain("https://cdn.simpleicons.org/googlesheets");
+  it("reads the shared list, and has no address for artwork that ships with it", () => {
+    expect(providerLogoCandidates({ id: "anthropic" })).toEqual(["https://cdn.activepieces.com/pieces/claude.png"]);
+    for (const id of ["github", "email", "plaid", ""]) expect(providerLogoCandidates({ id })).toEqual([]);
   });
 
   it("tries an explicit iconUrl before everything else", () => {
-    const out = providerLogoCandidates({
-      id: "github",
-      iconUrl: "https://example.test/gh.png",
-    });
-    expect(out[0]).toBe("https://example.test/gh.png");
-    expect(out).toContain("https://cdn.activepieces.com/pieces/github.png");
-  });
-
-  it("yields no candidates for an empty id (drives the monogram fallback)", () => {
-    expect(providerLogoCandidates({ id: "" })).toEqual([]);
+    const iconUrl = "https://example.test/attio.png";
+    expect(providerLogoCandidates({ id: "attio", iconUrl })).toEqual([iconUrl, ...providerLogoCandidates({ id: "attio" })]);
   });
 });
 
@@ -99,6 +47,11 @@ describe("ProviderIcon", () => {
       />,
     );
     expect(container.querySelector("img")?.src).toBe("https://example.test/brand-github.png");
+  });
+
+  it("draws the shared mark for another id of the same app", () => {
+    const { container } = render(<ProviderIcon id="jira-cloud" size={16} />);
+    expect(container.querySelector('[data-product-mark="jira"]')).not.toBeNull();
   });
 
   it("keeps an existing artwork source when the shared catalog has no mark", () => {

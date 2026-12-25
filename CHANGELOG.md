@@ -1,3 +1,7 @@
+## 12.1.15
+
+- `NetworkWall` shows its buttons, its mode and its host field at the size of its rows. They were smaller.
+
 ## 12.1.14
 
 - `SecretsPage` imports the good lines of a .env file and names each line it leaves out by its number and why, never its text. One bad line used to block the whole import. A value can span lines, in quotes or as a PEM block.

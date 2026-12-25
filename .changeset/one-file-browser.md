@@ -19,5 +19,5 @@ What to change in an app:
 - `SandboxWorkbench` loses `directory` and `layout.directoryPlacement`. Pass the files as `rail`.
 - `WorkspaceArtifactView` is no longer exported. Use `FileArtifactPane`, `Markdown` or `OpenUIArtifactRenderer` from `@tangle-network/ui`.
 - `WorkspaceFilesPane` is gone. Use `FileBrowser`: `readers` draws a kind of file your way, `actions` holds your buttons, `marks` says what happened to each file, and `names` gives a folder a name to read.
-- The `/vault-tree` entry is gone, with `VaultTree`, `fileTreeFromPaths` and `filterFileNodes`. Use `FileBrowserTree`, which takes paths and needs no nodes. `onExpanded` says which folders are open; the rows are in a shadow root, so a page can no longer find them with `querySelector`.
+- The `/vault-tree` entry is gone, with `VaultTree`, `fileTreeFromPaths` and `filterFileNodes`. Use `FileBrowserTree`, which takes paths and needs no nodes. It fills its container and scrolls by itself, so give the container a height; without one the list is empty. `onExpanded` says which folders are open; the rows are in a shadow root, so a page can no longer find them with `querySelector`.
 - `ToolStep`, from `/run/record`, is gone. Use `AgentTimeline` or `AgentTimelineStep` from `@tangle-network/ui/chat/agent-timeline`.

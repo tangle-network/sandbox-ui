@@ -43,7 +43,7 @@ match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark", "AgentMe
 const onlyInUi = {
   primitives: ["CODE_FIELD_ALPHABET", "CodeField", "CommandRow", "CopyChip", "DropdownMenuDetail", "Identicon",
     "IntegrationMark", "NeedsYou", "ProductMark", "ServerDataTable", "Sprite", "TableCheck", "WorkspaceHeader", "appColor",
-    "createAccountAppearance", "integrationArtwork", "modelMaker", "normalizeCode", "productMarkId", "spriteFor", "terminalTheme"],
+    "appFrameColor", "createAccountAppearance", "integrationArtwork", "modelMaker", "normalizeCode", "productMarkId", "spriteFor", "terminalTheme"],
   utils: ["ixFillLayer", "ixTabBar"],
 };
 function bridged(canonical, entry, local = []) {

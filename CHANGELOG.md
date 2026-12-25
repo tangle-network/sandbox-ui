@@ -1,3 +1,7 @@
+## 12.1.24
+
+- `WorkflowTable` puts a workflow that was just made at the top, before it ever ran. It used to come last, which hid it behind "Show all" in a list of more than twelve. The table reads `createdAt`, which the platform's list already sends; a row without it stays last.
+
 ## 12.1.23
 
 - `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.

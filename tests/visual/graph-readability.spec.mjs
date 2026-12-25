@@ -33,3 +33,15 @@ test('workflow panel sizes to the loop and draws every label at 11px or more', a
   expect((await loop.boundingBox()).height).toBeLessThan(640)
   await assertStoryHealthy(page)
 })
+
+test('no button covers a workflow step on a phone', async ({ page, baseURL }) => {
+  await openStory(page, 'workflows-workflowgraph--foreach', 'dark', { width: 390, height: 844 }, baseURL)
+  await expect(page.locator('.wf-graph')).toHaveAttribute('data-layout', 'ready')
+  const gap = () => page.evaluate(() => {
+    const box = selector => [...document.querySelectorAll(selector)].map(node => node.getBoundingClientRect())
+    return Math.min(...box('.react-flow__node').map(step => step.top)) - Math.max(...box('.react-flow__panel.top button').map(button => button.bottom))
+  })
+  await expect.poll(gap).toBeGreaterThanOrEqual(0)
+  await page.getByRole('button', { name: 'Fit View' }).click()
+  await expect.poll(gap).toBeGreaterThanOrEqual(0)
+})

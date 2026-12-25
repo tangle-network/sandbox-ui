@@ -210,7 +210,8 @@
 .wr-call-body { --code-max-height: min(22rem,40dvh); }
 .wr-call-body pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 /* CodeBlock normally preserves a line for horizontal scrolling. Keep JSON in the inspector column. */
-.wr-call-body pre > code, .wr-call-body .tangle-code-line { white-space: inherit !important; }
+.wr-call-body pre > code { white-space: inherit !important; }
+.wr-call-body .tangle-code-line { white-space: inherit; }
 @container run-review (max-width: 46rem) {
   .wr-root .wr-open-call, .wr-call-bar button { min-height: 2.75rem; min-width: 2.75rem; }
   .wr-call-bar { padding: .25rem .75rem; gap: .25rem; }

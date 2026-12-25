@@ -12,6 +12,7 @@ What people see:
 What to change in an app:
 
 - Install `@tangle-network/ui` 12.0.56 or newer and `@tangle-network/brand` 1.31.40 or newer. ui 11 is no longer supported.
+- An app with `@drewstone/agent-record` needs its 4.0.9. An app with `@tangle-network/agent-app` needs a release of it that accepts 13; 4.0.232 does not yet.
 - `CodeView` draws one file and has no tree. Remove `paths`, `gitStatus`, `onFileSelect` and `showTree`, `showTree={false}` too. For several files, use `FileBrowser`.
 - `AgentWorkspace`, `SandboxArtifactPane` and `DirectoryPane` are gone, with their types. Use `FileBrowser`.
 - `SandboxWorkbench` loses `directory` and `layout.directoryPlacement`. Pass the files as `rail`.

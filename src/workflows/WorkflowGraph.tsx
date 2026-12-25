@@ -1514,7 +1514,7 @@ function ParallelFrames({ frames }: { frames: readonly WfGroupFrame[] }) {
             width: frame.width,
           }}
         >
-          <span className="rounded bg-card px-1 font-medium text-primary text-xs">
+          <span className="rounded bg-card px-1 font-medium text-[var(--accent-text)] text-xs">
             {parallelCaption(frame)}
           </span>
         </div>

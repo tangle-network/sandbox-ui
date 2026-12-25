@@ -8,7 +8,7 @@
 - The workflow graph names a step that waits, starts another workflow or sends a text, and gives it an icon. It used to draw a blank circle.
 - A preview of the graph stands on the card or page around it in dark, where it used to paint its own near-black box. With `fitHeight` it draws no dots, leaves no room for a toolbar it does not have, and grows its names to 15px where there is room.
 - A graph that is still loading says so without a dashed box around it.
-- The words on a group of parallel steps are larger, no longer in capitals, and stand clear of the lines that enter the group.
+- The words on a group of parallel steps are larger, no longer in capitals, readable in dark, and stand clear of the lines that enter the group.
 - `LiveRun` takes `heading={false}` on a page that already says the workflow run's name, state and start. Its buttons for the timeline, the graph and the details stay. The run then takes the look of the page: one text size, no panel around it, and rows where it had cards.
 - An agent that has finished says "This conversation is not available right now." when its messages do not arrive. It used to say it was reconnecting. One whose messages were never recorded says so in the same words everywhere.
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".

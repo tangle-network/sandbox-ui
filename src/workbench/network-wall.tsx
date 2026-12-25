@@ -29,8 +29,8 @@ import { useRequestMarks } from "./use-request-marks"
 
 const MODES = [
   { value: "open", label: "Open" },
-  { value: "strict", label: "Strict" },
-  { value: "blocked", label: "Blocked" },
+  { value: "strict", label: "Only these hosts" },
+  { value: "blocked", label: "None" },
 ] as const
 
 interface NetworkTraffic {

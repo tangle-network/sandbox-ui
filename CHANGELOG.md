@@ -1,3 +1,7 @@
+## 12.1.25
+
+- `NetworkWall` names its modes Open, Only these hosts and None. They were Open, Strict and Blocked.
+
 ## 12.1.24
 
 - `TerminalView` draws letters ahead of the box over the end of a row too, and takes them back over it. A long command used to wait for the network at each wrap. On the terminal's last row the letters after the wrap still wait for one round trip, since the screen has to move up first.

@@ -34,6 +34,12 @@ export const CODE_THEME = { dark: BRAND_THEME, light: BRAND_THEME } as const
 
 export const CODE_FONT_FAMILY = 'var(--font-mono, "Geist Mono", "JetBrains Mono", ui-monospace, monospace)'
 
+/**
+ * The longest line that is shown whole and coloured. The renderer ends a longer one with a button that shows the rest,
+ * and its own limit of 1,000 would hide the end of a JSON result or a paragraph. Colouring a much longer line holds up the page.
+ */
+export const LONGEST_LINE = 16_384
+
 const CONTAINER_TAG = "diffs-container"
 
 /** Follow the host's Brand theme (`data-theme` or the `light` class on <html>) unless the caller fixes one. */
@@ -121,9 +127,7 @@ export function CodeSurface({
       theme: CODE_THEME,
       themeType: latestTheme.current,
       overflow: wrap ? "wrap" : "scroll",
-      // Compact JSON results often fit in one line. Keep the overall
-      // tokenizer limit and the normal guard for other grammars.
-      tokenizeMaxLineLength: (language === "json" || (!language && /\.json$/i.test(filename))) ? 16_384 : undefined,
+      tokenizeMaxLineLength: LONGEST_LINE,
       disableFileHeader: true,
       disableLineNumbers: !showLineNumbers,
       onPostRender: () => reveal(),

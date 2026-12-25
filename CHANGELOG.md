@@ -1,3 +1,8 @@
+## 13.0.3
+
+- Times in a live run, its messages and its tool calls are on the reader's own clock, like the chat beside them. Point at one to see the date, seconds and zone. A page drawn on a server says UTC until it is live. A published record, `AgentRecord` and `RecordEpisodes`, stays in UTC.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.59, `@tangle-network/brand` 1.31.42 and `@tangle-network/charts` 4.0.77 or newer.
+
 ## 13.0.2
 
 - `NetworkWall` names its modes Open, Only these hosts and None. They were Open, Strict and Blocked.

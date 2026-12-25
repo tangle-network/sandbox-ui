@@ -42,9 +42,9 @@ match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark", "AgentMe
 // @tangle-network/ui.
 const onlyInUi = {
   primitives: ["CODE_FIELD_ALPHABET", "CodeField", "CommandRow", "CopyChip", "DropdownMenuDetail", "Identicon",
-    "IntegrationMark", "NeedsYou", "ProductMark", "ServerDataTable", "Sprite", "TableCheck", "WorkspaceHeader", "appColor",
+    "IntegrationMark", "LocalTime", "NeedsYou", "ProductMark", "ServerDataTable", "Sprite", "TableCheck", "WorkspaceHeader", "appColor",
     "appFrameColor", "createAccountAppearance", "integrationArtwork", "modelMaker", "normalizeCode", "productMarkId", "spriteFor", "terminalTheme"],
-  utils: ["ixFillLayer", "ixTabBar"],
+  utils: ["formatFullTime", "formatLocalTime", "ixFillLayer", "ixTabBar"],
 };
 function bridged(canonical, entry, local = []) {
   return Object.keys(canonical).filter(name => !local.includes(name) && !onlyInUi[entry].includes(name));

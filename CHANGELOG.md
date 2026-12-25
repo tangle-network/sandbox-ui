@@ -8,7 +8,6 @@ What people see:
 - On a phone, Copy file, Download and Full screen are under one More button, so the file's name has room.
 - On a wide screen, long lines are no longer wrapped at first. The wrap button is in the file's bar, and the browser remembers the choice.
 - In `CodeView` and `DiffView`, a line over 16,384 characters ends in a "…" button that shows the rest, and a file with many long lines has no colours. Both keep the page from stopping while it opens such a file.
-- On a small agent card in a run's graph, the model's logo is drawn whole. The card cut its edges off.
 
 What to change in an app:
 

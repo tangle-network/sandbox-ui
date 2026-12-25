@@ -738,9 +738,10 @@ export function WorkflowNode({
           </span>
           {/* The tile's corners carry the authoring marks: the problem on the
               leading one, the trigger's own remove control on the trailing one.
-              The trailing corner is shared with the run dot, which cannot meet
-              it: a canvas offering the control is a definition being edited
-              rather than a run. */}
+              The trailing corner is shared with a host's badge and the run dot,
+              and neither meets a trigger's control: the badge gives way to it,
+              and a canvas offering it is a definition being edited rather than
+              a run. */}
           {problems && problemSeverity && (
             <ProblemMarker
               problems={problems}
@@ -750,6 +751,11 @@ export function WorkflowNode({
           {triggerDeleteButton && (
             <span className="-right-1.5 -top-1.5 absolute">
               {triggerDeleteButton}
+            </span>
+          )}
+          {d.badge && !state && !triggerDeleteButton && (
+            <span className="-right-1.5 -top-1.5 absolute rounded-full border border-border bg-card px-1.5 py-[1px] font-medium text-[11px] text-muted-foreground">
+              {d.badge}
             </span>
           )}
           {state && (
@@ -867,7 +873,15 @@ export function WorkflowNode({
       {problems && problemSeverity && (
         <ProblemMarker problems={problems} />
       )}
-      {runStatus && <StatusPill status={runStatus} />}
+      {runStatus ? (
+        <StatusPill status={runStatus} />
+      ) : (
+        d.badge && (
+          <span className="shrink-0 rounded-full border border-border bg-surface-container-high px-2 py-[1px] font-medium text-[11px] text-muted-foreground">
+            {d.badge}
+          </span>
+        )
+      )}
       {triggerDeleteButton}
     </div>
   );

@@ -122,6 +122,9 @@ export interface WfNodeData extends Record<string, unknown> {
   /** Connector slug (e.g. `github`) — drives the node's brand logo, so a provider
    *  step is recognizable before any text is read. */
   provider?: string;
+  /** Small corner tag, for a host that adds one of its own. The graph sets none:
+   *  a parallel step says how many branches it has in its subtitle. */
+  badge?: string;
   /** Whether this node is the spine root (no incoming/target handle). */
   isRoot: boolean;
   tone: WfNodeTone;

@@ -1,13 +1,13 @@
-## 12.2.1
+## 12.1.21
 
-- 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
+- This was prepared as 12.2.0 and 12.2.1, which never reached npm. Nothing here breaks an app, so it ships as a patch.
 - What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. On a run's own page, a run that failed has the sign of a failure instead, because later runs may have gone well. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
 - `WorkflowNeedLine` takes `children` for what to read before settling it, such as the draft a question is about. They stand under its sentence, and before the buttons where those go on a line of their own.
 - The bar and the dot of a run that waits have the colour of the text, where they were amber. In a run's timeline a step that waits takes its colour from `@tangle-network/ui`, which stops being amber for one that needs you from 12.0.48.
 - A run opened from a link to its details no longer has a pale line along two sides of that pane.
-
-## 12.2.0
-
+- A chat that waits for a person has a raised hand on its row in the session sidebar, unless a badge already says so, and its dot is no longer amber.
+- A terminal that could not open says why, and offers "Retry connection", in the text colour. The words were red and the link was green. A "not found" answer now reads "The terminal could not find this sandbox.", because a sandbox that was just started can give it too.
+- The snapshot list shows its date and size as plain text, without a clock and a disk beside them. The time stays on one line at larger text sizes.
 - `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.
 - `explainWorkflowError`, `describeWorkflowStart` and `describeWorkflowRun` say a failure code, a trigger and a run in plain words. `providerLabel` gives the name a service goes by.
 - `teamAsWorkflow` reads a team of agents, written as `nodes` and `edges`, as the steps and routes the graph draws: the members it starts with, the work it does for each item of a list, and the routes that return to a step. An edge you pass to the graph takes `backEdge` for one that returns where the edges alone do not show it. `describeWorkflow` says what any workflow does in one line.
@@ -23,7 +23,7 @@
 - The buttons of a workflow run's graph have a row of their own at every width, as they had on a phone, so they no longer cover a step. The graph is centered in the room above them, where a phone used to cut off its first step.
 - A workflow run's timeline shows up to eight steps on a phone and ten on a wide screen before it scrolls. It used to hide the sixth with no sign of it.
 - A run opened from a link to its graph or its details no longer has a blue outline around that pane.
-- A step with parallel branches says how many once. It also had a "×2" in its corner, and `WfNodeData` loses the `badge` that held it.
+- A step with parallel branches says how many once. It also had a "×2" in its corner. A `badge` your own app sets on `WfNodeData` still shows.
 - The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
 
 ## 12.1.20

@@ -27,7 +27,8 @@ const SEEN_LINES = 2;
  *  keys no guess was made for: one letter can match a key sent before it. */
 const CAUGHT_UP = 3;
 
-/** One key's effect: `char` lands in `col` and the cursor ends in `cursor`. */
+/** One key's effect: `char` lands in `col` and the cursor ends in `cursor`. Columns
+ *  count on over the line's edge: on 80 columns, 85 is the sixth of the next row. */
 interface Guess {
   col: number;
   char: string;
@@ -45,7 +46,8 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
   const prompts = new Map<string, number>();
   /** This line's echo is already counted for its prompt. */
   let counted = false;
-  /** The box's cursor under the first guess, the text before it, and where typing began. */
+  /** The row the line starts on, the box's cursor under the first guess, the text
+   *  before it, and where typing began. */
   let origin = { row: 0, col: 0, buffer: "normal", before: "", start: 0 };
   /** The box echoes what is typed here. */
   let echoing = false;
@@ -72,7 +74,21 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     const { active } = term.buffer;
     return { row: active.baseY + active.cursorY, col: active.cursorX, buffer: active.type };
   };
-  const lineAt = (row: number) => term.buffer.active.getLine(row);
+  const cellAt = (row: number, col: number) =>
+    term.buffer.active.getLine(row + Math.floor(col / term.cols))?.getCell(col % term.cols);
+  const textBefore = (row: number, col: number) =>
+    Array.from({ length: Math.ceil(col / term.cols) }, (_, at) =>
+      term.buffer.active.getLine(row + at)?.translateToString(false, 0, Math.min(term.cols, col - at * term.cols)),
+    ).join("");
+  /** The box's cursor on the line being typed, or on its own line when it left that one. */
+  const onLine = () => {
+    const at = cursor();
+    const col = (at.row - origin.row) * term.cols + at.col;
+    if (at.row === origin.row || col === origin.col) return { ...at, row: origin.row, col };
+    let { row } = at;
+    while (term.buffer.active.getLine(row)?.isWrapped) row -= 1;
+    return { ...at, row, col: (at.row - row) * term.cols + at.col };
+  };
 
   const loseTrack = () => {
     behind = true;
@@ -97,18 +113,18 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
   const confirmed = () => {
     const at = cursor();
     if (at.buffer !== origin.buffer) return -1;
-    const line = lineAt(origin.row);
+    const col = (at.row - origin.row) * term.cols + at.col;
     const holds = (count: number) => {
       const cells = new Map(guesses.slice(0, count).map(({ col, char }) => [col, char]));
-      return [...cells].every(([col, char]) => charOf(line?.getCell(col)) === char);
+      return [...cells].every(([col, char]) => charOf(cellAt(origin.row, col)) === char);
     };
     // The key that closed the line moved on; the line it left shows the guesses.
-    if (at.row !== origin.row) return closed && holds(guesses.length) ? guesses.length : -1;
+    if (at.row !== origin.row && closed && holds(guesses.length)) return guesses.length;
     const overdue = performance.now() - GIVE_UP_MS;
     const least = guesses.filter(({ typedAt }) => typedAt <= overdue).length;
-    if (!least && at.col === origin.col) return 0;
+    if (!least && col === origin.col) return 0;
     for (let count = Math.max(least, 1); count <= guesses.length; count += 1)
-      if (guesses[count - 1]?.cursor === at.col && holds(count)) return count;
+      if (guesses[count - 1]?.cursor === col && holds(count)) return count;
     return -1;
   };
 
@@ -173,16 +189,14 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     if (data === "\r") counted = false;
     if (closed) return loseTrack();
     const last = guesses.at(-1);
-    const from = cursor();
-    const row = last ? origin.row : from.row;
-    const col = last ? last.cursor : from.col;
-    const line = lineAt(row);
+    const from = last ? { ...origin, col: last.cursor } : onLine();
+    const { row, col } = from;
     const covered = new Set(guesses.map((guess) => guess.col));
     // Text after the cursor would shift, which only the program can lay out.
-    const atEnd = [col, col + 1].every((next) => covered.has(next) || charOf(line?.getCell(next)) === " ");
+    const atEnd = [col, col + 1].every((next) => covered.has(next) || charOf(cellAt(row, next)) === " ");
     const guessable = atEnd && term.buffer.active.baseY === term.buffer.active.viewportY;
     if (!last && guessable) {
-      const before = line?.translateToString(false, 0, col) ?? "";
+      const before = textBefore(row, col);
       // The cursor can reach another prompt with no Enter from here: a second
       // viewer's command, an agent at the same shell.
       if (from.row !== origin.row || !before.startsWith(origin.before)) echoing = false;
@@ -191,7 +205,9 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
       if (!behind && (prompts.get(before) ?? 0) >= SEEN_LINES) echoing = true;
     }
 
-    if (guessable && isPrintable(data) && col < term.cols - 1) {
+    // A shell goes on in the next row. A program that owns the screen may not.
+    const fits = col % term.cols < term.cols - 1 || from.buffer === "normal";
+    if (guessable && isPrintable(data) && fits) {
       guesses.push({ col, char: data, cursor: col + 1, typedAt });
     } else if (guessable && data === BACKSPACE && echoing && col > origin.start) {
       guesses.push({ col: col - 1, char: " ", cursor: col - 1, typedAt });
@@ -209,23 +225,22 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
       drawn = false;
       return;
     }
-    const line = lineAt(origin.row);
-    const under = line?.getCell(origin.col);
-    const beside = origin.col > 0 ? line?.getCell(origin.col - 1) : undefined;
+    const under = cellAt(origin.row, origin.col);
+    const beside = origin.col > 0 ? cellAt(origin.row, origin.col - 1) : undefined;
     // Some programs hide the cursor and draw their own as a reversed cell.
     const ownCaret = under?.isInverse() !== 0;
     const { width, height } = layer.getBoundingClientRect();
     const cell = { width: width / term.cols, height: height / term.rows };
     const end = (guesses.at(-1) as Guess).cursor;
     // The box's cursor still stands at the origin, so its cell is covered too.
-    const cells = new Map([origin.col, end].map((col) => [col, charOf(line?.getCell(col))]));
+    const cells = new Map([origin.col, end].map((col) => [col, charOf(cellAt(origin.row, col))]));
     for (const { col, char } of guesses) cells.set(col, char);
     const theme = term.options.theme ?? {};
     const top = (origin.row - term.buffer.active.viewportY) * cell.height;
     layer.replaceChildren(
       ...[...cells].map(([col, char]) => {
         const caret = col === end;
-        const own = line?.getCell(col);
+        const own = cellAt(origin.row, col);
         // New text continues the style of the text before it.
         const text = caret && ownCaret ? under : char === " " ? own : beside;
         const back = caret && ownCaret ? under : own?.isInverse() ? beside : own;
@@ -233,8 +248,8 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
         drawnCell.textContent = char;
         Object.assign(drawnCell.style, {
           position: "absolute",
-          left: `${col * cell.width}px`,
-          top: `${top}px`,
+          left: `${(col % term.cols) * cell.width}px`,
+          top: `${top + Math.floor(col / term.cols) * cell.height}px`,
           width: `${cell.width}px`,
           height: `${cell.height}px`,
           lineHeight: `${cell.height}px`,

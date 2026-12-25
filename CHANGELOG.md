@@ -1,3 +1,7 @@
+## 12.1.27
+
+- `WorkflowGraph`: on a phone, the Expand and Full screen buttons no longer cover the first step. A graph drawn from top to bottom starts below them, and Fit View leaves the same room.
+
 ## 12.1.26
 
 - What is typed into a terminal reaches the shell once and in order, or the terminal says that it did not. Each piece now stays with the page until the box confirms it, and goes again over the next connection. A connection that dropped used to take with it whatever had just been typed, the Enter included. Needs a box from 25 December 2026 or later; an older one works as before.

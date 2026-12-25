@@ -219,7 +219,7 @@ export function ChangesPane({
           </span>
         )}
         <div className="ml-auto flex items-center gap-3">
-          {files.length > 0 && <DiffStatsBadge stats={totals} />}
+          {totals.added + totals.removed > 0 && <DiffStatsBadge stats={totals} />}
           {onRefresh && (
             <button
               type="button"
@@ -288,10 +288,12 @@ export function ChangesPane({
                     <span className="text-foreground">{base}</span>
                   </span>
                   <GitStatusBadge status={file.status} />
-                  <DiffStatsBadge
-                    stats={{ added: file.additions, removed: file.deletions }}
-                    className="w-[5.5rem] justify-end tabular-nums"
-                  />
+                  <span className="flex w-[5.5rem] shrink-0 justify-end tabular-nums">
+                    {/* git counts no lines in a file it does not track yet */}
+                    {file.additions + file.deletions > 0 && (
+                      <DiffStatsBadge stats={{ added: file.additions, removed: file.deletions }} />
+                    )}
+                  </span>
                 </li>
               )
             })}

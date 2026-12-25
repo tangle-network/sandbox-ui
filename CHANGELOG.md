@@ -1,3 +1,7 @@
+## 12.1.18
+
+- A message can say what the agent may ask the person: `SendMessageOptions` takes `interactions`, for that message only. It also takes `answers`, the id of a question whose turn is over, so the sidecar takes one answer to it and refuses a later one.
+
 ## 12.1.17
 
 - `CODE_THEME` registers its colors as part of its own value, so a bundler cannot leave the registration out of an app that draws with it. The package's own check stopped 12.1.15 and 12.1.16 on this. 12.1.14 to 12.1.16 never reached npm; their changes ship here.

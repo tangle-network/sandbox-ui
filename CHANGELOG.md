@@ -2,7 +2,7 @@
 
 - `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.
 - `explainWorkflowError`, `describeWorkflowStart` and `describeWorkflowRun` say a failure code, a trigger and a run in plain words. `providerLabel` gives the name a service goes by.
-- `teamAsWorkflow` reads a team of agents, written as `nodes` and `edges`, as the steps and routes the graph draws. `describeWorkflow` says what any workflow does in one line.
+- `teamAsWorkflow` reads a team of agents, written as `nodes` and `edges`, as the steps and routes the graph draws: the members it starts with, the work it does for each item of a list, and the routes that return to a step. An edge you pass to the graph takes `backEdge` for one that returns where the edges alone do not show it. `describeWorkflow` says what any workflow does in one line.
 - The graph never shows a `${…}` in a question's title, and a preview's cards are no longer tab stops unless they do something.
 - A schedule on a range of days or at several hours is said in words, here and on the graph. It used to show as the cron expression.
 - The workflow graph names a step that waits, starts another workflow or sends a text, and gives it an icon. It used to draw a blank circle.

@@ -259,6 +259,10 @@ export interface WfEdgeSpec {
   from: string;
   to: string;
   whenLabel?: string;
+  /** The edge returns to a step that has already run, where the edges alone do
+   *  not show it: a step the run starts with, that another step also leads to.
+   *  An edge that closes a cycle is found without this. */
+  backEdge?: boolean;
 }
 
 /** How serious an authoring problem is. An `error` stops the definition from
@@ -1506,6 +1510,9 @@ function layoutLayers(
  * its entry marks `c→a`, while starting mid-cycle would just as validly mark
  * `a→b`. Nodes no entry point reaches — a loop closed entirely on itself — are
  * walked afterwards, so every edge is classified either way.
+ *
+ * An edge its host already marked ({@link WfEdgeSpec.backEdge}) stays one, and
+ * the walk goes on without it: the node it returns to is then an entry point.
  */
 function classifyBackEdges(
   orderedIds: readonly string[],
@@ -1513,7 +1520,12 @@ function classifyBackEdges(
 ): Set<string> {
   const outgoing = new Map<string, WfEdge[]>();
   const hasIncoming = new Set<string>();
+  const back = new Set<string>();
   for (const e of edges) {
+    if (e.backEdge) {
+      back.add(e.id);
+      continue;
+    }
     const list = outgoing.get(e.source);
     if (list) list.push(e);
     else outgoing.set(e.source, [e]);
@@ -1524,7 +1536,6 @@ function classifyBackEdges(
     ...orderedIds.filter((id) => hasIncoming.has(id)),
   ];
 
-  const back = new Set<string>();
   // 0 = unvisited, 1 = on the current path, 2 = finished. An edge into a node at
   // 1 points back into the walk that is still in progress: a cycle.
   const color = new Map<string, 0 | 1 | 2>(orderedIds.map((id) => [id, 0]));
@@ -1661,7 +1672,7 @@ export function buildWorkflowGraph(
     source: string,
     target: string,
     kind: WfEdgeKind,
-    whenLabel?: string,
+    { whenLabel, backEdge }: Pick<WfEdgeSpec, "whenLabel" | "backEdge"> = {},
   ) => {
     const id = wfEdgeId(source, target);
     // One edge per ordered pair. A declared topology can name the same pair
@@ -1675,6 +1686,7 @@ export function buildWorkflowGraph(
       target,
       kind,
       ...(whenLabel ? { whenLabel } : {}),
+      ...(backEdge ? { backEdge } : {}),
     });
   };
 
@@ -1783,7 +1795,7 @@ export function buildWorkflowGraph(
           error: `Declared topology names "${missing}", which this definition has no step for`,
         };
       }
-      addEdge(spec.from, spec.to, "spine", spec.whenLabel);
+      addEdge(spec.from, spec.to, "spine", spec);
     }
     // Every trigger starts every ROOT. A node nothing points at is precisely
     // what "the workflow begins here" means, and OR-semantics triggers each

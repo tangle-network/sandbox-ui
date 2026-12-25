@@ -362,6 +362,15 @@ const MESSAGES: readonly (readonly [RegExp, string])[] = [
     /^notify: HTTP (\d{3})\b.*$/s,
     "The address it posts to refused the message (HTTP $1).",
   ],
+  // These two print the address, and part of it can be the secret that opens it.
+  [
+    /^notify: url resolves to a disallowed address\b.*$/s,
+    "The address it posts to is not a public https address, so nothing was sent.",
+  ],
+  [
+    /^notify: signing key \S+ signs for\b.*$/s,
+    "Its signing key belongs to another address, so nothing was sent.",
+  ],
 ];
 
 /**

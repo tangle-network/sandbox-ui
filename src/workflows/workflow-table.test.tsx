@@ -156,6 +156,15 @@ describe("explainWorkflowError", () => {
       "action 1 (notify): notify: HTTP 405: <html>\nMethod Not Allowed</html>",
       "The address it posts to refused the message (HTTP 405).",
     ],
+    // An address can hold the secret that opens it.
+    [
+      "action 2 (notify): notify: url resolves to a disallowed address: http://chat.example.com/hooks/T0/s3cret",
+      "The address it posts to is not a public https address, so nothing was sent.",
+    ],
+    [
+      "notify: signing key 'nsk_1' signs for https://a.example.com/hooks/s3cret, but this delivery targets https://b.example.com/hooks/0ther; refusing to sign it",
+      "Its signing key belongs to another address, so nothing was sent.",
+    ],
     [
       "agent.run: agent did not complete successfully: claude-code execution failed: There's an issue with the selected model",
       "There's an issue with the selected model.",

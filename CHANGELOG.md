@@ -1,3 +1,9 @@
+## 12.1.14
+
+- `SecretsPage` imports the good lines of a .env file and names each line it leaves out by its number and why, never its text. One bad line used to block the whole import. A value can span lines, in quotes or as a PEM block.
+- A secret that is already saved can be given a new value from its row, from New secret or from an import. This needs `updateSecret` in your `apiClient`; without it, the page says to delete the secret first.
+- The page is a plain list: each secret, when it was saved or last changed, and its actions. A failed delete says so in its dialog, and a list that could not load offers Try again. No props changed.
+
 ## 12.1.13
 
 - A message can turn on a mode of its session's agent: `SendMessageOptions` takes `harnessMode`, such as `ultracode` for Claude Code or `persistent` for Codex. It holds for that message only.

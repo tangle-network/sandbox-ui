@@ -479,6 +479,7 @@ For that, compose directly from:
 | `/run` | ToolCallFeed, RunGroup, InlineToolItem, ExpandedToolDetail |
 | `/workspace` | WorkspaceFilesPane, WorkspaceArtifactView, SandboxWorkbench, WorkspaceLayout, DirectoryPane, RuntimePane, StatusBar |
 | `/workbench` | DiffView, ChangesPane, CodeView, NetworkWall, artifact and preview components |
+| `/workflows` | WorkflowTable, WorkflowRunList, WorkflowNeedLine, WorkflowGraphLazy, and the words for a schedule, a run and a failure |
 | `/openui` | OpenUIArtifactRenderer and schema types for structured artifact rendering |
 | `/files` | FileTree, FilePreview, FileTabs, FileArtifactPane, PdfViewer, FileCard, FileList |
 | `/workbench/embedded-app` | EmbeddedAppView and preview status types without terminal or editor modules |

@@ -4,6 +4,7 @@ import { cn } from "../lib/utils";
 import { MOTION_CONTROL } from "../lib/motion";
 import { formatRelativeAge } from "../lib/format-relative-age";
 import { StatusPill, type StatusTone } from "@tangle-network/ui/primitives";
+import { RunStatusIcon } from "@tangle-network/ui/run/status-meta";
 import { useNavbarSessions, type ActiveSessionRecord, type ActiveSessionStatus, type SessionProjectKey } from "@tangle-network/ui/stores";
 import {
   useOptimisticSessionItems,
@@ -175,7 +176,7 @@ function statusDot(status?: ActiveSessionStatus) {
     case "error":
       return "bg-[var(--surface-danger-text)]";
     case "attention-needed":
-      return "bg-[var(--surface-warning-text)]";
+      return "bg-foreground";
     default:
       return "bg-muted-foreground/40";
   }
@@ -480,6 +481,9 @@ export function SessionSidebar({
                 {badge.label}
               </StatusPill>
             ))}
+            {status === "attention-needed" && visibleBadges.length === 0 && (
+              <RunStatusIcon status={status} size={18} />
+            )}
             {session?.isForeground && (
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-running)]" title="Live" />
             )}

@@ -10,7 +10,7 @@ import { AgentGraph, type AgentGraphCall, type AgentGraphEdge, type AgentGraphNo
 import type { AgentStreamOpener } from "./agent-stream"
 import { TraceWaterfall, type TraceWaterfallProps } from "./trace-waterfall"
 import { useFollowTail } from "./use-follow-tail"
-import { AgentConversationView, RecordingStatus, useAgentConversation } from "./agent-conversation"
+import { AgentConversationView, hasStopped, RecordingStatus, useAgentConversation } from "./agent-conversation"
 import { AgentInspector, usePhone, useSplit } from "./agent-inspector"
 import { AgentMessages, agentMessagesAt, messageTime, type AgentMember, type AgentMessage, type AgentMessagesProps } from "./agent-messages"
 import { TraceWall } from "./trace-wall"
@@ -211,7 +211,8 @@ export function TraceWorkspace({
   const cursor = waterfall.position === undefined ? localCursor : waterfall.position
   // Each result and message fragment joins the conversation at its recorded time.
   const conversation = useAgentConversation(selected && streamUrl ? streamUrl(selected) : undefined, openEventSource,
-    { cursor, startedAt: waterfall.startedAt, agentStartMs: agent?.startMs, silent: agentId ? transcriptNote?.(agentId) : undefined })
+    { cursor, startedAt: waterfall.startedAt, agentStartMs: agent?.startMs, silent: agentId ? transcriptNote?.(agentId) : undefined,
+      settled: hasStopped(runStatus(agent?.status ?? card?.status ?? "unknown")) })
   const { shown, items, live, note, silent } = conversation
   const showContextInConversation = note !== undefined && note === silent
   // One clock for everything: the messages, like the agents, are those of the cursor.

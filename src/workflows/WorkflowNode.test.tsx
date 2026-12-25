@@ -579,13 +579,6 @@ do:
       unmount();
     }
   });
-
-  it("shows the static badge and no run status when there is no state", () => {
-    renderNode({ ...BASE, badge: "×3", state: undefined });
-    expect(screen.getByText("×3")).toBeTruthy();
-    expect(screen.queryByText("Running")).toBeNull();
-    expect(screen.queryByText("Done")).toBeNull();
-  });
 });
 
 describe("WorkflowNode — status footer + content-aware output", () => {

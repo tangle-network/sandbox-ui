@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Camera, Clock, HardDrive, Loader2, Plus, RotateCcw } from "lucide-react"
+import { Camera, Loader2, Plus, RotateCcw } from "lucide-react"
 import { DataTableFrame, StatusPill, Tag } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { focusField } from "@tangle-network/ui/utils"
@@ -172,16 +172,10 @@ export function SnapshotList({ snapshots, description, onCreate, onRestore, onSa
                     </div>
                   </td>
                   <td data-label="Created" className="text-xs text-muted-foreground">
-                    <span className="inline-flex min-w-20 items-center gap-1.5 text-balance">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      {formatDate(s.createdAt)}
-                    </span>
+                    <span className="inline-block min-w-20 text-balance">{formatDate(s.createdAt)}</span>
                   </td>
-                  <td data-label="Size" className="text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                      <HardDrive className="h-3 w-3" />
-                      {formatBytes(s.sizeBytes)}
-                    </span>
+                  <td data-label="Size" className="whitespace-nowrap text-xs text-muted-foreground">
+                    {formatBytes(s.sizeBytes)}
                   </td>
                   <td data-label="Tags">
                     {s.tags?.length ? (

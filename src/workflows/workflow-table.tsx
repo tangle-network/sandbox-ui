@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Switch } from "@tangle-network/ui/primitives";
+import { RunStatusIcon } from "@tangle-network/ui/run/status-meta";
 import {
   type ComponentType,
   type CSSProperties,
@@ -293,7 +294,14 @@ export function WorkflowTable({
             key={group.id}
             aria-labelledby={group.title ? heading : undefined}
           >
-            {group.title && <h2 id={heading}>{group.title}</h2>}
+            {group.title && (
+              <h2 id={heading}>
+                {group.id === "needs" && (
+                  <RunStatusIcon status="needs-you" size={26} aria-hidden />
+                )}
+                {group.title}
+              </h2>
+            )}
             <ul>
               {(all ? group.rows : group.rows.slice(0, FIRST_SHOWN)).map(
                 (each) => (
@@ -434,7 +442,8 @@ export function WorkflowNeedLine({
       : null;
   return (
     <div className="wft-need">
-      <p className="wft-mark" data-look="waiting">
+      <p>
+        <RunStatusIcon status="needs-you" size={18} aria-hidden />
         {need.text}
         {need.kind === "question" && need.more > 0 && (
           <span>

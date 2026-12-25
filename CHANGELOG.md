@@ -1,3 +1,8 @@
+## 12.2.1
+
+- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. It was an amber dot. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- A run that waits is no longer amber in a workflow's bars or in a run's timeline.
+
 ## 12.2.0
 
 - `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.

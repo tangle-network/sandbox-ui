@@ -122,8 +122,6 @@ export interface WfNodeData extends Record<string, unknown> {
   /** Connector slug (e.g. `github`) — drives the node's brand logo, so a provider
    *  step is recognizable before any text is read. */
   provider?: string;
-  /** Small corner tag, e.g. "×3" for a parallel fan-out. */
-  badge?: string;
   /** Whether this node is the spine root (no incoming/target handle). */
   isRoot: boolean;
   tone: WfNodeTone;
@@ -846,7 +844,6 @@ function describeActionBase(action: unknown): WfNodeData {
         title: "Parallel",
         kind,
         subtitle: `${branches.length} branch${branches.length === 1 ? "" : "es"}`,
-        badge: branches.length > 0 ? `×${branches.length}` : undefined,
         isRoot: false,
         tone: "structural",
       };

@@ -175,7 +175,8 @@ function Timing({ lanes, choose }: { lanes: ReturnType<typeof timeline>; choose:
   if (!lanes.length) return null
   return <section className="wr-timing" aria-label="Timeline">
     <div className="wr-title"><h3>Timeline</h3></div>
-    <Gantt lanes={lanes} onSelect={choose} colors={colors} maxHeight={280} axis={ms => formatSpanDuration(ms)} span={(a, b) => formatSpanDuration(b - a)} />
+    {/* Between two rows at either width, so a longer chart shows part of the next one. */}
+    <Gantt lanes={lanes} onSelect={choose} colors={colors} maxHeight={480} axis={ms => formatSpanDuration(ms)} span={(a, b) => formatSpanDuration(b - a)} />
   </section>
 }
 
@@ -295,9 +296,13 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
     if (!root) return
     const focused = root.ownerDocument.activeElement
     if (mode !== 'step') {
+      if (focused !== root.ownerDocument.body) return
       // A reopened link has no button click to give the viewer keyboard focus.
-      if (focused === root.ownerDocument.body)
-        root.querySelector<HTMLElement>(mode === 'map' ? '.wr-map' : '.wr-details .wr-view')?.focus({ preventScroll: true })
+      // The reader did not move it there, so it draws no ring until they do.
+      const view = root.querySelector<HTMLElement>(mode === 'map' ? '.wr-map' : '.wr-details .wr-view')
+      view?.setAttribute('data-opened', '')
+      view?.addEventListener('blur', () => view.removeAttribute('data-opened'), { once: true })
+      view?.focus({ preventScroll: true })
       return
     }
     if (was === 'step') return

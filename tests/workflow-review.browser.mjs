@@ -172,7 +172,7 @@ test('a narrow agent preview returns to the other files, even after a read fails
       const box = el.getBoundingClientRect()
       return [box.top + 8, box.bottom - 8].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)))
     }, await current.elementHandle())
-    const toolbar = await page.locator('.wr-map .react-flow').evaluate(map => {
+    const toolbar = () => page.locator('.wr-map .react-flow').evaluate(map => {
       const bottom = map.querySelector('.react-flow__renderer').getBoundingClientRect().bottom
       return Array.from(map.querySelectorAll('.react-flow__panel button'), button => {
         const box = button.getBoundingClientRect()
@@ -180,7 +180,7 @@ test('a narrow agent preview returns to the other files, even after a read fails
           button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
       })
     })
-    assert.deepEqual(toolbar, [true, true, true, true, true])
+    assert.deepEqual(await toolbar(), [true, true, true, true, true])
     await current.click()
     const cause = page.getByRole('region', { name: 'Step failure' }).getByText(reason, { exact: true })
     await cause.waitFor()
@@ -203,6 +203,8 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.reload()
     await page.getByRole('button', { name: 'Graph', exact: true }).click()
     await current.waitFor()
+    // Beside the transcript too, the buttons never cover a step.
+    assert.deepEqual(await toolbar(), [true, true, true, true, true])
     await page.getByRole('button', { name: 'Zoom In' }).click()
     await page.getByRole('button', { name: 'Fit View', exact: true }).click()
     await page.waitForFunction(() => {
@@ -333,6 +335,7 @@ test('a large check file scrolls inside the run and its download follows the acc
     const restoredMap = page.getByRole('region', { name: 'Execution graph' })
     await restoredMap.waitFor()
     assert.ok(await restoredMap.evaluate(el => el.contains(document.activeElement)))
+    assert.equal(await restoredMap.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'A focus the reader did not ask for draws no ring')
     const graphLink = page.url()
     await button(/^Run details$/).click()
     await page.getByRole('region', { name: 'Run details', exact: true }).waitFor()

@@ -28,6 +28,7 @@
 .wr-root :where(button:disabled) { cursor: default; }
 .wr-root :where(button:not(:disabled),select,summary) { cursor: pointer; }
 .wr-root :where(button,a,summary,select,[tabindex]:not(.wr-map)):not(:where([data-run-row-trigger])):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.wr-root [data-opened]:focus { outline: none; }
 .wr-root :where(button,a) { transition: color .12s, background-color .12s, border-color .12s; }
 .wr-frame, .wr-inspector, .wr-chat { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
 .wr-frame > p, .wr-problem, .wr-inspector > p { max-height: 20%; overflow: auto; padding: .625rem 1rem; margin: 0 0 .75rem; border-radius: .625rem; background: var(--surface-info-bg); color: var(--surface-info-text); font-size: var(--wr-text-md); }
@@ -86,13 +87,26 @@
   --xy-background-color: transparent;
   --xy-background-color-default: transparent;
 }
-.wr-map .react-flow__panel.top.left { padding: .25rem; gap: .25rem; background: var(--wr-card); border-radius: .75rem; border: 1px solid var(--wr-line); box-shadow: var(--shadow-card); }
-.wr-map .react-flow__panel.top.left button { min-height: 2.125rem; padding: 0 .75rem; gap: .5rem; font-size: var(--wr-text-xs); border: none; background: transparent; box-shadow: none; border-radius: .5rem; }
+/* Reserve a row for the controls so panning the map never puts a step underneath
+   them. Clip the renderer instead of the outer React Flow wrapper, which also
+   contains its absolutely positioned panels. */
+.wr-map .wf-graph { display: grid; grid-template-rows: minmax(0, 1fr) 3.25rem; }
+.wr-map .react-flow { overflow: visible !important; }
+.wr-map .react-flow__renderer { overflow: hidden; }
+.wr-map .react-flow__panel.top.left, .wr-map .react-flow__controls {
+  display: flex; flex-direction: row; top: 100%; bottom: auto; align-items: center;
+  height: 3.25rem; margin: 0; padding: 0 .375rem; box-shadow: none; border-radius: 0;
+  border: 0; border-top: 1px solid var(--wr-line); background: var(--wr-card);
+}
+.wr-map .react-flow__panel.top.left { right: 9rem; }
+.wr-map .react-flow__controls { width: 9rem; }
+.wr-map .react-flow__controls-button, .wr-map .react-flow__panel.top.left button {
+  min-width: 2.75rem; min-height: 2.75rem; justify-content: center; border: 0; border-radius: .5rem;
+}
+.wr-map .react-flow__panel.top.left button { padding: 0 .75rem; gap: .5rem; font-size: var(--wr-text-xs); background: transparent; box-shadow: none; }
 .wr-map .react-flow__panel.top.left button svg { height: .875rem; width: .875rem; }
-.wr-map .react-flow__panel.top.left button:is(:hover,[aria-pressed="true"]) { background: var(--wr-tint); color: var(--accent-text); }
-.wr-map .react-flow__controls { background: var(--wr-card); box-shadow: var(--shadow-card); border: 1px solid var(--wr-line); border-radius: .75rem; overflow: hidden; }
-.wr-map .react-flow__controls-button { background: var(--wr-card); color: var(--wr-fg); border-color: var(--wr-line); }
-.wr-map .react-flow__controls-button:hover { background: var(--wr-tint); color: var(--accent-text); }
+.wr-map .react-flow__controls-button { background: var(--wr-card); color: var(--wr-fg); }
+.wr-map :is(.react-flow__controls-button:hover, .react-flow__panel.top.left button:is(:hover,[aria-pressed="true"])) { background: var(--wr-tint); color: var(--accent-text); }
 .wr-map .wr-node-foot {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;
   font-size: .8125rem; color: var(--wr-muted); margin: .75rem 0 0; padding-top: .625rem; border-top: 1px solid var(--wr-line);
@@ -105,7 +119,6 @@
 .wr-map .react-flow__node:hover [data-recorded]:not([data-current]) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .wr-map .react-flow__node [data-current] { background-color: var(--wr-tint); }
 .wr-map .react-flow { --xy-background-color: transparent; }
-.wr-map .react-flow__controls-button { min-width: 2.25rem; min-height: 2.25rem; }
 .wr-map .react-flow__node { cursor: pointer; }
 .wr-map .react-flow__node:focus-visible { outline-offset: 3px; border-radius: .75rem; }
 /* Gantt sizes each selectable lane in em, with labels above bars on narrow plots. */
@@ -252,22 +265,6 @@
   .wr-heading[data-notes] > div:first-child { display: contents; }
   .wr-heading[data-notes] h1 + .wr-meta { grid-column: 1 / -1; grid-row: 2; }
   .wr-notes-link button { min-height: 2.5rem; }
-  /* Reserve a row for the controls so panning the map never puts a step underneath
-     them. Clip the renderer instead of the outer React Flow wrapper, which also
-     contains its absolutely positioned panels. */
-  .wr-map .wf-graph { display: grid; grid-template-rows: minmax(0, 1fr) 3.25rem; }
-  .wr-map .react-flow { overflow: visible !important; }
-  .wr-map .react-flow__renderer { overflow: hidden; }
-  .wr-map .react-flow__panel.top.left, .wr-map .react-flow__controls {
-    display: flex; flex-direction: row; top: 100%; bottom: auto; align-items: center;
-    height: 3.25rem; margin: 0; padding: 0 .375rem; box-shadow: none; border-radius: 0;
-    border: 0; border-top: 1px solid var(--wr-line); background: var(--wr-card);
-  }
-  .wr-map .react-flow__panel.top.left { right: 9rem; }
-  .wr-map .react-flow__controls { width: 9rem; }
-  .wr-map .react-flow__controls-button, .wr-map .react-flow__panel.top.left button {
-    min-width: 2.75rem; min-height: 2.75rem; justify-content: center; border: 0; border-radius: .5rem;
-  }
   .wr-timeline-link { min-height: 2.75rem; }
   .wr-actions > button { min-height: 2.75rem; padding-inline: .625rem; font-size: var(--wr-text-xs); }
   .wr-workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); border-radius: .875rem; }
@@ -292,10 +289,14 @@
   .wr-result :is(td,th):first-child { width: 45%; }
   .wr-title { gap: .375rem; }
 }
-@container run-review (max-width: 31rem) {
+/* Where the row has no room for their words: a phone, and a map that has just
+   moved beside the transcript. */
+@container run-review ((width <= 31rem) or (46rem < width < 55rem)) {
   .wr-map .react-flow__panel.top.left button { padding: 0; gap: 0; }
   .wr-map .react-flow__panel.top.left button span { display: none; }
   .wr-map .react-flow__panel.top.left button svg { width: 1rem; height: 1rem; }
+}
+@container run-review (max-width: 31rem) {
   .wr-actions > button span, .wr-compact ~ .wr-inspector > .wr-step-header .wr-step-heading { display: none; }
   .wr-compact label small { display: block; color: var(--wr-muted); font-size: .75rem; line-height: 1.25; text-align: center; }
   .wr-actions > button { min-width: 2.75rem; padding: 0; }
@@ -316,7 +317,7 @@
 }
 /* `heading={false}`: the run is a part of a page that has its own heading. It takes
    the page's one text size, with no panel around it and no card for each step. */
-.wr-frame[data-plain] { --wr-text-xs: .9375rem; --wr-text-sm: .9375rem; --wr-text-md: .9375rem; }
+.wr-frame[data-plain] { --wr-text-xs: .9375rem; --wr-text-sm: .9375rem; --wr-text-md: .9375rem; --transcript-font-size: .9375rem; }
 .wr-frame[data-plain] :is(.wr-inspector nav button > span, .wr-open-call span, .wr-compact small) { font-size: .9375rem; }
 /* The shared parts inside a step (a conversation, its tools) take that size too. */
 .wr-frame[data-plain] .wr-inspector :is(.text-xs, .text-sm, [data-record-tool-summary]) { font-size: .9375rem; }

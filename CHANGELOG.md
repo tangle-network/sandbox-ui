@@ -12,6 +12,10 @@
 - `LiveRun` takes `heading={false}` on a page that already says the workflow run's name, state and start. Its buttons for the timeline, the graph and the details stay. The run then takes the look of the page: one text size, no panel around it, and rows where it had cards.
 - An agent that has finished says "This conversation is not available right now." when its messages do not arrive. It used to say it was reconnecting. One whose messages were never recorded says so in the same words everywhere.
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
+- The buttons of a workflow run's graph have a row of their own at every width, as they had on a phone, so they no longer cover a step. The graph is centered in the room above them, where a phone used to cut off its first step.
+- A workflow run's timeline shows up to eight steps on a phone and ten on a wide screen before it scrolls. It used to hide the sixth with no sign of it.
+- A run opened from a link to its graph or its details no longer has a blue outline around that pane.
+- A step with parallel branches says how many once. It also had a "×2" in its corner, and `WfNodeData` loses the `badge` that held it.
 - The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
 
 ## 12.1.19

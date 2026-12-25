@@ -741,9 +741,8 @@ export function WorkflowNode({
           </span>
           {/* The tile's corners carry the authoring marks: the problem on the
               leading one, the trigger's own remove control on the trailing one.
-              The trailing corner is shared with the fan-out badge and the run
-              dot, and neither can meet a trigger — only a `parallel` is badged,
-              and a canvas offering the control is a definition being edited
+              The trailing corner is shared with the run dot, which cannot meet
+              it: a canvas offering the control is a definition being edited
               rather than a run. */}
           {problems && problemSeverity && (
             <ProblemMarker
@@ -754,11 +753,6 @@ export function WorkflowNode({
           {triggerDeleteButton && (
             <span className="-right-1.5 -top-1.5 absolute">
               {triggerDeleteButton}
-            </span>
-          )}
-          {d.badge && !state && (
-            <span className="-right-1.5 -top-1.5 absolute rounded-full border border-border bg-card px-1.5 py-[1px] font-medium text-[11px] text-muted-foreground">
-              {d.badge}
             </span>
           )}
           {state && (
@@ -876,15 +870,7 @@ export function WorkflowNode({
       {problems && problemSeverity && (
         <ProblemMarker problems={problems} />
       )}
-      {runStatus ? (
-        <StatusPill status={runStatus} />
-      ) : (
-        d.badge && (
-          <span className="shrink-0 rounded-full border border-border bg-surface-container-high px-2 py-[1px] font-medium text-[11px] text-muted-foreground">
-            {d.badge}
-          </span>
-        )
-      )}
+      {runStatus && <StatusPill status={runStatus} />}
       {triggerDeleteButton}
     </div>
   );
@@ -1391,6 +1377,12 @@ function useElkLayout(
  *  synchronous layout is shown instead. */
 const REVEAL_DEADLINE_MS = 600;
 
+/** The box the graph is drawn in. A page can give the buttons a row of the
+ *  wrapper to themselves, and the graph does not reach into that row. */
+function canvasBox(wrapper: HTMLElement | null) {
+  return (wrapper?.querySelector(".react-flow") ?? wrapper)?.getBoundingClientRect();
+}
+
 /**
  * The canvas's shape, in three buckets: portrait (a phone), square, and the
  * wide panel the workflow pages use. Bucketed so a resize re-lays the graph
@@ -1414,7 +1406,7 @@ function useCanvasAspect(
     observerRef.current = null;
     if (!el) return;
     const measure = () => {
-      const { width, height } = el.getBoundingClientRect();
+      const { width = 0, height = 0 } = canvasBox(el) ?? {};
       if (width === 0 || height === 0) return;
       const raw = width / (fitHeight ?? height);
       setAspect(raw < 0.9 ? 0.6 : raw < 1.6 ? 1.2 : 2.2);
@@ -2355,7 +2347,7 @@ export function WorkflowCanvas({
       return;
     }
     const inst = rfRef.current;
-    const frame = wrapperRef.current?.getBoundingClientRect();
+    const frame = canvasBox(wrapperRef.current);
     // A hidden canvas (display:none ancestor) has no frame to fit into. Leave
     // `framedRef` alone so the framing effect below takes the graph the moment
     // the canvas has a size.
@@ -2448,7 +2440,7 @@ export function WorkflowCanvas({
     // After the browser has applied the new canvas size.
     requestAnimationFrame(() => {
       const inst = rfRef.current;
-      const frame = wrapperRef.current?.getBoundingClientRect();
+      const frame = canvasBox(wrapperRef.current);
       if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
       const graph = structuralRef.current;
       inst.setViewport(
@@ -2459,7 +2451,7 @@ export function WorkflowCanvas({
 
   useEffect(() => {
     const inst = rfRef.current;
-    const frame = wrapperRef.current?.getBoundingClientRect();
+    const frame = canvasBox(wrapperRef.current);
     if (!framedRef.current || !selectedNodeId || !inst || !frame?.width || !frame.height) return;
     const current = inst.getViewport();
     const next = revealAttempt(structuralRef.current, selectedNodeId, current, frame.width, frame.height);
@@ -2475,7 +2467,7 @@ export function WorkflowCanvas({
   useEffect(() => {
     if (framedRef.current) return;
     const inst = rfRef.current;
-    const frame = wrapperRef.current?.getBoundingClientRect();
+    const frame = canvasBox(wrapperRef.current);
     if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
     inst.setViewport(
       openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current),

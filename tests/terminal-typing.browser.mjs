@@ -203,6 +203,8 @@ const sockets = new WebSocketServer({
       if (!mine && type !== 'init') return socket.close(1008, 'init required')
       if (!mine) start()
       else if (type === 'init') return
+      // Its shell belongs to another address: this one was refused.
+      if (!mine) return
       const { idempotencyKey } = frame
       if (older) assert.deepEqual([idempotencyKey, frame.after], [undefined, undefined])
       if (!typeOnce(mine, frame)) return later(() => socket.send(JSON.stringify({ type: 'resend' })))

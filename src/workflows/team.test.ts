@@ -8,7 +8,7 @@ function routesOf(definition: string) {
   const { nodes, edges, error } = buildWorkflowGraph(team?.yaml ?? "", {
     edges: team?.edges,
   });
-  expect(error).toBeUndefined();
+  expect(error).toBeNull();
   const title = (id: string) => nodes.find((node) => node.id === id)?.data.title;
   return {
     steps: nodes.map(({ data }) => [data.title, data.description]),

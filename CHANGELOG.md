@@ -1,7 +1,17 @@
-## 12.1.14
+## 12.1.16
 
 - `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture.
-  - **When you upgrade:** use `@tangle-network/ui` 12.0.40 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.41 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+
+## 12.1.15
+
+- `NetworkWall` shows its buttons, its mode and its host field at the size of its rows. They were smaller.
+
+## 12.1.14
+
+- `SecretsPage` imports the good lines of a .env file and names each line it leaves out by its number and why, never its text. One bad line used to block the whole import. A value can span lines, in quotes or as a PEM block.
+- A secret that is already saved can be given a new value from its row, from New secret or from an import. This needs `updateSecret` in your `apiClient`; without it, the page says to delete the secret first.
+- The page is a plain list: each secret, when it was saved or last changed, and its actions. A failed delete says so in its dialog, and a list that could not load offers Try again. No props changed.
 
 ## 12.1.13
 

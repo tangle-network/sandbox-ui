@@ -5,7 +5,7 @@ import { FileDiff, getSingularPatch } from "@pierre/diffs"
 import { Button } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { buildUnifiedPatch } from "./diff-utils"
-import { CODE_FONT_FAMILY, CODE_THEME } from "./syntax"
+import { CODE_FONT_FAMILY, CODE_THEME, useHostThemeType } from "./syntax"
 
 const DIFF_OPTIONS = {
   diffStyle: "unified",
@@ -27,7 +27,7 @@ export interface DiffViewProps {
   showFileHeader?: boolean
   /** Start wrapped so narrow review panes never conceal the end of a line. */
   defaultWrap?: boolean
-  /** Match the host app's selected theme. Defaults to dark for existing consumers. */
+  /** Defaults to the host's Brand theme. */
   themeType?: "light" | "dark"
   className?: string
 }
@@ -44,7 +44,7 @@ export function DiffView({
   current,
   showFileHeader = true,
   defaultWrap = true,
-  themeType = "dark",
+  themeType,
   className,
 }: DiffViewProps) {
   const patch = React.useMemo(
@@ -56,8 +56,9 @@ export function DiffView({
 
 /** Render a single recorded patch without inventing the two complete file revisions. */
 export function UnifiedPatchView({
-  filename, patch, showFileHeader = true, defaultWrap = true, themeType = "dark", className,
+  filename, patch, showFileHeader = true, defaultWrap = true, themeType: explicitTheme, className,
 }: Omit<DiffViewProps, "baseline" | "current"> & { patch: string }) {
+  const themeType = useHostThemeType(explicitTheme)
   const parsed = React.useMemo(() => {
     try { return patch ? getSingularPatch(patch) : null }
     catch { return null }
@@ -130,10 +131,11 @@ export function UnifiedPatchView({
       <div
         ref={hostRef}
         data-testid="diff-view"
+        data-code-scheme={themeType}
         role="region"
         aria-label={`Diff for ${filename}`}
         tabIndex={0}
-        className="min-h-0 min-w-0 max-w-full flex-1 overflow-auto text-[13px]"
+        className="min-h-0 min-w-0 max-w-full flex-1 overflow-auto bg-[var(--code-surface)] text-[13px]"
       />
       <details className="max-h-[40%] shrink-0 overflow-auto border-t border-border">
         <summary className="cursor-pointer px-3 py-2 text-sm">

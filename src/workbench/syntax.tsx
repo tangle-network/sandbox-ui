@@ -1,11 +1,30 @@
 "use client"
 
 import * as React from "react"
-import { File } from "@pierre/diffs"
+import { File, registerCustomCSSVariableTheme } from "@pierre/diffs"
 import { revealInScroller } from "../lib/reveal-in-scroller"
 
-/** The one code theme: CodeSurface and DiffView share @pierre/diffs' Shiki highlighter and these themes. */
-export const CODE_THEME = { dark: "github-dark", light: "github-light" } as const
+const BRAND_THEME = "tangle-code"
+registerCustomCSSVariableTheme(BRAND_THEME, {
+  background: "var(--code-surface)",
+  foreground: "var(--code-text)",
+  "token-comment": "var(--code-token-comment)",
+  "token-keyword": "var(--code-token-keyword)",
+  "token-string": "var(--code-token-string)",
+  "token-string-expression": "var(--code-token-string)",
+  "token-function": "var(--code-token-function)",
+  "token-constant": "var(--code-token-number)",
+  "token-link": "var(--code-token-function)",
+  "token-parameter": "var(--code-text)",
+  "token-punctuation": "var(--code-text)",
+})
+
+/**
+ * The one code theme: CodeSurface and DiffView draw with Brand's code colors. It is named for both schemes
+ * because the renderer locks a single theme name to dark. Set `data-code-scheme` on the surrounding element so
+ * the colors follow the same scheme.
+ */
+export const CODE_THEME = { dark: BRAND_THEME, light: BRAND_THEME } as const
 
 export const CODE_FONT_FAMILY = 'var(--font-mono, "Geist Mono", "JetBrains Mono", ui-monospace, monospace)'
 
@@ -129,11 +148,12 @@ export function CodeSurface({
     <div
       ref={hostRef}
       data-code-surface=""
+      data-code-scheme={theme}
       role="region"
       aria-label={filename}
       tabIndex={0}
       className={className}
-      style={{ height: "100%", minWidth: 0, overflow: "auto", fontSize: "var(--code-font-size, 0.8125rem)" }}
+      style={{ height: "100%", minWidth: 0, overflow: "auto", background: "var(--code-surface)", fontSize: "var(--code-font-size, 0.8125rem)" }}
     />
   )
 }

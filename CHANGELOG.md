@@ -14,6 +14,10 @@
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
 - Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
 
+## 12.1.15
+
+- `NetworkWall` shows its buttons, its mode and its host field at the size of its rows. They were smaller.
+
 ## 12.1.14
 
 - `SecretsPage` imports the good lines of a .env file and names each line it leaves out by its number and why, never its text. One bad line used to block the whole import. A value can span lines, in quotes or as a PEM block.

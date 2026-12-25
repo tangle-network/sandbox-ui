@@ -27,6 +27,9 @@
   container-type: inline-size;
   font-size: 15px;
   line-height: 1.3;
+  /* The shared controls take their text size from these. */
+  --control-text-sm: 15px;
+  --control-text-md: 15px;
 }
 .nw-note {
   flex: none;

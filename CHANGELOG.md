@@ -1,3 +1,7 @@
+## 12.2.2
+
+- `ChangesPane` keeps a file's name in view when the pane is narrow, and cuts the folder before it instead.
+
 ## 12.2.1
 
 - 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.

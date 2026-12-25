@@ -256,7 +256,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, sav
                     event.target.value = ""
                   }}
                 />
-                <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => file.current?.click()}>Choose a file</Button>
+                <Button type="button" variant="outline" disabled={saving} onClick={() => file.current?.click()}>Choose a file</Button>
               </>
             }
           >

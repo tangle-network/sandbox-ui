@@ -3,6 +3,7 @@
 - `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.
 - `/css-validation` passes on the check in `@tangle-network/brand`, which is now the one copy.
   - **When you upgrade:** use `@tangle-network/ui` 12.0.49 and `@tangle-network/brand` 1.31.37 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+- A tool call's input wraps on a narrow screen again. With recent `@tangle-network/ui` releases its long lines ran off the side.
 
 ## 12.1.22
 

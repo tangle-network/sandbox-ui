@@ -375,7 +375,7 @@ do:
     const { nodes, edges } = buildWorkflowGraph(yaml);
     const structural = nodes.find((n) => n.id === "a0");
     expect(structural?.data.tone).toBe("structural");
-    expect(structural?.data.badge).toBe("×2");
+    expect(structural?.data.subtitle).toBe("2 branches");
 
     // Two branch leaves, each connected from the fan-out node by a fork edge.
     expect(nodes.map((n) => n.id)).toContain("a0-b0");

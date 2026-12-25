@@ -29,6 +29,14 @@ do:
       sandbox: \${steps.spawn.sandboxId}
   - trace.analyze:
       trace: \${steps.run.traceRef.stepsPath}
+  - wait.timer:
+      seconds: 172800
+  - wait.event:
+      source: { provider: github, event: check_run }
+  - workflow.run:
+      workflow: wf_8c1d
+  - line.send:
+      text: The build is ready.
   - parallel:
       branches:
         - notify:
@@ -54,8 +62,17 @@ describe("kind glyphs", () => {
     const kinds = [...new Set(nodes.map((n) => n.data.kind))];
     // Guard the guard: if the fixture stops producing kinds, the check below
     // would pass vacuously.
-    expect(kinds.length).toBeGreaterThanOrEqual(13);
+    expect(kinds.length).toBeGreaterThanOrEqual(17);
     expect(kinds.filter((k) => !k || !KIND_ICON[k])).toEqual([]);
+  });
+
+  it("says how long a step waits and what for, and never prints an id", () => {
+    const said = buildWorkflowGraph(EVERY_KIND_YAML).nodes.map(({ data }) =>
+      [data.title, data.subtitle].filter(Boolean).join(": "),
+    );
+    expect(said).toContain("Wait: 2 days");
+    expect(said).toContain("Wait for an event: GitHub check run");
+    expect(said).toContain("Run another workflow");
   });
 
   it("maps the graph-era kinds to distinct glyphs, not a shared placeholder", () => {

@@ -102,7 +102,7 @@ export function StatusBanner({ type, message, detail, onDismiss, className }: St
         <button
           type="button"
           onClick={onDismiss}
-          className={`ml-auto mt-0.5 shrink-0 font-sans text-xs font-medium text-muted-foreground transition-colors hover:text-foreground ${focusRing}`}
+          className={`ml-auto shrink-0 font-sans text-[length:inherit] font-medium leading-[inherit] text-muted-foreground transition-colors hover:text-foreground ${focusRing}`}
         >
           Dismiss
         </button>

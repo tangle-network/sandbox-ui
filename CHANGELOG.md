@@ -1,3 +1,7 @@
+## 12.1.28
+
+- `useSessionStream` connects again after 45 seconds without a byte. A network that died without closing the connection left the chat waiting forever. Now the page says that it is reconnecting (`SESSION_STREAM_SILENT`) and then shows what the agent wrote meanwhile. A quiet turn keeps its connection, because the runtime sends a heartbeat every 15 seconds.
+
 ## 12.1.27
 
 - `WorkflowGraph`: on a phone, the Expand and Full screen buttons no longer cover the first step. A graph drawn from top to bottom starts below them, and Fit View leaves the same room.

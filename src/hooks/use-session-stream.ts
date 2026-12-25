@@ -6,6 +6,7 @@ import { createParser } from 'eventsource-parser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionMessage, SessionPart, TextPart, ToolPart, ReasoningPart } from '@tangle-network/ui/types';
 import { useReconnect } from './use-reconnect';
+import { watchSilence } from './session-stream-silence';
 import { encodeTextForWire } from './wire-encoding';
 
 // ---------------------------------------------------------------------------
@@ -538,6 +539,7 @@ export function useSessionStream({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const silence = watchSilence(() => controller.abort());
 
     try {
       const eventQuery = new URLSearchParams({ sessionId, [PART_TEXT]: PART_TEXT_SUFFIX });
@@ -566,6 +568,7 @@ export function useSessionStream({
 
       if (!res.ok) throw await responseError(res, 'Live response connection failed');
       if (controller.signal.aborted) return;
+      silence.heard();
       reconnect.opened();
       updateStatus({ connection: 'connected', error: null, errorCode: null });
 
@@ -613,6 +616,7 @@ export function useSessionStream({
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        silence.heard();
         parser.feed(decoder.decode(value, { stream: true }));
         if (parserFailure) throw parserFailure;
       }
@@ -625,11 +629,16 @@ export function useSessionStream({
         'SESSION_STREAM_CLOSED',
         'The live response stream closed before the session ended. Reconnecting…',
       );
-    } catch (err) {
-      if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
+    } catch (cause) {
+      const err = silence.silent()
+        ? new SessionStreamError('SESSION_STREAM_SILENT', 'The live response stream went silent. Reconnecting…')
+        : cause;
+      if (err === cause && (controller.signal.aborted || (cause as Error).name === 'AbortError')) return;
       updateStatus({ connection: 'reconnecting', ...errorStatus(err, 'SSE connection error') });
 
       reconnect.after(() => void connectSSE());
+    } finally {
+      silence.stop();
     }
   }, [apiUrl, token, sessionId, enabled, reconnect]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')).render(<App/>);`)
   const frame = (type, properties, extra) => `event: ${type}\ndata: ${JSON.stringify({ type, properties, ...extra })}\n\n`
   const part = (fields, partText) =>
     frame('message.part.updated', { part: { messageID: 'running-turn', ...fields } }, partText && { partText })
-  const replay = [
+  let replay = [
     part({ id: 'thought', type: 'reasoning', text: 'Read the' }, 'full'),
     part({ id: 'thought', type: 'reasoning', text: ' sitemap' }, 'suffix'),
     part({ id: 'crawl', type: 'tool', tool: 'bash', state: { status: 'completed' } }),
@@ -88,6 +88,7 @@ createRoot(document.getElementById('root')).render(<App/>);`)
   try {
     await server.listen(0)
     const page = await browser.newPage()
+    await page.clock.install()
     await page.goto(server.resolvedUrls.local[0], { waitUntil: 'domcontentloaded' })
     const wait = expected => page.waitForFunction(fields => {
       const text = document.querySelector('output')?.textContent
@@ -127,6 +128,22 @@ createRoot(document.getElementById('root')).render(<App/>);`)
 
     await page.getByRole('button', { name: 'Open the running chat' }).click()
     await wait({ isStreaming: true, text: 'Audit the links | Read the sitemap | bash completed' })
+
+    // The network dies without closing the connection: no bytes and no end. What the turn wrote meanwhile
+    // arrives over the next connection. A quiet turn whose heartbeats arrive keeps the connection it has.
+    const quiet = peer
+    for (let beat = 0; beat < 5; beat++) {
+      await page.clock.fastForward(15_000)
+      quiet.write(': heartbeat\n\n')
+      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)))
+    }
+    assert.equal(peer, quiet, 'heartbeats keep a quiet connection')
+    replay += part({ id: 'verdict', type: 'text', text: 'Two links are broken' })
+    await page.clock.fastForward(50_000)
+    await wait({ reconnecting: true, errorCode: 'SESSION_STREAM_SILENT', isStreaming: true })
+    await wait({ connected: true, reconnecting: false, errorCode: null,
+      text: 'Audit the links | Read the sitemap | bash completed | Two links are broken' })
+    assert.notEqual(peer, quiet)
     finished = true
     peer.write(frame('session.idle', { executionId: 'running-turn' }))
     await wait({ isStreaming: false, text: 'Audit the links | No link is broken' })

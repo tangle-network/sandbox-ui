@@ -2,6 +2,7 @@ import { ItemActions } from "@tangle-network/ui/primitives";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import {
+  WorkflowNeedLine,
   type WorkflowQuestion,
   type WorkflowRunFacts,
   WorkflowRunList,
@@ -319,6 +320,65 @@ export const Runs: Story = {
                 : null,
         }))}
       />
+    </div>
+  ),
+};
+
+/** On a run's own page: what a question is about, with every answer, and a run that failed. */
+export const OnARun: Story = {
+  render: () => (
+    <div className="mx-auto grid w-full max-w-[1120px] gap-10">
+      <WorkflowNeedLine
+        need={{
+          kind: "question",
+          runId: "post-0",
+          text: "Where should this go?",
+          question: {
+            id: "q4",
+            workflowId: "weekly-post",
+            runId: "post-0",
+            title: "Where should this go?",
+            options: [
+              "the blog",
+              "the newsletter",
+              "both of them",
+              "ask the team first",
+              "nowhere",
+            ],
+          },
+          more: 0,
+        }}
+        onAnswer={() => {}}
+      >
+        <div className="grid max-w-[72ch] gap-3">
+          <p>
+            Orders now load twice as fast, and the basket keeps its items when
+            you sign in. The date picker no longer skips the last day of the
+            month.
+          </p>
+          <p>
+            Next week we open the store on Saturdays, so expect a second round
+            of small changes to the opening hours page.
+          </p>
+        </div>
+      </WorkflowNeedLine>
+      <WorkflowNeedLine
+        need={{
+          kind: "failed",
+          runId: "notes-1",
+          text: "The address it posts to refused the message (HTTP 405).",
+        }}
+        onRunAgain={() => {}}
+      >
+        <details open>
+          <summary className="cursor-pointer text-muted-foreground">
+            Show the full message
+          </summary>
+          <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-border p-3 font-mono [overflow-wrap:anywhere]">
+            action 1 (notify): notify: HTTP 405: Method Not Allowed
+          </pre>
+        </details>
+      </WorkflowNeedLine>
     </div>
   ),
 };

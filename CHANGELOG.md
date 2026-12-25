@@ -1,3 +1,11 @@
+## 12.2.1
+
+- 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
+- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. On a run's own page, a run that failed has the sign of a failure instead, because later runs may have gone well. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- `WorkflowNeedLine` takes `children` for what to read before settling it, such as the draft a question is about. They stand under its sentence, and before the buttons where those go on a line of their own.
+- The bar and the dot of a run that waits have the colour of the text, where they were amber. In a run's timeline a step that waits takes its colour from `@tangle-network/ui`, which stops being amber for one that needs you from 12.0.48.
+- A run opened from a link to its details no longer has a pale line along two sides of that pane.
+
 ## 12.2.0
 
 - `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.

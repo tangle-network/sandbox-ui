@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/agent-graph/presentation'
 import { Gantt } from '@tangle-network/charts/react'
-import { isOpen, RunStatusIcon, runStatus } from '@tangle-network/ui/run'
+import { isOpen, RunStatusIcon, runStatus, statusMeta } from '@tangle-network/ui/run'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
@@ -159,7 +159,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
 
 const colors = {
   done: 'var(--chart-series-1)', running: 'var(--accent-text)', failed: 'var(--surface-danger-text)',
-  waiting: 'var(--surface-warning-text)', 'needs-you': 'var(--surface-warning-text)', unknown: 'var(--wr-muted)',
+  waiting: `var(${statusMeta('waiting').token})`, 'needs-you': `var(${statusMeta('needs-you').token})`, unknown: 'var(--wr-muted)',
 }
 
 function timeline(run: Supervisor, steps: Step[], now: number) {

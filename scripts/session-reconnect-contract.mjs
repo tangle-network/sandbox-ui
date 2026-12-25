@@ -25,8 +25,16 @@ function App() {
     <output>{JSON.stringify(state)}</output>
   </>;
 }
-createRoot(document.getElementById('root')).render(<App/>);`)
+function Tab({ sessionId }) {
+  useSessionStream({ apiUrl: location.origin, token: 'example', sessionId });
+  return null;
+}
+const tabs = Number(new URLSearchParams(location.search).get('tabs'));
+createRoot(document.getElementById('root')).render(tabs
+  ? Array.from({ length: tabs }, (_, n) => <Tab key={n} sessionId={'tab-' + n}/>)
+  : <App/>);`)
   let peer
+  const attempts = new Map()
   let accept = true
   let resolveSend
   let resolveHistory
@@ -79,6 +87,8 @@ createRoot(document.getElementById('root')).render(<App/>);`)
           ? replay
           : part({ id: 'crawl', type: 'tool', tool: 'bash', state: { status: 'running' } }))
       }
+      const chat = url.searchParams.get('sessionId')
+      attempts.set(chat, [...(attempts.get(chat) ?? []), Date.now()])
       if (holdSecond && url.searchParams.get('sessionId') === 'second') { resolveSecond(attach); return }
       if (accept) attach()
       else { res.writeHead(503); res.end() }
@@ -129,15 +139,24 @@ createRoot(document.getElementById('root')).render(<App/>);`)
     await page.getByRole('button', { name: 'Open the running chat' }).click()
     await wait({ isStreaming: true, text: 'Audit the links | Read the sitemap | bash completed' })
 
-    // The network dies without closing the connection: no bytes and no end. What the turn wrote meanwhile
-    // arrives over the next connection. A quiet turn whose heartbeats arrive keeps the connection it has.
+    // A quiet turn keeps its connection for as long as its runtime sends a sign of life. A server that has
+    // sent none is not measured by one. A runtime from before December 2026 sends an event every 30 s.
     const quiet = peer
-    for (let beat = 0; beat < 5; beat++) {
-      await page.clock.fastForward(15_000)
-      quiet.write(': heartbeat\n\n')
-      await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)))
+    const minutes = async (count, everySeconds, sign) => {
+      for (let passed = 0; passed < count * 60; passed += everySeconds) {
+        await page.clock.fastForward(everySeconds * 1000)
+        if (sign) quiet.write(sign)
+        await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+      }
+      await wait({ connected: true, reconnecting: false, errorCode: null })
+      assert.equal(peer, quiet, `a quiet connection was cut: ${sign ?? 'no sign of life'}`)
     }
-    assert.equal(peer, quiet, 'heartbeats keep a quiet connection')
+    await minutes(5, 60)
+    await minutes(5, 30, frame('heartbeat', { timestamp: 0 }))
+    await minutes(10, 15, ': heartbeat\n\n')
+
+    // The network dies without closing the connection: no bytes and no end. What the turn wrote meanwhile
+    // arrives over the next connection, and what was shown before stays there once.
     replay += part({ id: 'verdict', type: 'text', text: 'Two links are broken' })
     await page.clock.fastForward(50_000)
     await wait({ reconnecting: true, errorCode: 'SESSION_STREAM_SILENT', isStreaming: true })
@@ -147,6 +166,23 @@ createRoot(document.getElementById('root')).render(<App/>);`)
     finished = true
     peer.write(frame('session.idle', { executionId: 'running-turn' }))
     await wait({ isStreaming: false, text: 'Audit the links | No link is broken' })
+
+    // An outage refuses many chats at the same moment. They come back spread out, and later each time.
+    await page.close()
+    accept = false
+    attempts.clear()
+    const outage = await browser.newPage()
+    await outage.goto(`${server.resolvedUrls.local[0]}?tabs=20`, { waitUntil: 'domcontentloaded' })
+    for (let tries = 0; tries < 200; tries++) {
+      if (attempts.size === 20 && [...attempts.values()].every(times => times.length >= 4)) break
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    const waits = step => [...attempts.values()].map(times => times[step + 1] - times[step])
+    const spread = waits(0)
+    assert.equal(spread.length, 20)
+    assert.ok(Math.max(...spread) - Math.min(...spread) > 500, `first waits ${spread}`)
+    const mean = step => waits(step).reduce((sum, wait) => sum + wait, 0) / 20
+    assert.ok(mean(0) < mean(1) && mean(1) < mean(2), `mean waits ${[mean(0), mean(1), mean(2)]}`)
   } finally {
     peer?.end()
     await browser.close()

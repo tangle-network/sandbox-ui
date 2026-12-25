@@ -234,6 +234,7 @@ export function openingViewport(
   fit?: ContentFit,
   selected?: string,
   zoom?: typeof CANVAS_ZOOM,
+  top = TOOLBAR_CLEARANCE,
 ): Viewport {
   const content = fit ? contentFrame(graph, width, fit, compact, direction) : null;
   if (content) return content.viewport;
@@ -247,21 +248,18 @@ export function openingViewport(
       : framingViewport(...frame, compact, 0.8);
     return revealAttempt(graph, selected, { ...view, x: view.x + side }, width, height);
   }
+  // A portrait graph starts below the toolbar, which on a phone spans most of
+  // the width and would cover the entry step.
+  const above = direction === "TB" ? top - GUTTER : 0;
   const view = framingViewport(
     bounds,
     width,
-    height,
+    height - above,
     compact,
     elkFloor(graph, direction),
   );
   if (direction !== "TB") return view;
-  // A portrait graph taller than its canvas is anchored at the top edge, under
-  // the toolbar, which on a phone spans most of the width. It overflows
-  // downward anyway, so the entry drops below the toolbar for free.
-  const y =
-    bounds.height * view.zoom > height
-      ? Math.max(view.y, TOOLBAR_CLEARANCE - bounds.y * view.zoom)
-      : view.y;
+  const y = Math.max(view.y + above, top - bounds.y * view.zoom);
   const entry = graph.nodes[0];
   if (!entry || bounds.width * view.zoom <= width) return { ...view, y };
   const entryCenter = entry.position.x + (entry.width ?? 0) / 2;
@@ -2111,6 +2109,8 @@ export function WorkflowCanvas({
   );
   const fitRef = useRef(fit);
   fitRef.current = fit;
+  // A preview has no toolbar.
+  const clearTop = isPreview ? GUTTER : TOOLBAR_CLEARANCE;
   const selectionRef = useRef(selectedNodeId);
   selectionRef.current = selectedNodeId;
   const compact = isPreview || userCompact;
@@ -2353,7 +2353,7 @@ export function WorkflowCanvas({
       setDisplayCompact(shownCompact);
       return;
     }
-    const endViewport = openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current);
+    const endViewport = openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current, undefined, clearTop);
     // This relayout IS the frame for the new structure — the effect below must
     // not also claim it once the canvas is measured.
     framedRef.current = true;
@@ -2425,7 +2425,7 @@ export function WorkflowCanvas({
       cancelAnimationFrame(raf);
       clearTimeout(flipTimer);
     };
-  }, [structural, shownCompact, setNodes, laidOut, shownDirection, fit]);
+  }, [structural, shownCompact, setNodes, laidOut, shownDirection, fit, clearTop]);
 
   const structuralRef = useRef(structural);
   structuralRef.current = structural;
@@ -2441,10 +2441,10 @@ export function WorkflowCanvas({
       if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
       const graph = structuralRef.current;
       inst.setViewport(
-        openingViewport(graph, frame.width, frame.height, compactRef.current, directionRef.current, fitRef.current, selectionRef.current, zoom),
+        openingViewport(graph, frame.width, frame.height, compactRef.current, directionRef.current, fitRef.current, selectionRef.current, zoom, clearTop),
       );
     });
-  }, []);
+  }, [clearTop]);
 
   useEffect(() => {
     const inst = rfRef.current;
@@ -2467,10 +2467,10 @@ export function WorkflowCanvas({
     const frame = canvasBox(wrapperRef.current);
     if (!inst || !frame || frame.width === 0 || frame.height === 0) return;
     inst.setViewport(
-      openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current),
+      openingViewport(structural, frame.width, frame.height, shownCompact, shownDirection, fit, selectionRef.current, undefined, clearTop),
     );
     framedRef.current = true;
-  }, [framingCue, structural, shownCompact, shownDirection, fit]);
+  }, [framingCue, structural, shownCompact, shownDirection, fit, clearTop]);
 
   // Re-attempt framing when a late-measured canvas finally has a size. Only
   // until the graph is framed — after that a resize is the reader's business,
@@ -2739,7 +2739,7 @@ export function WorkflowCanvas({
               showInteractive={false}
               position="bottom-right"
               showFitView={!recorded}
-              fitViewOptions={FIT_VIEW}
+              fitViewOptions={shownDirection === "TB" ? { padding: { x: FIT_VIEW.padding, top: `${clearTop}px`, bottom: FIT_VIEW.padding } } : FIT_VIEW}
             >
               {recorded && (
                 <ControlButton

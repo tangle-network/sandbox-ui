@@ -1,3 +1,7 @@
+## 12.1.26
+
+- `WorkflowGraph`: on a phone, the Expand and Full screen buttons no longer cover the first step. A graph drawn from top to bottom starts below them, and Fit View leaves the same room.
+
 ## 12.1.25
 
 - `WorkflowTable` puts a workflow that was just made at the top, before it ever ran. It used to come last, which hid it behind "Show all" in a list of more than twelve. The table reads `createdAt`, which the platform's list already sends; a row without it stays last.

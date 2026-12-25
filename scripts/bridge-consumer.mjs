@@ -41,8 +41,9 @@ match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark", "AgentMe
 // UI added these after 11.51.91, the oldest UI this package accepts. A named re-export of one would not link
 // there, and the release refuses a blanket re-export, so apps import them from @tangle-network/ui.
 const afterOldestUi = {
-  primitives: ["CODE_FIELD_ALPHABET", "CodeField", "CommandRow", "CopyChip", "DropdownMenuDetail", "ProductMark",
-    "TableCheck", "WorkspaceHeader", "modelMaker", "normalizeCode", "terminalTheme"],
+  primitives: ["CODE_FIELD_ALPHABET", "CodeField", "CommandRow", "CopyChip", "DropdownMenuDetail", "Identicon",
+    "IntegrationMark", "NeedsYou", "ProductMark", "ServerDataTable", "Sprite", "TableCheck", "WorkspaceHeader", "appColor",
+    "appFrameColor", "createAccountAppearance", "integrationArtwork", "modelMaker", "normalizeCode", "productMarkId", "spriteFor", "terminalTheme"],
   utils: ["ixFillLayer", "ixTabBar"],
 };
 function bridged(canonical, entry, local = []) {

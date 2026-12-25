@@ -22,7 +22,7 @@ for (const theme of ['light', 'dark']) {
         return { background: style.backgroundColor, colorScheme: style.colorScheme }
       })
       expect(colors).toEqual({
-        background: theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(6, 7, 13)',
+        background: theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(11, 10, 19)',
         colorScheme: theme,
       })
     })

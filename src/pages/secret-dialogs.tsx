@@ -155,7 +155,7 @@ export function SecretDialog({
           <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={() => change(false)} disabled={saving}>Cancel</Button>
             <Button type="submit" disabled={!name || !value.trim() || saving || (exists && !canReplace)}>
-              {saving ? "Saving…" : replacing || replaces ? "Replace value" : "Save secret"}
+              {saving ? "Saving…" : replacing || replaces ? "Replace value" : "Create secret"}
             </Button>
           </DialogFooter>
         </form>

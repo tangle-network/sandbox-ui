@@ -1,3 +1,7 @@
+## 13.0.2
+
+- `NetworkWall` names its modes Open, Only these hosts and None. They were Open, Strict and Blocked.
+
 ## 13.0.1
 
 - A new terminal opens within about a second when its host takes the connection and never answers, as a host does for some seconds while it updates. It used to wait for that host. If the first way in has not answered after half a second, `TerminalView` dials the other one beside it, uses whichever opens first and closes the other. There is still one shell, and nothing typed is sent twice.

@@ -59,12 +59,12 @@ describe("ProviderIcon", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toBe(providerLogoCandidates({ id: "attio" })[0]);
   });
 
-  it("falls back to a monogram tile when no logo can resolve", () => {
+  it("draws the shared placeholder when no logo can resolve", () => {
     const { container } = render(
       <ProviderIcon id="" displayName="Zephyr" size={16} />,
     );
     expect(container.querySelector("img")).toBeNull();
-    expect(container.textContent).toBe("Z");
+    expect(container.querySelector('[data-product-mark="fallback"]')).not.toBeNull();
   });
 
   it("resets the candidate cursor when iconUrl changes for the same id", () => {

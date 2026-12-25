@@ -1492,7 +1492,6 @@ function ParallelFrames({ frames }: { frames: readonly WfGroupFrame[] }) {
       {frames.map((frame) => (
         <div
           key={frame.id}
-          data-testid="wf-parallel-frame"
           className="pointer-events-none absolute rounded-xl border border-primary/30 border-dashed bg-primary/[0.04]"
           style={{
             transform: `translate(${frame.x}px, ${frame.y}px)`,
@@ -1508,6 +1507,7 @@ function ParallelFrames({ frames }: { frames: readonly WfGroupFrame[] }) {
       {frames.map((frame) => (
         <div
           key={frame.id}
+          data-testid="wf-parallel-frame"
           className="pointer-events-none absolute flex justify-end px-1.5 pt-0.5"
           style={{
             transform: `translate(${frame.x}px, ${frame.y}px)`,

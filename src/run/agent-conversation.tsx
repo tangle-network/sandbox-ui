@@ -3,12 +3,15 @@
 import { type ComponentProps, type RefObject, useMemo } from "react"
 import { History } from "lucide-react"
 import { AgentTimeline, AgentTimelineColumn } from "@tangle-network/ui/chat"
+import type { RunStatus } from "@tangle-network/ui/run"
 import { type AgentStreamOpener, type AgentStreamState, type AgentTranscriptEntry, useAgentStream } from "./agent-stream"
 import { recordingNotice, timelineItems } from "./record/timeline-items"
 import { structuredReply } from "./record/recorded-result"
 
 export const NO_CONVERSATION = "No conversation was recorded for this agent."
-export const NOT_LOADED = "This conversation could not be loaded."
+/** Holds while the stream is still being tried, and after it was given up. */
+export const NOT_LOADED = "This conversation is not available right now."
+export const hasStopped = (status: RunStatus) => status === "done" || status === "failed"
 
 export interface AgentConversationOptions {
   /** The reader's cursor on the trace clock, in ms; null while following live or showing the whole run. */

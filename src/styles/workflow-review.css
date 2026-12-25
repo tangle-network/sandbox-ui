@@ -317,7 +317,9 @@
 /* `heading={false}`: the run is a part of a page that has its own heading. It takes
    the page's one text size, with no panel around it and no card for each step. */
 .wr-frame[data-plain] { --wr-text-xs: .9375rem; --wr-text-sm: .9375rem; --wr-text-md: .9375rem; }
-.wr-frame[data-plain] :is(.wr-inspector nav button > span, .wr-open-call span, .wr-compact small, .wr-chat p[data-stream]) { font-size: .9375rem; }
+.wr-frame[data-plain] :is(.wr-inspector nav button > span, .wr-open-call span, .wr-compact small) { font-size: .9375rem; }
+/* The shared parts inside a step (a conversation, its tools) take that size too. */
+.wr-frame[data-plain] .wr-inspector :is(.text-xs, .text-sm, [data-record-tool-summary]) { font-size: .9375rem; }
 .wr-frame[data-plain] > .wr-workspace { background: none; border: 0; border-radius: 0; box-shadow: none; }
 .wr-frame[data-plain] :is(.wr-path, .wr-empty, .wr-map, .wr-compact, .wr-status, .wr-failure, .wr-result thead th, .wr-facts) { background: none; }
 .wr-frame[data-plain] :is(.wr-path, .wr-empty) { padding: 0 1rem 0 0; }
@@ -331,6 +333,8 @@
 .wr-frame[data-plain] .wr-status { padding: 0; }
 .wr-frame[data-plain] .wr-result > section > .wr-facts { border-radius: 0; padding: 0; }
 @container run-review (max-width: 46rem) {
-  .wr-frame[data-plain] { --wr-pad: 0rem; }
+  /* Room for the focus ring, which is drawn inside the pane. */
+  .wr-frame[data-plain] { --wr-pad: .25rem; }
+  .wr-frame[data-plain] .wr-inspector > p { padding-inline: 1rem; }
   .wr-frame[data-plain] .wr-compact { padding: 0; }
 }

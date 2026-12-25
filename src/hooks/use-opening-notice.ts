@@ -52,15 +52,16 @@ export function useOpeningNotice(over: boolean) {
     return false;
   }, [clear]);
   /** Says so and gives the timer that opens again; undefined once it took too long. */
-  const unanswered = useCallback((open: () => void, { why = 'silent', afterMs = AGAIN_AFTER_MS }: NotAnswering) => {
+  const unanswered = useCallback((open: () => void, { why, afterMs = AGAIN_AFTER_MS }: NotAnswering) => {
+    const wait = why ?? 'silent';
     clearTimeout(timer.current);
     if (missing.current !== (why === 'missing')) since.current = undefined;
     missing.current = why === 'missing';
     since.current ??= performance.now();
     const waited = performance.now() - since.current;
-    const left = WAITS_FOR_MS[why] - waited;
+    const left = WAITS_FOR_MS[wait] - waited;
     if (left <= 0) return undefined;
-    setWaiting(WAITING[why]);
+    setWaiting(WAITING[wait]);
     return setTimeout(() => {
       again.current = true;
       open();

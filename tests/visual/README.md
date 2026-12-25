@@ -1,6 +1,13 @@
 # Storybook visual checks
 
-`pnpm test:visual` builds Storybook and compares its stories on phones and desktops. Critical surfaces also run on tablets. Workflow graph screenshots wait for every canvas to finish layout and render nodes. Single-graph stories compare the graph viewport. Galleries and editors capture the whole composition.
+`pnpm test:visual` builds Storybook and does three things:
+
+- compares pictures of the few parts people see most, in light and dark, at 1440 and 390 pixels. The list is `pictures` in [stories.spec.mjs](stories.spec.mjs);
+- opens every other story once on a phone;
+- runs the interaction and layout tests.
+
+Do not add a picture for a new story. Add one only for a part people see in most apps, and take another out if the list grows.
+Check a behaviour, a size or a colour with an assertion.
 
 To reproduce the release check on Linux, install Chromium first, then run the suite on an isolated loopback network:
 
@@ -16,7 +23,6 @@ The release compares against renderings from its own runner, and another Linux h
 When a release fails on a baseline you reviewed, take the `-actual.png` files from that run's `sandbox-ui-visual-diagnostics` artifact, review them, and commit those.
 Check both themes, mobile controls, long content, and the end of each pane.
 Run the complete gate without snapshot updates before pushing.
-New stories fail comparison until their screenshots are reviewed and added.
 The regular test command never updates snapshots.
 
 `pnpm test:frames` times the live workflow graph while 17 agents stream, and `pnpm test:typing` types in a terminal over a slow link. The release runs both on a machine that runs nothing else: on a busy host the times are the host’s.

@@ -12,8 +12,12 @@
 - `LiveRun` takes `heading={false}` on a page that already says the workflow run's name, state and start. Its buttons for the timeline, the graph and the details stay. The run then takes the look of the page: one text size, no panel around it, and rows where it had cards.
 - An agent that has finished says "This conversation is not available right now." when its messages do not arrive. It used to say it was reconnecting. One whose messages were never recorded says so in the same words everywhere.
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
-- Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
 - The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
+
+## 12.1.17
+
+- Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
+- `CODE_THEME` registers its colors as part of its own value, so a bundler cannot leave the registration out of an app that draws with it. The package's own check stopped 12.1.15 and 12.1.16 on this. 12.1.14 to 12.1.16 never reached npm; their changes ship here.
 
 ## 12.1.16
 

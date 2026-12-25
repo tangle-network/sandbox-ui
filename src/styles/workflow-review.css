@@ -35,6 +35,8 @@
 .wr-heading h1 { font-size: clamp(1.375rem, 2.35cqi, 2rem); line-height: 1.24; font-weight: 600; letter-spacing: -.035em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wr-meta, .wr-meta > *, .wr-actions, .wr-status, .wr-parents, .wr-title h3, .wr-bool, .wr-verdict, .wr-empty { display: flex; align-items: center; gap: .425rem; }
 .wr-meta { margin-top: .625rem; column-gap: 1rem; flex-wrap: wrap; }
+.wr-meta:first-child { margin-top: 0; }
+.wr-heading:not(:has(h1)) { padding: 0 0 .75rem; }
 .wr-meta, .wr-parents, .wr-inspector > header > small, .wr-title > span, .wr-empty { font-size: .84375rem; color: var(--wr-muted); }
 .wr-status, .wr-verdict { font-weight: 500; white-space: nowrap; }
 .wr-status { background: color-mix(in srgb, currentColor 7%, transparent); border-radius: .5rem; padding: .1875rem .5rem; }
@@ -245,7 +247,7 @@
   .wr-meta time { display: none; }
   .wr-heading[data-notes] { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
   .wr-heading[data-notes] > div:first-child { display: contents; }
-  .wr-heading[data-notes] .wr-meta { grid-column: 1 / -1; grid-row: 2; }
+  .wr-heading[data-notes] h1 + .wr-meta { grid-column: 1 / -1; grid-row: 2; }
   .wr-notes-link button { min-height: 2.5rem; }
   /* Reserve a row for the controls so panning the map never puts a step underneath
      them. Clip the renderer instead of the outer React Flow wrapper, which also

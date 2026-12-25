@@ -6,6 +6,7 @@ import { Markdown } from '@tangle-network/ui/markdown'
 import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
 import { shortModel } from '../workflows/naming'
+import { sayEnding } from '../workflows/words'
 import { Clamped } from './clamped-text'
 import { Conversation } from './workflow-conversation'
 import { useLiveInspection } from './live-inspection'
@@ -19,10 +20,12 @@ const RunMap = lazy(() => retryImport(() => import('./workflow-map')))
 
 type Host = { api: string; transport?: LiveRunTransport; rootIndex: number; run: Supervisor & RunEvidence; partialHistory?: WorkflowSnapshot['diagnostics'] }
 type Destination = { location: StepLocation; navigate: (next: StepLocation) => void }
-type ReviewProps = Host & Destination & { title?: string; now: number; controls?: ReactNode; notice?: ReactNode }
+type ReviewProps = Host & Destination & { title?: string; heading?: boolean; now: number; controls?: ReactNode; notice?: ReactNode }
 const elapsed = (ms?: number) => ms === undefined ? null : formatSpanDuration(ms)
 const date = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? formatUtcTime(value, true) : undefined
+
+const said = (reason?: string) => reason && (sayEnding(reason) ?? reason)
 
 function Summary({ step }: { step: Step }) {
   if (step.unfinished || step.skipped) return <>{step.statusLabel}</>
@@ -133,7 +136,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
       {selected === 'Conversation' && !call && step.status === 'failed' &&
         <section className="wr-failure" aria-label="Step failure">
           <RunStatusIcon status="failed" />
-          <Clamped text={worker.reason?.trim() || 'No failure reason was recorded for this step.'} lines={2} />
+          <Clamped text={said(worker.reason?.trim()) || 'No failure reason was recorded for this step.'} lines={2} />
         </section>}
       {selected === 'Result' && <StepResult step={step}>
         {!!files.length && <section aria-label="Saved files">
@@ -195,13 +198,14 @@ function RunNotes({ run: { outcome, lastRoute, reason }, partialHistory, steps, 
     {cause && <p>{outcome?.kind === 'failed' ? 'The run failed.' : 'The run ended without selecting a result.'}</p>}
     {partialHistory && <p>Some events may be missing from this view.</p>}
     <dl className="wr-facts">
-      {cause && cause !== route && <div><dt>Outcome reason</dt><dd>{cause}</dd></div>}
+      {cause && cause !== route && <div><dt>Outcome reason</dt><dd>{said(cause)}</dd></div>}
       {lastRoute && <div data-recorded-route={lastRoute.kind}>
-        <dt>{lastRoute.kind === 'stopped' ? 'Stopped' : 'Unrouted'}</dt><dd>{route}</dd>
+        <dt>{lastRoute.kind === 'stopped' ? 'Stopped' : 'Unrouted'}</dt><dd>{said(route)}</dd>
       </div>}
       {lastRoute?.kind === 'stopped' && lastRoute.code && lastRoute.code !== route &&
         <div><dt>Stop code</dt><dd>{lastRoute.code}</dd></div>}
-      {reason && reason !== cause && reason !== route && <div><dt>Run reason</dt><dd>{reason}</dd></div>}
+      {reason && reason !== cause && reason !== route && <div><dt>Run reason</dt><dd>{said(reason)}</dd></div>}
+      {cause && said(cause) !== cause && <div><dt>Outcome code</dt><dd>{cause}</dd></div>}
       {partialHistory?.length ? <div><dt>Partial history</dt>
         <dd>{partialHistory.map(d => d.source + ': ' + d.reason).join('\n')}</dd>
       </div> : null}
@@ -251,7 +255,7 @@ function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, cho
   </section>
 }
 
-export function WorkflowReview({ title, now, controls, notice, location, navigate, ...host }: ReviewProps) {
+export function WorkflowReview({ title, heading = true, now, controls, notice, location, navigate, ...host }: ReviewProps) {
   const { run, partialHistory } = host
   const steps = useMemo(() => workflowSteps(run), [run])
   const { step: picked, mode = 'step' } = location
@@ -307,12 +311,12 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
   }}>
     <header className="wr-heading" data-notes={notes || lanes.length ? true : undefined}>
       <div>
-        <h1>{title || 'Workflow run'}</h1>
+        {heading && <h1>{title || 'Workflow run'}</h1>}
         <div className="wr-meta">
-          <span role="status" className="wr-status" data-status={status} data-run-outcome={stopped ? outcome : undefined}>
+          {heading && <span role="status" className="wr-status" data-status={status} data-run-outcome={stopped ? outcome : undefined}>
             <RunStatusIcon status={status} />{statusLabel}
-          </span>
-          {run.outcome?.kind === 'winner' && <span data-run-outcome="winner">Result selected</span>}
+          </span>}
+          {heading && run.outcome?.kind === 'winner' && <span data-run-outcome="winner">Result selected</span>}
           {notes && <span role="status" className="wr-notes-link" data-partial={!!partialHistory}>
             {partialHistory && <TriangleAlert aria-hidden="true" />}
             {selected ? <button type="button" aria-expanded={details} onClick={details ? closeDetails : () => show('details')}>
@@ -322,7 +326,7 @@ export function WorkflowReview({ title, now, controls, notice, location, navigat
           {!details && selected && lanes.length ? <button type="button" className="wr-timeline-link"
             onClick={() => show('details')}><Clock3 />Timeline{total !== undefined && <> · {elapsed(total)}</>}</button>
             : total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
-          {started && <time dateTime={run.startedAt}>{started}</time>}
+          {heading && started && <time dateTime={run.startedAt}>{started}</time>}
         </div>
       </div>
       <div className="wr-actions">{controls}{selected && <>

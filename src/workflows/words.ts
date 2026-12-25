@@ -343,6 +343,16 @@ const WRAPPER =
 /** A script can fail with pages of output. This much of it says what happened. */
 const LONGEST_REASON = 280;
 
+/** A code a runtime ends work with, in words. Null for any other text, which speaks for itself. */
+export function sayEnding(text: string): string | null {
+  const code = /^([a-z][a-z-]*)(?: \(([a-z][a-z-]*)\))?$/.exec(text);
+  if (!code) return null;
+  const ending = ENDINGS[code[1]!];
+  if (!ending) return CAUSES[code[1]!] ?? null;
+  const cause = code[2] && CAUSES[code[2]];
+  return cause ? `${ending} ${cause}` : ending;
+}
+
 /** Why a run failed, in a sentence a person can act on. The full text stays on the run. */
 export function explainWorkflowError(error: string): string {
   let text = error.trim();
@@ -351,13 +361,8 @@ export function explainWorkflowError(error: string): string {
     if (inner === text || inner.length === 0) break;
     text = inner;
   }
-  const code = /^([a-z][a-z-]*)(?: \(([a-z][a-z-]*)\))?$/.exec(text);
-  const ending = code && ENDINGS[code[1]!];
-  if (ending) {
-    const cause = code[2] && CAUSES[code[2]];
-    return cause ? `${ending} ${cause}` : ending;
-  }
-  if (code && CAUSES[code[1]!]) return CAUSES[code[1]!]!;
+  const ending = sayEnding(text);
+  if (ending) return ending;
   for (const [pattern, words] of MESSAGES)
     if (pattern.test(text)) return text.replace(pattern, words);
   if (!text) return "It failed without saying why.";

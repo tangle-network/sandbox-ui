@@ -172,7 +172,7 @@ export function SnapshotList({ snapshots, description, onCreate, onRestore, onSa
                     </div>
                   </td>
                   <td data-label="Created" className="text-xs text-muted-foreground">
-                    <span className="inline-flex min-w-20 items-center gap-1.5 text-balance">
+                    <span className="inline-flex min-w-24 items-center gap-1.5 text-balance">
                       <Clock className="h-3 w-3 shrink-0" />
                       {formatDate(s.createdAt)}
                     </span>

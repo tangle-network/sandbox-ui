@@ -41,6 +41,8 @@ export interface WorkflowTableItem {
   lastRun?: (WorkflowRunFacts & { error?: string | null }) | null;
   /** The latest runs, newest first. */
   recentRuns?: readonly WorkflowRunFacts[] | null;
+  /** When it was made. Places one that never ran; without it, that one comes last. */
+  createdAt?: string | null;
 }
 
 /** A question a run asked and now waits on. */
@@ -209,12 +211,13 @@ const FIRST_SHOWN = 12;
 /** Longer lists of answers are given on the run's own page. */
 const MOST_ANSWERS = 3;
 
-const latest = ({ lastRun }: WorkflowTableItem) =>
-  lastRun?.status === "running" || lastRun?.status === "queued"
-    ? Number.POSITIVE_INFINITY
-    : lastRun
-      ? Date.parse(lastRun.completedAt ?? lastRun.createdAt)
-      : 0;
+/** One that never ran counts from when it was made. As the oldest, a new one would hide behind "Show all". */
+const latest = ({ lastRun, createdAt }: WorkflowTableItem) => {
+  if (lastRun?.status === "running" || lastRun?.status === "queued")
+    return Number.POSITIVE_INFINITY;
+  const at = lastRun ? (lastRun.completedAt ?? lastRun.createdAt) : createdAt;
+  return at ? Date.parse(at) : 0;
+};
 
 const sentenceCase = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
@@ -258,7 +261,7 @@ export function WorkflowTable({
           text.toLowerCase().includes(wanted),
         ),
     )
-    // Two that never ran keep the host's order.
+    // Two with nothing to tell them apart keep the host's order.
     .sort((a, b) => {
       const [first, second] = [latest(a.workflow), latest(b.workflow)];
       return first === second ? 0 : second - first;

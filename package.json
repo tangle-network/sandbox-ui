@@ -298,7 +298,7 @@
     "@tangle-network/agent-core": "^1.0.3",
     "@tangle-network/agent-interface": "^5.10.20",
     "@tangle-network/agent-runtime": "^8.0.0",
-    "@tangle-network/brand": "1.31.24",
+    "@tangle-network/brand": "1.31.35",
     "@tangle-network/charts": "^4.0.72",
     "@tangle-network/sandbox-ui": "link:.",
     "@tangle-network/ui": "12.0.42",

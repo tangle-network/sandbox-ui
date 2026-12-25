@@ -46,6 +46,9 @@ export interface SendMessageOptions {
    *  `ReasoningEffort` (`@tangle-network/agent-interface`) — the UI shows only the levels the
    *  selected harness/model actually supports (a capability filter), never a hard-coded subset. */
   reasoningEffort?: ReasoningEffort;
+  /** A mode of the session's own agent for this turn, such as Codex's `persistent` (`harnessModesFor` in
+   *  `@tangle-network/agent-interface`). A sidecar whose capabilities do not list it refuses the message. */
+  harnessMode?: string;
 }
 
 /**
@@ -978,6 +981,7 @@ export function useSessionStream({
           ...(options?.reasoningEffort
             ? { reasoningEffort: options.reasoningEffort }
             : {}),
+          ...(options?.harnessMode ? { harnessMode: options.harnessMode } : {}),
         }),
       });
       if (epoch !== sessionEpoch.current) return;

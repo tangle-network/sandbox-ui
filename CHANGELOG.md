@@ -1,3 +1,7 @@
+## 12.1.18
+
+- `TerminalView` draws letters ahead of the box over the end of a row too, and takes them back over it. A long command used to wait for the network at each wrap. On the terminal's last row the letters after the wrap still wait for one round trip, since the screen has to move up first.
+
 ## 12.1.17
 
 - `CODE_THEME` registers its colors as part of its own value, so a bundler cannot leave the registration out of an app that draws with it. The package's own check stopped 12.1.15 and 12.1.16 on this. 12.1.14 to 12.1.16 never reached npm; their changes ship here.

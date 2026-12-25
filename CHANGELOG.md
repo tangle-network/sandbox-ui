@@ -1,3 +1,7 @@
+## 12.1.13
+
+- A message can turn on a mode of its session's agent: `SendMessageOptions` takes `harnessMode`, such as `ultracode` for Claude Code or `persistent` for Codex. It holds for that message only.
+
 ## 12.1.12
 
 - The dashboard's sidebar shows the Tangle logo and the product's name at 28 px, up from 24. With brand 1.31.35 or later, the name is as tall as the logo's own letters.

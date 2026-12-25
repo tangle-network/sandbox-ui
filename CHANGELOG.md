@@ -1,6 +1,14 @@
-## 12.2.1
+## 12.2.2
 
 - `TerminalView` draws letters ahead of the box over the end of a row too, and takes them back over it. A long command used to wait for the network at each wrap. On the terminal's last row the letters after the wrap still wait for one round trip, since the screen has to move up first.
+
+## 12.2.1
+
+- 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
+- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. On a run's own page, a run that failed has the sign of a failure instead, because later runs may have gone well. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- `WorkflowNeedLine` takes `children` for what to read before settling it, such as the draft a question is about. They stand under its sentence, and before the buttons where those go on a line of their own.
+- The bar and the dot of a run that waits have the colour of the text, where they were amber. In a run's timeline a step that waits takes its colour from `@tangle-network/ui`, which stops being amber for one that needs you from 12.0.48.
+- A run opened from a link to its details no longer has a pale line along two sides of that pane.
 
 ## 12.2.0
 

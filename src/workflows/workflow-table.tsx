@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Switch } from "@tangle-network/ui/primitives";
+import { RunStatusIcon } from "@tangle-network/ui/run/status-meta";
 import {
   type ComponentType,
   type CSSProperties,
@@ -293,7 +294,14 @@ export function WorkflowTable({
             key={group.id}
             aria-labelledby={group.title ? heading : undefined}
           >
-            {group.title && <h2 id={heading}>{group.title}</h2>}
+            {group.title && (
+              <h2 id={heading}>
+                {group.id === "needs" && (
+                  <RunStatusIcon status="needs-you" size={26} aria-hidden />
+                )}
+                {group.title}
+              </h2>
+            )}
             <ul>
               {(all ? group.rows : group.rows.slice(0, FIRST_SHOWN)).map(
                 (each) => (
@@ -405,13 +413,18 @@ export interface WorkflowNeedLineProps {
   need: WorkflowNeed;
   /** A change is on its way, so the buttons wait. */
   busy?: boolean;
-  /** Leave it out on the run's own page. */
+  /**
+   * Leave it out on the run's own page. A run that failed then has the sign of
+   * a failure and not the raised hand, because later runs may have gone well.
+   */
   runHref?: (runId: string) => string;
   /** Where a workflow that cannot run is put right. */
   fixHref?: string;
   LinkComponent?: WorkflowLink;
   onAnswer?: (question: WorkflowQuestion, option: string) => void;
   onRunAgain?: (runId: string) => void;
+  /** What to read before settling it, such as the draft a question is about. It stands under the sentence. */
+  children?: ReactNode;
 }
 
 /** What a workflow needs, in a sentence, with the buttons that settle it. */
@@ -423,6 +436,7 @@ export function WorkflowNeedLine({
   LinkComponent: Link = PlainLink,
   onAnswer,
   onRunAgain,
+  children,
 }: WorkflowNeedLineProps) {
   // With no page to send a longer list to, every answer is given here.
   const answers =
@@ -434,15 +448,24 @@ export function WorkflowNeedLine({
       : null;
   return (
     <div className="wft-need">
-      <p className="wft-mark" data-look="waiting">
-        {need.text}
-        {need.kind === "question" && need.more > 0 && (
-          <span>
-            {" "}
-            {need.more} more question{need.more === 1 ? "" : "s"} after this one.
-          </span>
-        )}
-      </p>
+      <div className="wft-say" data-reading={children ? "" : undefined}>
+        <RunStatusIcon
+          status={need.kind === "failed" && !runHref ? "failed" : "needs-you"}
+          size={18}
+          aria-hidden
+        />
+        <p>
+          {need.text}
+          {need.kind === "question" && need.more > 0 && (
+            <span>
+              {" "}
+              {need.more} more question{need.more === 1 ? "" : "s"} after this
+              one.
+            </span>
+          )}
+        </p>
+        {children}
+      </div>
       <div className="wft-act">
         {answers?.map((option) => (
           <Button

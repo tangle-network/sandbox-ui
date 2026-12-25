@@ -1,7 +1,8 @@
 /*
  * WorkflowTable and its run bars. One text size, hairlines between rows, and
- * colour only where a run failed, is at work or waits for a person. It answers
- * to its own width, so it fits beside an open panel as it does on a phone.
+ * colour only where a run failed or is at work. A raised hand says what waits
+ * for a person. It answers to its own width, so it fits beside an open panel as
+ * it does on a phone.
  */
 .wft {
   --wft-surface: hsl(var(--card));
@@ -35,6 +36,11 @@
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.02em;
+}
+.wft h2 > svg {
+  display: inline-block;
+  margin-right: 10px;
+  vertical-align: -0.22em;
 }
 .wft h3 {
   font-size: inherit;
@@ -108,7 +114,7 @@
 }
 
 /* ---------- How a run went ---------- */
-/* One mark for a bar, for a dot and for the line that asks for somebody. */
+/* One mark for a bar and for a dot. */
 .wft-mark {
   --wft-calm: color-mix(
     in oklab,
@@ -125,7 +131,7 @@
   );
 }
 .wft-mark[data-look="waiting"] {
-  --wft-look: light-dark(#f6bd4b, #eeb03c);
+  --wft-look: hsl(var(--foreground));
 }
 .wft-mark[data-look="working"] {
   --wft-look: var(--brand-cool, hsl(var(--primary)));
@@ -176,11 +182,11 @@
 }
 
 /* ---------- What it needs ---------- */
-/* The buttons go under the sentence when both do not fit on a line. */
+/* The buttons go under what there is to read when both do not fit on a line. */
 .wft-need {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 12px 24px;
   font-size: 15px;
   line-height: 1.45;
@@ -189,25 +195,32 @@
   grid-column: 1 / -1;
   margin-top: 8px;
 }
-.wft-row > .wft-need > p {
-  -webkit-line-clamp: 3;
-}
-.wft-need > p {
+.wft-say {
   position: relative;
+  display: grid;
   flex: 1 1 320px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   min-width: 0;
+  padding-left: 27px;
+}
+/* A draft keeps lines worth reading, so long answers go under it. */
+.wft-say[data-reading] {
+  flex-basis: min(100%, 580px);
+}
+.wft-say > p {
   margin: 0;
-  padding-left: 18px;
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.wft-need > p::before {
+.wft-row .wft-say > p {
+  -webkit-line-clamp: 3;
+}
+/* Beside the first line, however many follow. */
+.wft-say > svg {
   position: absolute;
-  top: 0.4em;
+  top: 2px;
   left: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
 }
 .wft-act {
   position: relative;

@@ -512,7 +512,7 @@ creates = 0
 await page.evaluate(() => { window.term = undefined; show('removed') })
 await says('host is updating')
 removed = true
-await page.getByText('This sandbox or session no longer exists.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
+await page.getByText('The terminal could not find this sandbox.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
 await page.getByRole('button', { name: 'Retry connection' }).waitFor()
 assert.ok(creates >= 2, 'the box was asked again')
 

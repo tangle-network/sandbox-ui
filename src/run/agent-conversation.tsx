@@ -3,11 +3,15 @@
 import { type ComponentProps, type RefObject, useMemo } from "react"
 import { History } from "lucide-react"
 import { AgentTimeline, AgentTimelineColumn } from "@tangle-network/ui/chat"
+import type { RunStatus } from "@tangle-network/ui/run"
 import { type AgentStreamOpener, type AgentStreamState, type AgentTranscriptEntry, useAgentStream } from "./agent-stream"
 import { recordingNotice, timelineItems } from "./record/timeline-items"
 import { structuredReply } from "./record/recorded-result"
 
 export const NO_CONVERSATION = "No conversation was recorded for this agent."
+/** Holds while the stream is still being tried, and after it was given up. */
+export const NOT_LOADED = "This conversation is not available right now."
+export const hasStopped = (status: RunStatus) => status === "done" || status === "failed"
 
 export interface AgentConversationOptions {
   /** The reader's cursor on the trace clock, in ms; null while following live or showing the whole run. */
@@ -18,6 +22,8 @@ export interface AgentConversationOptions {
   agentStartMs?: number
   /** Why this agent has no conversation, when the host knows (no transcript captured, harness without a stream). */
   silent?: string
+  /** The host knows the agent has stopped, so a stream that does not answer has no live output to come back to. */
+  settled?: boolean
 }
 
 export interface AgentConversation {
@@ -37,7 +43,7 @@ export interface AgentConversation {
 }
 
 /** One agent's conversation as of a cursor: its stream, the entries said by then, and the sentence shown when none are. */
-export function useAgentConversation(url: string | undefined, openEventSource?: AgentStreamOpener, { cursor = null, startedAt, agentStartMs, silent: why }: AgentConversationOptions = {}): AgentConversation {
+export function useAgentConversation(url: string | undefined, openEventSource?: AgentStreamOpener, { cursor = null, startedAt, agentStartMs, silent: why, settled }: AgentConversationOptions = {}): AgentConversation {
   const replay = cursor === null ? undefined : startedAt !== undefined ? { through: startedAt + cursor }
     : agentStartMs !== undefined ? { afterFirstMs: cursor - agentStartMs } : undefined
   const stream = useAgentStream(url, openEventSource, undefined, replay)
@@ -63,7 +69,9 @@ export function useAgentConversation(url: string | undefined, openEventSource?: 
   const silent = why || NO_CONVERSATION
   // Without words to show, one sentence says why, at the top; never a centred void.
   const note = !url ? silent : untimed ? "This conversation has no timestamps to replay at the cursor."
-    : items.length > 0 || live ? undefined : stream.error ? (ended ? stream.error : `Reconnecting… ${stream.error}`) : ended ? silent : "No messages yet."
+    : items.length > 0 || live ? undefined
+    : stream.error ? (settled ? NOT_LOADED : `Reconnecting… ${stream.error}`)
+    : ended ? silent : "No messages yet."
   return { stream, shown, items, recording, live, ended, note, silent }
 }
 

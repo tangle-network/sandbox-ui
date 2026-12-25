@@ -248,7 +248,7 @@ export function StartupScriptDialog({ open, onOpenChange, script, secrets, envir
           {untouched && (
             <div role="group" aria-label="Examples" className="flex flex-wrap gap-2">
               {EXAMPLES.map((item) => (
-                <Button key={item.name} type="button" variant="outline" size="sm" aria-pressed={item === example} className="aria-pressed:border-primary aria-pressed:bg-primary/10" onClick={() => use(item)}>
+                <Button key={item.name} type="button" variant="outline" aria-pressed={item === example} className="aria-pressed:border-primary aria-pressed:bg-primary/10" onClick={() => use(item)}>
                   {item.name}
                 </Button>
               ))}

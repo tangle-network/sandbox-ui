@@ -18,6 +18,7 @@
 @import "./record-story.css";
 @import "./workflow-review.css";
 @import "./network-wall.css";
+@import "./workflow-table.css";
 
 /* Scan sandbox-ui and forwarded UI component sources so exported components ship their needed utilities. */
 @source "../../src/**/*.tsx";

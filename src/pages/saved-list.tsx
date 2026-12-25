@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { Trash2 } from "lucide-react"
 import {
   Button,
   Dialog,
@@ -50,21 +51,25 @@ export function SavedList<Item>({ label, loading, error, onRetry, items, empty, 
   )
 }
 
-/** One saved item: its name, what to know about it, and its actions. */
-export function SavedRow({ name, mono, inset, actions, children }: {
+/** One saved item: its name, what to know about it, its actions, and Delete, which stays beside the name on a phone. */
+export function SavedRow({ name, mono, inset, actions, onDelete, children }: {
   name: string
   mono?: boolean
   inset?: string | false
-  actions: React.ReactNode
+  actions?: React.ReactNode
+  onDelete: () => void
   children: React.ReactNode
 }) {
   return (
-    <li className={cn("flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8", inset)}>
-      <div className="min-w-0 space-y-1">
+    <li className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center", inset)}>
+      <div className="min-w-0 space-y-1 sm:pr-6">
         <h2 className={cn("font-semibold [overflow-wrap:anywhere]", mono && "font-mono")}>{name}</h2>
         {children}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{actions}</div>
+      {actions && <div className="col-span-2 flex items-center gap-2 sm:col-span-1">{actions}</div>}
+      <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={onDelete} className="col-start-2 row-start-1 -mt-1.5 sm:col-start-3 sm:mt-0">
+        <Trash2 className="size-4" aria-hidden />
+      </Button>
     </li>
   )
 }

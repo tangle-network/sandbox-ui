@@ -27,7 +27,11 @@ const withNodes = (run: Snapshot['supervisors'][number], nodes: ReadonlyMap<stri
 // A missing or unknown spend is unknown, never zero, and never drops the agent.
 const cost = (...spends: (Spend | undefined)[]) => spends.every((spend) => spend && spend.usdKnown !== false && Number.isFinite(spend.usd) && spend.usd >= 0) ? spends.reduce((sum, spend) => sum + (spend?.usd ?? 0), 0) : undefined
 type Frame = RunEvidence & { sequence: number; observedAt: number; reset: boolean; snapshots: WorkflowSnapshot[] }
-type LiveRunProps = { api: string; transport?: LiveRunTransport; workflowTitle?: string; linkSteps?: boolean }
+type LiveRunProps = {
+  api: string; transport?: LiveRunTransport; workflowTitle?: string; linkSteps?: boolean
+  /** False on a page that already says the workflow run's name, state and start. */
+  heading?: boolean
+}
 
 // A hosted frame describes exactly one supervisor. Multi-run servers attach each run's evidence to
 // that supervisor. Never broadcast the same check results to unrelated roots, even on a reset.
@@ -52,7 +56,7 @@ export function LiveRun(props: LiveRunProps) {
   return <LiveRunView key={scope.current.revision} {...props} />
 }
 
-function LiveRunView({ api, transport, workflowTitle, linkSteps = false }: LiveRunProps) {
+function LiveRunView({ api, transport, workflowTitle, linkSteps = false, heading }: LiveRunProps) {
   const [snapshots, setSnapshots] = useState<WorkflowSnapshot[]>([])
   const [error, setError] = useState<string | null>(null)
   const [connected, setConnected] = useState(false)
@@ -136,7 +140,7 @@ function LiveRunView({ api, transport, workflowTitle, linkSteps = false }: LiveR
       {active && run ? <WorkflowReview key={active.key} rootIndex={active.root} api={api} transport={transport} run={run}
         location={current.run === run.id && (matches.length === 1 || selected === active.key) ? current : {}}
         navigate={next => { setSelected(active.key); navigate({ ...next, run: run.id }) }}
-        now={active.snapshot.generatedAt} title={workflowTitle} controls={runs.length > 1 ? picker : undefined}
+        now={active.snapshot.generatedAt} title={workflowTitle} heading={heading} controls={runs.length > 1 ? picker : undefined}
         partialHistory={active.snapshot.completeness === 'partial' ? active.snapshot.diagnostics : undefined}
         notice={<>
           {error && <p role="alert">{error}</p>}

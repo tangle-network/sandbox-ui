@@ -182,12 +182,11 @@
 }
 
 /* ---------- What it needs ---------- */
-/* The buttons go under the sentence when both do not fit on a line. */
+/* The buttons go under what there is to read when both do not fit on a line. */
 .wft-need {
-  --wft-hand: 27px;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 12px 24px;
   font-size: 15px;
   line-height: 1.45;
@@ -196,32 +195,28 @@
   grid-column: 1 / -1;
   margin-top: 8px;
 }
-.wft-row > .wft-need > p {
-  -webkit-line-clamp: 3;
-}
-.wft-need > p {
+.wft-say {
   position: relative;
+  display: grid;
   flex: 1 1 320px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   min-width: 0;
+  padding-left: 27px;
+}
+.wft-say > p {
   margin: 0;
-  padding-left: var(--wft-hand);
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+.wft-row .wft-say > p {
+  -webkit-line-clamp: 3;
+}
 /* Beside the first line, however many follow. */
-.wft-need > p > svg {
+.wft-say > svg {
   position: absolute;
   top: 2px;
   left: 0;
-}
-.wft-more {
-  flex: 1 0 100%;
-  min-width: 0;
-  padding-left: var(--wft-hand);
-}
-/* What it was given may draw nothing. */
-.wft-more:empty {
-  display: none;
 }
 .wft-act {
   position: relative;

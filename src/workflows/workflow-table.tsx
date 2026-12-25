@@ -420,7 +420,7 @@ export interface WorkflowNeedLineProps {
   LinkComponent?: WorkflowLink;
   onAnswer?: (question: WorkflowQuestion, option: string) => void;
   onRunAgain?: (runId: string) => void;
-  /** What belongs to the sentence, such as the full message. It stands under it, in line with its words. */
+  /** What to read before settling it, such as the draft a question is about. It stands under the sentence. */
   children?: ReactNode;
 }
 
@@ -445,16 +445,20 @@ export function WorkflowNeedLine({
       : null;
   return (
     <div className="wft-need">
-      <p>
+      <div className="wft-say">
         <RunStatusIcon status="needs-you" size={18} aria-hidden />
-        {need.text}
-        {need.kind === "question" && need.more > 0 && (
-          <span>
-            {" "}
-            {need.more} more question{need.more === 1 ? "" : "s"} after this one.
-          </span>
-        )}
-      </p>
+        <p>
+          {need.text}
+          {need.kind === "question" && need.more > 0 && (
+            <span>
+              {" "}
+              {need.more} more question{need.more === 1 ? "" : "s"} after this
+              one.
+            </span>
+          )}
+        </p>
+        {children}
+      </div>
       <div className="wft-act">
         {answers?.map((option) => (
           <Button
@@ -493,7 +497,6 @@ export function WorkflowNeedLine({
           </Button>
         )}
       </div>
-      {children && <div className="wft-more">{children}</div>}
     </div>
   );
 }

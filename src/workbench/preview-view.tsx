@@ -92,16 +92,18 @@ export function PreviewView({ url, allowedOrigins, access, readiness, onCheckRea
           </a>
         </Button>}
       </form> : <ShellHeader className="min-w-0 gap-1 overflow-x-auto px-2">
-        <h2 className="min-w-14 flex-1 truncate text-sm font-medium text-foreground" title={title}>{title}</h2>
+        <h2 className="min-w-11 flex-1 truncate text-sm font-medium text-foreground" title={title}>{title}</h2>
         {toolbarActions && <div className="flex shrink-0 items-center gap-1">{toolbarActions}</div>}
-        <Button type="button" variant="ghost" size="sm" onClick={reload} disabled={!activeUrl} aria-label={`Reload ${title}`} className="shrink-0">
-          <RotateCw aria-hidden="true" className="size-4" />
-        </Button>
-        {activeUrl && <Button asChild type="button" variant="ghost" size="sm" className="shrink-0">
-          <a href={activeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in new tab`}>
-            <ExternalLink aria-hidden="true" className="size-4" />
-          </a>
-        </Button>}
+        <div className="flex shrink-0 items-center">
+          <Button type="button" variant="ghost" size="icon-sm" onClick={reload} disabled={!activeUrl} aria-label={`Reload ${title}`}>
+            <RotateCw aria-hidden="true" className="size-4" />
+          </Button>
+          {activeUrl && <Button asChild type="button" variant="ghost" size="icon-sm">
+            <a href={activeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title} in new tab`}>
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </a>
+          </Button>}
+        </div>
       </ShellHeader>}
       {error && <p id={errorId} role="alert" className="px-3 py-2 text-sm text-destructive">{error}</p>}
       {(variant === "browser" || readiness || access || onCheckReadiness) && <div id={stateId} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-3 py-2 text-xs text-muted-foreground">

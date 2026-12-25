@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { File, registerCustomCSSVariableTheme } from "@pierre/diffs"
+import { longLineLanguage, longLineOptions } from "@tangle-network/ui/files"
 import { revealInScroller } from "../lib/reveal-in-scroller"
 
 /** Returns the name, so whoever draws with the theme has registered it. A bundler may drop a call that stands alone. */
@@ -118,19 +119,18 @@ export function CodeSurface({
     host.appendChild(container)
     containerRef.current = container
     const instance = new File({
+      ...longLineOptions,
       theme: CODE_THEME,
       themeType: latestTheme.current,
       overflow: wrap ? "wrap" : "scroll",
-      // Compact JSON results often fit in one line. Keep the overall
-      // tokenizer limit and the normal guard for other grammars.
-      tokenizeMaxLineLength: (language === "json" || (!language && /\.json$/i.test(filename))) ? 16_384 : undefined,
       disableFileHeader: true,
       disableLineNumbers: !showLineNumbers,
       onPostRender: () => reveal(),
     })
     instanceRef.current = instance
     appliedTheme.current = latestTheme.current
-    instance.render({ file: { name: filename, contents: code, ...(language ? { lang: language } : {}) }, fileContainer: container })
+    const lang = longLineLanguage(code) ?? language
+    instance.render({ file: { name: filename, contents: code, ...(lang ? { lang } : {}) }, fileContainer: container })
     return () => {
       if (instanceRef.current === instance) instanceRef.current = null
       instance.cleanUp()

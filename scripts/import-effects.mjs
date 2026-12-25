@@ -34,8 +34,9 @@ export function importEffects(code) {
   });
 }
 
-// The bundled xterm sets up its own classes when it is imported and touches nothing outside its file.
-const selfContained = /^terminal-view-/;
+// The bundled xterm sets up its own classes when it is imported and touches nothing outside its file. It is in the
+// terminal entry, or in a file of its own when another entry draws a terminal too.
+const selfContained = /^terminal(?:-view-[^/]+)?\.js$/;
 
 /** Reject a build whose `sideEffects` list leaves out a file that needs it: apps would drop that file without an error. */
 export function assertListedImportEffects(dist, listed) {

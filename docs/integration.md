@@ -36,7 +36,7 @@ Agents are named by their span id, and times are ISO strings or epoch millisecon
 
 To show each step by what it was for, give it a title. On a trace's span, put the title in `name`, the tool in `detail` and the command in `input`, and list the agent's tool counts in its own span's `tools`. In an agent's stream, set `event.title` on the `tool-call` row; opening the step shows its command and output.
 
-`@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems`, `ToolStep` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
+`@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
 
 For an unanswered command, a producer can attach `event.recordedExit` to a unique `tool-call` row after verifying the saved process against the session, execution, call ID and arguments. Send the integer `exitCode`, `startedAtMs` and `completedAtMs`. The call timestamp must fall inside that interval. A replay must omit this field until its clock reaches `completedAtMs`. The fold marks `entry.command.recorded`, leaves output absent and uses completion time for `resultAt`. The number of rows and their cursors stay unchanged.
 
@@ -77,8 +77,6 @@ import "@tangle-network/charts/react/flow-waterfall.css";
 import "@tangle-network/charts/react/agent-graph.css";
 import "@tangle-network/charts/react/live.css";
 ```
-
-`AgentWorkspace` (also under `run`) is one agent's workspace behind a Files | Trace | Terminal control: the host supplies an `AgentWorkspaceSource` (`list`, `read`, an optional conversation `stream` and an optional `terminal` grant) and the workspace draws the files pane naming their origin, the read-only code and diff, the conversation as of the run cursor, and the terminal; it reports what it is waiting for or could not read instead of an empty pane.
 
 The entry carries Brand's tokens and utility registrations, this package's runtime CSS, and `@source` lines for its own `dist` and the `@tangle-network/ui` peer, so every component utility compiles once, in the app's own layer order.
 Brand defaults live in `theme.brand`, so host refinements in `theme` can override them. Agent apps import `@tangle-network/agent-app/tailwind.css`, which includes this entry.
@@ -236,65 +234,23 @@ function App() {
 }
 ```
 
-### Compact workspace files
+### Workspace files
 
-New agent products compose their application shell with `AgentWorkspaceCompanion` from `@tangle-network/agent-app/workspace-react`.
-Use `WorkspaceFilesPane` for its Files content and `WorkspaceArtifactView` for technical artifact rendering.
-Both are exported from `@tangle-network/sandbox-ui/workspace`.
+Show any set of files with `FileBrowser` from `@tangle-network/ui/files`: a tree, tabs, a reader for each kind of file, changes and a search. It asks for a source, which is a list and a way to read one file. See [Browse files](https://github.com/tangle-network/brand/blob/main/packages/ui/README.md#browse-files).
 
-```tsx
-<WorkspaceFilesPane
-  paths={workspacePaths}
-  selectedPath={selectedPath}
-  onSelect={openFile}
-  onBack={closePreview}
-  preview={selectedArtifact ? {
-    path: selectedArtifact.path,
-    content: <WorkspaceArtifactView artifact={selectedArtifact} hideTitleBlock />,
-    actions: <DownloadFile artifact={selectedArtifact} />,
-  } : undefined}
-/>
-```
-
-Pass `onSelectionChange` to receive what the reader selects in the open file: its text, and the first and last line when the preview marks each line with `data-line` (`CodeView` and `CodeSurface` do).
-Offer the selection as context, for example as a chip in the composer beside the pane. A selection that moves into the composer is not reported, so the chip stays.
-Set `preview.mode` to `"view"` or `"edit"` for what `content` shows, and add `preview.onModeChange` to draw a Preview | Edit toggle in the file's header row (`preview.modeLabels` renames the buttons).
-
-Pass either a recursive `root: FileNode` or canonical `paths`, including trailing slashes for empty folders.
-A root input returns its original node as the second `onSelect` argument; flat paths have no node metadata.
-The pane uses the shared searchable file tree and retains it while a preview is open.
-Returning to files preserves expansion, selection, and scroll.
-Native search ends when a result is selected.
-Adapters own loading, permissions, errors, file reads, and actions; `emptyState` customizes an empty workspace.
-One card frames the tree and the open file; pass `surface="plain"` inside a pane that already frames them.
-The search field and the open-file tabs share one header row, and `--files-inset` sets every inset.
-The preview header exposes Back to files, the selected path, and supplied actions without a second title frame.
-Set `hideTitleBlock` on the nested artifact renderer when the containing pane already identifies the file.
-Download, format, toolbar, and content controls remain available; standalone rendering keeps its existing title defaults.
+Pass `readers` for a kind of file the host draws itself, and `actions` for the host's own buttons. A host that draws every open file takes the tree alone, `FileBrowserTree` from the same entry. In both, `marks` says which files were added, modified or deleted, and `names` gives a folder a name to read.
 
 ### Existing sandbox workbench
 
 Compose sandbox applications around `SandboxWorkbench` when you want the library’s default operating model:
 
 ```tsx
-const root: FileNode = {
-  name: "agent",
-  path: "/home/agent",
-  type: "directory",
-  children: [],
-};
-
 const messages: SessionMessage[] = [];
 const partMap: Record<string, SessionPart[]> = {};
 
 <SandboxWorkbench
   title="Tax filing workspace"
-  directory={{
-    root,
-    visibility: {
-      hiddenPathPrefixes: ["/home/agent/tax_toolkit"],
-    },
-  }}
+  rail={<FileBrowser source={files} />}
   session={{
     messages,
     partMap,
@@ -308,7 +264,7 @@ const partMap: Record<string, SessionPart[]> = {};
 />;
 ```
 
-`FileTreeVisibilityOptions` is a UI-layer policy only. Sensitive paths still need to be hidden and denied by the app/backend layer.
+The browser shows what `files` lists. Leave sensitive paths out of that list, and refuse them where the app serves the files.
 
 ### The three-pane shell
 
@@ -477,11 +433,11 @@ For that, compose directly from:
 | `/primitives` | Deprecated compatibility re-export of `@tangle-network/ui/primitives` (Button, Card, Dialog, Select, Table, Tabs, Toast, ...), plus Sandbox's own `Logo`, `TangleKnot` and `SectionTitle`. New code imports `@tangle-network/ui/primitives`. |
 | `/chat` | ChatContainer, ChatInput, ChatMessage, AgentTimeline, ThinkingIndicator |
 | `/run` | ToolCallFeed, RunGroup, InlineToolItem, ExpandedToolDetail |
-| `/workspace` | WorkspaceFilesPane, WorkspaceArtifactView, SandboxWorkbench, WorkspaceLayout, DirectoryPane, RuntimePane, StatusBar |
-| `/workbench` | DiffView, ChangesPane, CodeView, NetworkWall, artifact and preview components |
+| `/workspace` | SandboxWorkbench, WorkspaceLayout, RuntimePane, StatusBar |
+| `/workbench` | DiffView, ChangesPane, CodeView, NetworkWall and preview components |
 | `/workflows` | WorkflowTable, WorkflowRunList, WorkflowNeedLine, WorkflowGraphLazy, and the words for a schedule, a run and a failure |
 | `/openui` | OpenUIArtifactRenderer and schema types for structured artifact rendering |
-| `/files` | FileTree, FilePreview, FileTabs, FileArtifactPane, PdfViewer, FileCard, FileList |
+| `/files` | FileBrowser, FileTree, FilePreview, FileTabs, FileArtifactPane, PdfViewer, FileCard, FileList |
 | `/workbench/embedded-app` | EmbeddedAppView and preview status types without terminal or editor modules |
 | `/dashboard` | [Sidebar](./sidebar.md), DashboardLayout, BillingDashboard, UsageChart |
 | `/editor` | TipTap collaborative editor (requires optional peers) |

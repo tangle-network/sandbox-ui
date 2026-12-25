@@ -1,13 +1,5 @@
-export { SandboxArtifactPane } from "./sandbox-artifact-pane"
 export { ChangesPane } from "./changes-pane"
-export type {
-  ArtifactView,
-  SandboxArtifact,
-  SandboxArtifactTerminal,
-  SandboxArtifactPaneProps,
-  ChangedFile,
-  ChangesPaneProps,
-} from "./types"
+export type { ChangedFile, ChangesPaneProps } from "./types"
 
 // Composable building blocks — exported for hosts that want to assemble a
 // custom workbench from the same parts.

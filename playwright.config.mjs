@@ -12,24 +12,14 @@ export default defineConfig({
   forbidOnly: true,
   updateSnapshots: 'none',
   reporter: process.env.CI ? 'dot' : 'list',
-  // Bound concurrency to keep Storybook responsive during visual comparisons.
+  // Bound concurrency to keep Storybook responsive.
   workers: 4,
-  // One retry absorbs readiness timeouts on a saturated shared host. Pixel
-  // comparisons are deterministic, so a real visual change still fails twice;
-  // the report lists any retried test as flaky.
+  // One retry absorbs readiness timeouts on a saturated shared host. The report
+  // lists any retried test as flaky.
   retries: 1,
-  // Generous ceilings: a shared Linux host under load slows rendering, not pixels.
+  // Generous ceilings: a shared Linux host under load slows rendering.
   timeout: 60_000,
-  expect: {
-    // A screenshot needs two identical frames; a loaded host missed that inside 15 s for
-    // a random handful of stories per run.
-    timeout: 30_000,
-    toHaveScreenshot: {
-      animations: 'disabled',
-      caret: 'hide',
-      maxDiffPixelRatio: 0.005,
-    },
-  },
+  expect: { timeout: 30_000, toHaveScreenshot: { animations: 'disabled', caret: 'hide' } },
   use: {
     ...devices['Desktop Chrome'],
     baseURL: `http://127.0.0.1:${storybookPort}`,

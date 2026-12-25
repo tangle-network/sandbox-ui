@@ -3,6 +3,7 @@ function toWsUrl(
   apiUrl: string,
   sessionId: string,
   defaultShell?: { cols: number; rows: number },
+  hostSilent = false,
 ): string | null {
   try {
     const base = typeof window !== 'undefined' ? window.location.href : undefined;
@@ -15,6 +16,8 @@ function toWsUrl(
       url.searchParams.set('rows', String(defaultShell.rows));
       url.searchParams.set('defaultShell', '1');
     }
+    // Sandbox counts these by region; the terminal is the same with or without.
+    if (hostSilent) url.searchParams.set('hostSilent', '1');
     return url.toString();
   } catch {
     return null;
@@ -83,8 +86,9 @@ export function terminalSocket(
   connectionId: string,
   token: string,
   defaultShell?: { cols: number; rows: number },
+  hostSilent?: boolean,
 ): WebSocket | null {
-  const url = toWsUrl(apiUrl, connectionId, defaultShell);
+  const url = toWsUrl(apiUrl, connectionId, defaultShell, hostSilent);
   const credential = toBearerSubprotocol(token);
   if (typeof WebSocket === 'undefined' || !url || !credential) return null;
   try {
@@ -158,7 +162,16 @@ export function avoidHosts(apiUrl: string, connectionId: string): void {
   avoidUntil = performance.now() + AVOID_MS;
 }
 
-const dialed = new Map<string, WebSocket>();
+/** A connection being opened or open, before a terminal reads and writes through it. */
+export interface Way {
+  socket: WebSocket;
+  /** It goes to the box's own host, not through `apiUrl`. */
+  host: boolean;
+  /** When it was dialed, by `performance.now()`. */
+  since: number;
+}
+
+const dialed = new Map<string, Way>();
 const REDIAL_MS = 5_000;
 const LONGEST_REDIAL_MS = 60_000;
 /** What a view has to mount and take a connection its caller let go of. */
@@ -198,16 +211,21 @@ export function dialTerminal({
     if (!mine) return;
     const socket = mine;
     const former = dialed.get(key);
-    dialed.set(key, socket);
-    former?.close();
+    dialed.set(key, { socket, host: address !== null, since: performance.now() });
+    former?.socket.close();
     let opened = false;
+    // A host that takes the connection and never answers it does not refuse it either.
+    if (address)
+      setTimeout(() => {
+        if (!opened && dialed.get(key)?.socket === socket) socket.close();
+      }, DIRECT_WITHIN_MS);
     socket.onopen = () => {
       opened = true;
       if (direct && !host) avoidHosts(apiUrl, connectionId);
       redialMs = REDIAL_MS;
     };
     socket.onclose = () => {
-      if (dialed.get(key) !== socket) return;
+      if (dialed.get(key)?.socket !== socket) return;
       dialed.delete(key);
       if (!wanted) return;
       if (address && !opened) {
@@ -224,26 +242,22 @@ export function dialTerminal({
     wanted = false;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!mine || dialed.get(key) !== mine) return;
+      if (!mine || dialed.get(key)?.socket !== mine) return;
       dialed.delete(key);
       mine.close();
     }, TAKE_MS);
   };
 }
 
-/** Whether a connection dialed ahead is waiting for this terminal's view. */
-export const isDialed = (apiUrl: string, connectionId: string): boolean =>
-  (dialed.get(dialKey(apiUrl, connectionId))?.readyState ?? WebSocket.CLOSED) <= WebSocket.OPEN;
-
 /** The connection dialed ahead for this terminal; the caller owns it now. */
 export function takeDialed(
   apiUrl: string,
   connectionId: string,
-): WebSocket | undefined {
+): Way | undefined {
   const key = dialKey(apiUrl, connectionId);
-  const socket = dialed.get(key);
+  const way = dialed.get(key);
   dialed.delete(key);
-  return socket && socket.readyState <= WebSocket.OPEN ? socket : undefined;
+  return way && way.socket.readyState <= WebSocket.OPEN ? way : undefined;
 }
 
 const dialKey = (apiUrl: string, connectionId: string) =>

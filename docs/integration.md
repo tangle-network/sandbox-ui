@@ -36,7 +36,7 @@ Agents are named by their span id, and times are ISO strings or epoch millisecon
 
 To show each step by what it was for, give it a title. On a trace's span, put the title in `name`, the tool in `detail` and the command in `input`, and list the agent's tool counts in its own span's `tools`. In an agent's stream, set `event.title` on the `tool-call` row; opening the step shows its command and output.
 
-`@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems`, `ToolStep` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
+`@tangle-network/sandbox-ui/run/record` holds the live transcript pieces: `timelineItems` and `PromptMore` turn an agent's stream into the kit's timeline rows, `withPrompts` restores the prompts a record withholds, and `VirtualList`, `collectionTarget` and `VirtualCommand` window long lists. A retained record is read through `AgentRecord` from `/record`.
 
 For an unanswered command, a producer can attach `event.recordedExit` to a unique `tool-call` row after verifying the saved process against the session, execution, call ID and arguments. Send the integer `exitCode`, `startedAtMs` and `completedAtMs`. The call timestamp must fall inside that interval. A replay must omit this field until its clock reaches `completedAtMs`. The fold marks `entry.command.recorded`, leaves output absent and uses completion time for `resultAt`. The number of rows and their cursors stay unchanged.
 
@@ -238,31 +238,7 @@ function App() {
 
 Show any set of files with `FileBrowser` from `@tangle-network/ui/files`: a tree, tabs, a reader for each kind of file, changes and a search. It asks for a source, which is a list and a way to read one file. See [Browse files](https://github.com/tangle-network/brand/blob/main/packages/ui/README.md#browse-files).
 
-`WorkspaceFilesPane`, from `@tangle-network/sandbox-ui/workspace`, is for a host that draws the open file itself or marks each file in the tree as added, modified or deleted.
-
-```tsx
-<WorkspaceFilesPane
-  paths={workspacePaths}
-  selectedPath={openFile?.path}
-  onSelect={open}
-  onBack={close}
-  preview={openFile ? {
-    path: openFile.path,
-    content: <CodeView path={openFile.path} filename={openFile.name} content={openFile.text} toolbarStart={null} />,
-    actions: <DownloadFile file={openFile} />,
-  } : undefined}
-/>
-```
-
-Pass either a recursive `root: FileNode` or canonical `paths`, including trailing slashes for empty folders.
-A root input returns its original node as the second `onSelect` argument; flat paths have no node metadata.
-The pane uses the shared searchable file tree and retains it while a preview is open.
-Returning to files preserves expansion, selection, and scroll.
-Native search ends when a result is selected.
-Adapters own loading, permissions, errors, file reads, and actions; `emptyState` customizes an empty workspace.
-One card frames the tree and the open file; pass `surface="plain"` inside a pane that already frames them.
-The search field and the open-file tabs share one header row, and `--files-inset` sets every inset.
-The preview header exposes Back to files, the selected path, and supplied actions without a second title frame.
+Pass `readers` for a kind of file the host draws itself, and `actions` for the host's own buttons. A host that draws every open file takes the tree alone, `FileBrowserTree` from the same entry. In both, `marks` says which files were added, modified or deleted, and `names` gives a folder a name to read.
 
 ### Existing sandbox workbench
 
@@ -457,7 +433,7 @@ For that, compose directly from:
 | `/primitives` | Deprecated compatibility re-export of `@tangle-network/ui/primitives` (Button, Card, Dialog, Select, Table, Tabs, Toast, ...), plus Sandbox's own `Logo`, `TangleKnot` and `SectionTitle`. New code imports `@tangle-network/ui/primitives`. |
 | `/chat` | ChatContainer, ChatInput, ChatMessage, AgentTimeline, ThinkingIndicator |
 | `/run` | ToolCallFeed, RunGroup, InlineToolItem, ExpandedToolDetail |
-| `/workspace` | WorkspaceFilesPane, SandboxWorkbench, WorkspaceLayout, RuntimePane, StatusBar |
+| `/workspace` | SandboxWorkbench, WorkspaceLayout, RuntimePane, StatusBar |
 | `/workbench` | DiffView, ChangesPane, CodeView, NetworkWall and preview components |
 | `/workflows` | WorkflowTable, WorkflowRunList, WorkflowNeedLine, WorkflowGraphLazy, and the words for a schedule, a run and a failure |
 | `/openui` | OpenUIArtifactRenderer and schema types for structured artifact rendering |

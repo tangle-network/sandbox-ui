@@ -66,10 +66,6 @@
       "import": "./dist/files.js",
       "types": "./dist/files.d.ts"
     },
-    "./vault-tree": {
-      "import": "./dist/vault-tree.js",
-      "types": "./dist/vault-tree.d.ts"
-    },
     "./dashboard": {
       "import": "./dist/dashboard.js",
       "types": "./dist/dashboard.d.ts"

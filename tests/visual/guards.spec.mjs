@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test'
-import { assertStoryHealthy, openStory, waitForCodeRender } from './story-ready.mjs'
+import { assertStoryHealthy, openStory } from './story-ready.mjs'
 import { AA_NORMAL, contrast } from '../../scripts/text-dim-surfaces.mjs'
 
 const viewport = { width: 390, height: 844 }
@@ -229,14 +229,14 @@ test('keeps an embedded app interactive and its toolbar usable on mobile', async
   await assertStoryHealthy(page)
 })
 
-test('keeps the page still while the editor frame reveals its open file', async ({ page, baseURL }) => {
-  // On the run page the frame sits below the waterfall, out of the first view; revealing the open file's tree row
+test('keeps the page still while a run\'s files reveal the open one', async ({ page, baseURL }) => {
+  // On the run page the files sit below the waterfall, out of the first view; revealing the open file's tree row
   // scrolled the whole window to it (agent-record 0.90.0, 190 px three seconds after load).
   await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
     document.head.append(Object.assign(document.createElement('style'), { textContent: '#storybook-root { padding-top: 150vh }' }))
   }))
-  await openStory(page, 'workspace-workspacefilespane--run-editor-frame', 'dark', { width: 1440, height: 900 }, baseURL)
-  await waitForCodeRender(page)
+  await openStory(page, 'run-retainedfiles--files', 'dark', { width: 1440, height: 900 }, baseURL)
+  await expect(page.locator('[data-files] diffs-container')).toContainText('round_poly_in_place')
   await expect(page.getByRole('treeitem', { selected: true })).toHaveCount(1)
   expect(await page.evaluate(() => scrollY), 'A pane scrolls only itself').toBe(0)
 })

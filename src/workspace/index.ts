@@ -74,4 +74,3 @@ export {
   type ApprovalItem,
   type ApprovalConfidenceStat,
 } from "./approval-queue";
-export { WorkspaceFilesPane, type WorkspaceFilesPaneProps, type WorkspaceFilesPreview } from "./workspace-files-pane";

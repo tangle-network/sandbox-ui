@@ -30,7 +30,7 @@ export interface TraceWorkspaceProps extends Omit<TraceWaterfallProps, "trace" |
   events?: TraceEvent[]
   /** The time the reader moved to, in trace ms; null while following live or showing the whole run. */
   onTimeChange?: (t: number | null) => void
-  /** The code workspace as of the cursor and scoped to the selected agent, usually a WorkspaceFilesPane; it spans the full width
+  /** The code workspace as of the cursor and scoped to the selected agent, usually a FileBrowser; it spans the full width
    *  at the bounded height virtual panes need. Keep its key on the commit so a scrub keeps its state. */
   files?: ReactNode
   /** The scoreboard as of the cursor, under the code workspace; omitted when not given. */

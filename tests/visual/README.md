@@ -1,6 +1,10 @@
 # Storybook visual checks
 
-`pnpm test:visual` builds Storybook, opens every story once on a phone, and runs the interaction and layout tests. It compares no pictures: check a behaviour, a size or a colour with an assertion.
+`pnpm test:visual` builds Storybook, opens every story once on a phone, and runs the interaction and layout tests.
+
+It also compares pictures of eight parts that most apps show, in light and dark, at 1440 and 390 pixels. They are listed in [stories.spec.mjs](stories.spec.mjs). Do not add a picture for a new story: check a behaviour, a size or a colour with an assertion.
+Pictures are compared in our Linux sandbox only. The release runner draws text differently and compares none.
+When a part should look different, run `pnpm build-storybook`, then `pnpm exec playwright test stories --update-snapshots=changed`, and look at each changed picture.
 
 To reproduce the release check on Linux, install Chromium first, then run the suite on an isolated loopback network:
 

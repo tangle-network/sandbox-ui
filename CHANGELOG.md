@@ -12,7 +12,17 @@
 - `LiveRun` takes `heading={false}` on a page that already says the workflow run's name, state and start. Its buttons for the timeline, the graph and the details stay. The run then takes the look of the page: one text size, no panel around it, and rows where it had cards.
 - An agent that has finished says "This conversation could not be loaded." when its messages do not arrive. It used to say it was reconnecting.
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
-- `useSessionStream().send` takes `harnessMode`, a way of working the session's own agent has beside its thinking levels, such as Claude Code's Ultracode or Codex's Persistent, for that one message.
+- Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
+
+## 12.1.14
+
+- `SecretsPage` imports the good lines of a .env file and names each line it leaves out by its number and why, never its text. One bad line used to block the whole import. A value can span lines, in quotes or as a PEM block.
+- A secret that is already saved can be given a new value from its row, from New secret or from an import. This needs `updateSecret` in your `apiClient`; without it, the page says to delete the secret first.
+- The page is a plain list: each secret, when it was saved or last changed, and its actions. A failed delete says so in its dialog, and a list that could not load offers Try again. No props changed.
+
+## 12.1.13
+
+- A message can turn on a mode of its session's agent: `SendMessageOptions` takes `harnessMode`, such as `ultracode` for Claude Code or `persistent` for Codex. It holds for that message only.
 
 ## 12.1.12
 

@@ -1,3 +1,7 @@
+## 12.1.21
+
+- `ChangesPane` keeps a file's name in view when the pane is narrow, and cuts the folder before it instead.
+
 ## 12.1.20
 
 - `SecretsPage` and `StartupScriptsPage`: on a phone, Delete sits beside the name instead of on a line of its own. The example buttons in New startup script and Choose a file in Import .env are the size of the buttons around them. No props changed.

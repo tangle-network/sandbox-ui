@@ -19,7 +19,7 @@ import {
   shortModel,
 } from "./naming";
 import { providerLabel } from "./provider-label";
-import { sayDuration } from "./words";
+import { sayDuration, withoutReferences } from "./words";
 import { parse as parseYaml } from "yaml";
 
 export type WfNodeTone = "trigger" | "structural" | "action";
@@ -691,13 +691,13 @@ function geometry(compact: boolean, runMode: boolean, direction: WfDirection) {
   return { size: undefined, rankSep: RANK_SEP, crossSep: CROSS_SEP };
 }
 
-function asRecord(v: unknown): Record<string, unknown> {
+export function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
 }
 
-function str(v: unknown): string | undefined {
+export function str(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() !== "" ? v : undefined;
 }
 
@@ -863,7 +863,7 @@ function describeActionBase(action: unknown): WfNodeData {
         : [];
       return {
         // A decision is the one step whose author already wrote it a human title.
-        title: str(cfg.title) ?? "Decision",
+        title: withoutReferences(str(cfg.title) ?? "") ?? "Decision",
         kind,
         subtitle:
           options.length > 0

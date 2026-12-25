@@ -112,6 +112,7 @@ const STEP_WORDS: Readonly<Record<string, string>> = {
   "wait.event": "wait for an event",
   parallel: "do several things at once",
   foreach: "do the same for each item",
+  graph: "run a team of agents",
 };
 
 function stepWords({ kind, config }: WorkflowStep): string {
@@ -135,6 +136,34 @@ export function describeWorkflowSteps(steps: readonly WorkflowStep[]): string {
   if (!last) return "";
   const text = shown.length > 0 ? `${shown.join(", ")}, then ${last}` : last;
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** What a workflow does, in its author's words, or else from its steps. */
+export function describeWorkflow({
+  description,
+  actions,
+  execution,
+}: {
+  description?: string | null;
+  actions?: readonly WorkflowStep[] | null;
+  /** `graph` when a team of agents does it, which has no list of steps. */
+  execution?: { kind: string } | null;
+}): string {
+  return (
+    description?.trim() ||
+    describeWorkflowSteps(
+      execution?.kind === "graph" ? [execution] : (actions ?? []),
+    )
+  );
+}
+
+/**
+ * A text without the `${…}` that a run fills in, which is code to a reader.
+ * Undefined when there is nothing else in it.
+ */
+export function withoutReferences(text: string): string | undefined {
+  const said = text.replace(/\$\{[^}]*(?:\}|$)/g, "…").trim();
+  return /[^\s…]/.test(said) ? said : undefined;
 }
 
 // ---------- Times ----------
@@ -172,10 +201,15 @@ export function sayAgo(at: string | null | undefined, nowMs: number): string {
   return sayWhen(at, Math.max(nowMs, (at && Date.parse(at)) || 0));
 }
 
-/** "45 seconds", "12 minutes", "3 hours 20 minutes", "2 days". */
+/** "45 seconds", "12 minutes", "3 hours 20 minutes", "2 days 12 hours". */
 export function sayDuration(ms: number): string {
   const count = (value: number, unit: string) =>
     `${value} ${unit}${value === 1 ? "" : "s"}`;
+  /** The smaller unit is left out when it is nothing, or little beside ten. */
+  const both = (value: number, unit: string, rest: number, smaller: string) =>
+    rest === 0 || value >= 10
+      ? count(value, unit)
+      : `${count(value, unit)} ${count(rest, smaller)}`;
   if (ms < SECOND) return "under a second";
   // Rounded before it is split, so 59.6 minutes is an hour and never "60 minutes".
   const seconds = Math.round(ms / SECOND);
@@ -183,10 +217,9 @@ export function sayDuration(ms: number): string {
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return count(minutes, "minute");
   const hours = Math.floor(minutes / 60);
-  if (hours >= 48) return count(Math.round(hours / 24), "day");
-  return minutes % 60 === 0 || hours >= 10
-    ? count(hours, "hour")
-    : `${count(hours, "hour")} ${count(minutes % 60, "minute")}`;
+  return hours >= 48
+    ? both(Math.floor(hours / 24), "day", hours % 24, "hour")
+    : both(hours, "hour", minutes % 60, "minute");
 }
 
 /** When a workflow starts next: "Next in 14 hours", or why it will not. Empty when nothing sets a time. */

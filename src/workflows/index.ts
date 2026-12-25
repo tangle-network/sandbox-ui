@@ -71,7 +71,9 @@ export {
   workflowNeed,
 } from "./workflow-table";
 export { providerLabel } from "./provider-label";
+export { teamAsWorkflow } from "./team";
 export {
+  describeWorkflow,
   describeWorkflowRun,
   describeWorkflowStart,
   describeWorkflowSteps,
@@ -85,6 +87,7 @@ export {
   type WorkflowStart,
   type WorkflowStartTrigger,
   type WorkflowStep,
+  withoutReferences,
   workflowRunLength,
   workflowRunLook,
   workflowRunWord,

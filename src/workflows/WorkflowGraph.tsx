@@ -2656,6 +2656,8 @@ export function WorkflowCanvas({
         // a dense graph is explorable.
         nodesDraggable={!isPreview && typeof source === "string"}
         nodesConnectable={editable}
+        // Tab stops only where a node does something.
+        nodesFocusable={!isPreview || !!onNodeClick}
         // Read-only unless editable: nothing is deletable or reconnectable. An
         // editor arms the delete key for EDGES only (a node is a `do` entry the
         // step list owns), and never reconnects an edge's end, which would be a

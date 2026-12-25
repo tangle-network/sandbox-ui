@@ -9,9 +9,9 @@ import {
   useState,
 } from "react";
 import {
+  describeWorkflow,
   describeWorkflowRun,
   describeWorkflowStart,
-  describeWorkflowSteps,
   explainWorkflowError,
   sayAgo,
   sayDuration,
@@ -33,6 +33,8 @@ export interface WorkflowTableItem {
   enabled: boolean;
   triggers?: readonly WorkflowStartTrigger[] | null;
   actions?: readonly WorkflowStep[] | null;
+  /** `graph` when a team of agents does it, which has no list of steps. */
+  execution?: { kind: string } | null;
   /** What stops it from running at all. */
   validationErrors?: readonly { message: string }[] | null;
   lastRun?: (WorkflowRunFacts & { error?: string | null }) | null;
@@ -244,9 +246,7 @@ export function WorkflowTable({
       return {
         workflow,
         start,
-        purpose:
-          workflow.description?.trim() ||
-          describeWorkflowSteps(workflow.actions ?? []),
+        purpose: describeWorkflow(workflow),
         need: workflowNeed(workflow, asked.get(workflow.id)),
       };
     })

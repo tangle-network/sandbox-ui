@@ -188,6 +188,8 @@ type Overview = Pick<Host, 'run' | 'partialHistory'> & Pick<Navigation, 'steps' 
 function RunNotes({ run: { outcome, lastRoute, reason }, partialHistory, steps, choose }: Overview) {
   const cause = outcome && outcome.kind !== 'winner' ? outcome.reason : undefined
   const route = lastRoute?.kind === 'stopped' ? lastRoute.reason : lastRoute?.detail
+  // What was said in words below, as the runtime recorded it.
+  const codes = [...new Set([cause, route, reason])].filter(text => said(text) !== text)
   const last = steps.at(-1)
   if (!cause && !lastRoute && !reason && !partialHistory) return null
   return <section className="wr-notes" aria-label="Run notes">
@@ -205,7 +207,7 @@ function RunNotes({ run: { outcome, lastRoute, reason }, partialHistory, steps, 
       {lastRoute?.kind === 'stopped' && lastRoute.code && lastRoute.code !== route &&
         <div><dt>Stop code</dt><dd>{lastRoute.code}</dd></div>}
       {reason && reason !== cause && reason !== route && <div><dt>Run reason</dt><dd>{said(reason)}</dd></div>}
-      {cause && said(cause) !== cause && <div><dt>Outcome code</dt><dd>{cause}</dd></div>}
+      {codes.length > 0 && <div><dt>Recorded as</dt><dd>{codes.join('\n')}</dd></div>}
       {partialHistory?.length ? <div><dt>Partial history</dt>
         <dd>{partialHistory.map(d => d.source + ': ' + d.reason).join('\n')}</dd>
       </div> : null}

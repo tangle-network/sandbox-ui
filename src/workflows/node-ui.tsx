@@ -17,6 +17,7 @@ import {
   Code,
   GitBranch,
   Hourglass,
+  ListChecks,
   type LucideIcon,
   MessageSquare,
   Radio,
@@ -126,6 +127,8 @@ export const KIND_ICON: Record<string, LucideIcon> = {
   "sandbox.spawn": Box,
   "sandbox.snapshot": Camera,
   "script.run": Code,
+  // A member of a team that runs a command and says whether the work passes.
+  check: ListChecks,
   "trace.analyze": ScanSearch,
   "wait.timer": Hourglass,
   "wait.event": Radio,

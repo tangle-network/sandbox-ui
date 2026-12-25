@@ -188,6 +188,7 @@ describe("sayDuration", () => {
     [80 * 60_000, "1 hour 20 minutes"],
     [30 * 3_600_000, "30 hours"],
     [72 * 3_600_000, "3 days"],
+    [60 * 3_600_000, "2 days 12 hours"],
   ])("never says sixty of anything: %d ms", (ms, words) => {
     expect(sayDuration(ms)).toBe(words);
   });

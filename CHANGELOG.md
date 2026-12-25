@@ -23,7 +23,7 @@
 - The buttons of a workflow run's graph have a row of their own at every width, as they had on a phone, so they no longer cover a step. The graph is centered in the room above them, where a phone used to cut off its first step.
 - A workflow run's timeline shows up to eight steps on a phone and ten on a wide screen before it scrolls. It used to hide the sixth with no sign of it.
 - A run opened from a link to its graph or its details no longer has a blue outline around that pane.
-- A step with parallel branches says how many once. It also had a "×2" in its corner. A `badge` your own app sets on `WfNodeData` still shows.
+- A step with parallel branches says how many once. It also had a "×2" in its corner. `WfNodeData` keeps the `badge` that held it, and no step sets it.
 - The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
 
 ## 12.1.20

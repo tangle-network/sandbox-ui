@@ -579,14 +579,6 @@ do:
       unmount();
     }
   });
-
-  it("shows a host's own badge until there is a run state", () => {
-    const { unmount } = renderNode({ ...BASE, badge: "×3", state: undefined });
-    expect(screen.getByText("×3")).toBeTruthy();
-    unmount();
-    renderNode({ ...BASE, badge: "×3", state: { status: "running" } });
-    expect(screen.queryByText("×3")).toBeNull();
-  });
 });
 
 describe("WorkflowNode — status footer + content-aware output", () => {

@@ -1,3 +1,7 @@
+## 12.1.19
+
+- `ChangesPane` no longer says "+0 -0" for a file whose lines were not counted, such as one git does not track yet.
+
 ## 12.1.18
 
 - A message can say what the agent may ask the person: `SendMessageOptions` takes `interactions`, for that message only. It also takes `answers`, the id of a question whose turn is over, so the sidecar takes one answer to it and refuses a later one.

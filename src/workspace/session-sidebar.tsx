@@ -481,7 +481,9 @@ export function SessionSidebar({
                 {badge.label}
               </StatusPill>
             ))}
-            {status === "attention-needed" && <RunStatusIcon status={status} size={18} />}
+            {status === "attention-needed" && visibleBadges.length === 0 && (
+              <RunStatusIcon status={status} size={18} />
+            )}
             {session?.isForeground && (
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-running)]" title="Live" />
             )}

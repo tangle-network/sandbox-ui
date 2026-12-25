@@ -200,24 +200,22 @@ export function graphBounds(graph: FlowGraph): Rect {
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-const recordedInset = (height: number) => Math.min(68, height / 4);
-
-// Keep the selected attempt between the two toolbars. Move only as far as
-// needed, preserving the reader's zoom and any pan that already shows it.
+// Keep the selected attempt inside the canvas. Move only as far as needed,
+// preserving the reader's zoom and any pan that already shows it.
 function revealAttempt(graph: FlowGraph, selected: string | undefined, view: Viewport, width: number, height: number) {
   if (!selected || !isRecordedAttempt(graph.nodes[0]?.data)) return view;
   const node = graph.nodes.find(n => n.id === selected);
   if (!node) return view;
-  const place = (offset: number, origin: number, size: number, span: number, inset: number) => {
+  const place = (offset: number, origin: number, size: number, span: number) => {
     const start = origin * view.zoom;
     const end = start + size * view.zoom;
-    const min = inset - start, max = span - inset - end;
+    const min = GUTTER - start, max = span - GUTTER - end;
     return min > max ? (min + max) / 2 : Math.min(max, Math.max(min, offset));
   };
   return {
     zoom: view.zoom,
-    x: place(view.x, node.position.x, node.width ?? 0, width, 8),
-    y: place(view.y, node.position.y, node.height ?? 0, height, recordedInset(height)),
+    x: place(view.x, node.position.x, node.width ?? 0, width),
+    y: place(view.y, node.position.y, node.height ?? 0, height),
   };
 }
 
@@ -241,14 +239,13 @@ export function openingViewport(
   if (content) return content.viewport;
   const bounds = graphBounds(graph);
   if (isRecordedAttempt(graph.nodes[0]?.data)) {
-    // Leave both controls and the outer turns of a folded path clear of the cards.
-    const top = recordedInset(height);
+    // Leave the outer turns of a folded path clear of the canvas edge.
     const side = direction === "LR" ? Math.min(40, width / 12) : 0;
-    const frame = [bounds, width - 2 * side, height - 2 * top] as const;
+    const frame = [bounds, width - 2 * side, height] as const;
     const view = zoom
       ? getViewportForBounds(...frame, zoom.minZoom, zoom.maxZoom, FIT_VIEW.padding)
       : framingViewport(...frame, compact, 0.8);
-    return revealAttempt(graph, selected, { ...view, x: view.x + side, y: view.y + top }, width, height);
+    return revealAttempt(graph, selected, { ...view, x: view.x + side }, width, height);
   }
   const view = framingViewport(
     bounds,

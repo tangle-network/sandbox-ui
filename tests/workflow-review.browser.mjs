@@ -187,8 +187,9 @@ test('a narrow agent preview returns to the other files, even after a read fails
     assert.equal(await page.getByRole('button', { name: 'Why it stopped' }).count(), 0)
     assert.equal(await page.locator('.wr-step-heading .wr-status').count(), 0)
     assert.equal(await page.getByRole('region', { name: 'Timeline' }).count(), 0)
-    await page.getByRole('button', { name: /^Timeline/ }).click()
+    await page.getByRole('button', { name: /^Timeline/ }).press('Enter')
     await page.getByRole('region', { name: 'Timeline' }).waitFor()
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'A pane opened with a key shows where the focus went')
     await page.getByRole('button', { name: 'Close run details' }).click()
     await cause.waitFor()
 
@@ -205,7 +206,19 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await current.waitFor()
     // Beside the transcript too, the buttons never cover a step.
     assert.deepEqual(await toolbar(), [true, true, true, true, true])
-    await page.getByRole('button', { name: 'Zoom In' }).click()
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom In' }).click()
+    // The edge now cuts steps off. Reaching one with a keyboard must not
+    // scroll the drawing, because nothing would scroll it back.
+    assert.deepEqual(await page.locator('.wr-map .react-flow__renderer').evaluate(frame => {
+      const room = frame.getBoundingClientRect()
+      const cut = Array.from(frame.querySelectorAll('.react-flow__node')).filter(step => {
+        const box = step.getBoundingClientRect()
+        const seen = box.right > room.left && box.left < room.right && box.bottom > room.top && box.top < room.bottom
+        return seen && (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom)
+      })
+      for (const step of cut) step.focus()
+      return [cut.length > 0, frame.scrollLeft, frame.scrollTop]
+    }), [true, 0, 0])
     await page.getByRole('button', { name: 'Fit View', exact: true }).click()
     await page.waitForFunction(() => {
       const frame = document.querySelector('.wr-map .react-flow__renderer').getBoundingClientRect()

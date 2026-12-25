@@ -298,11 +298,21 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
     if (mode !== 'step') {
       if (focused !== root.ownerDocument.body) return
       // A reopened link has no button click to give the viewer keyboard focus.
-      // The reader did not move it there, so it draws no ring until they do.
       const view = root.querySelector<HTMLElement>(mode === 'map' ? '.wr-map' : '.wr-details .wr-view')
-      view?.setAttribute('data-opened', '')
-      view?.addEventListener('blur', () => view.removeAttribute('data-opened'), { once: true })
-      view?.focus({ preventScroll: true })
+      if (!view) return
+      if (was === mode) {
+        // The page opened here, so the reader did not move the focus and it
+        // draws no ring until they do. Leaving the window blurs the pane too,
+        // but keeps it the active element.
+        const moved = () => {
+          if (root.ownerDocument.activeElement === view) return
+          view.removeAttribute('data-opened')
+          view.removeEventListener('blur', moved)
+        }
+        view.setAttribute('data-opened', '')
+        view.addEventListener('blur', moved)
+      }
+      view.focus({ preventScroll: true })
       return
     }
     if (was === 'step') return

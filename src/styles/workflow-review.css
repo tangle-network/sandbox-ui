@@ -89,10 +89,11 @@
 }
 /* Reserve a row for the controls so panning the map never puts a step underneath
    them. Clip the renderer instead of the outer React Flow wrapper, which also
-   contains its absolutely positioned panels. */
+   contains its absolutely positioned panels. A hidden overflow would still
+   scroll to a focused step, and nothing would scroll it back. */
 .wr-map .wf-graph { display: grid; grid-template-rows: minmax(0, 1fr) 3.25rem; }
 .wr-map .react-flow { overflow: visible !important; }
-.wr-map .react-flow__renderer { overflow: hidden; }
+.wr-map .react-flow__renderer { overflow: clip; }
 .wr-map .react-flow__panel.top.left, .wr-map .react-flow__controls {
   display: flex; flex-direction: row; top: 100%; bottom: auto; align-items: center;
   height: 3.25rem; margin: 0; padding: 0 .375rem; box-shadow: none; border-radius: 0;
@@ -123,6 +124,8 @@
 .wr-map .react-flow__node:focus-visible { outline-offset: 3px; border-radius: .75rem; }
 /* Gantt sizes each selectable lane in em, with labels above bars on narrow plots. */
 .wr-timing > .ov-gantt { font-size: 1.25rem; }
+/* On a phone the chart can fill its pane, so a swipe past its end moves the pane. */
+.wr-timing .ov-gantt-scroll { overscroll-behavior: auto; }
 .wr-inspector .ws-status { margin: 0; padding: .625rem 1rem; color: var(--wr-muted); font-size: var(--wr-text-xs); border-top: 1px solid var(--wr-line); max-height: 35%; overflow: auto; }
 .wr-inspector .ws-status summary { min-height: 1.75rem; font-weight: 500; display: list-item; }
 .wr-inspector .ws-status code { overflow-wrap: anywhere; }

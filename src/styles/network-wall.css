@@ -16,7 +16,7 @@
   --nw-wall: color-mix(in oklab, var(--nw-ink) 82%, var(--nw-surface));
 }
 /* Open has gates and hardly a wall. */
-:is(.nw, .nw-mini)[data-mode="open"] {
+.nw[data-mode="open"] {
   --nw-wall: color-mix(in oklab, var(--nw-ink) 26%, var(--nw-surface));
 }
 .nw {
@@ -432,35 +432,42 @@
   width: 100%;
   height: 100%;
 }
-.nw-mini rect {
-  fill: var(--nw-accent);
-}
 .nw-mini path {
   fill: none;
   stroke: var(--nw-shut);
   stroke-width: 2;
   stroke-linecap: round;
 }
-.nw-mini [data-on] .nw-mini-line {
+.nw-mini [data-on] path {
   stroke: var(--nw-flow);
 }
 .nw-mini [data-on] circle {
   fill: var(--nw-flow);
 }
-.nw-mini .nw-mark {
-  r: 4px;
+.nw-mini .nw-mini-computer {
+  fill: var(--nw-accent);
 }
-.nw-mini .nw-mini-wall {
-  stroke: var(--nw-wall);
-  stroke-width: 4;
-  stroke-linecap: butt;
-}
-.nw-mini .nw-mini-leaf {
-  stroke: var(--nw-red);
+.nw-mini .nw-mini-computer path {
+  stroke: var(--nw-accent);
   stroke-width: 3;
 }
-.nw-mini :is([data-on], [data-rest]) .nw-mini-leaf {
-  stroke: var(--nw-wall);
+.nw-mini .nw-mini-stop circle {
+  fill: var(--nw-red);
+}
+.nw-mini .nw-mini-stop path {
+  stroke: white;
+}
+.nw-mini .nw-mini-more path {
+  stroke: color-mix(in oklab, var(--nw-ink) 26%, var(--nw-surface));
+}
+.nw-mini text {
+  fill: var(--nw-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: central;
+}
+.nw-mini .nw-mark {
+  r: 4px;
 }
 
 @container (max-width: 640px) {

@@ -480,7 +480,11 @@ export default function TerminalView({
       });
       observer = new ResizeObserver(() => {
         if (fitFrame !== undefined) cancelAnimationFrame(fitFrame);
-        fitFrame = requestAnimationFrame(() => fitAddon.fit());
+        fitFrame = requestAnimationFrame(() => {
+          // Behind another tab it has no size. Fitting it to that would leave it
+          // scrolled up when it is shown again, no longer following its output.
+          if (containerRef.current?.clientWidth) fitAddon.fit();
+        });
       });
       observer.observe(containerRef.current);
     }

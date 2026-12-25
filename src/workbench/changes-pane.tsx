@@ -283,9 +283,10 @@ export function ChangesPane({
                     isSelected ? "bg-surface-container-high" : "hover:bg-surface-container",
                   )}
                 >
-                  <span className="min-w-0 flex-1 truncate font-mono" title={file.path}>
-                    {dir && <span className="text-muted-foreground">{dir}</span>}
-                    <span className="text-foreground">{base}</span>
+                  {/* In a narrow pane the folder is cut before the name */}
+                  <span className="flex min-w-0 flex-1 font-mono" title={file.path}>
+                    {dir && <span className="truncate text-muted-foreground">{dir}</span>}
+                    <span className="max-w-full shrink-0 truncate text-foreground">{base}</span>
                   </span>
                   <GitStatusBadge status={file.status} />
                   <span className="flex w-[5.5rem] shrink-0 justify-end tabular-nums">

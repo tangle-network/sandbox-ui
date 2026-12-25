@@ -184,9 +184,6 @@ importers:
       '@tangle-network/ui':
         specifier: ^12.0.56
         version: 12.0.56(c72760ad5365f7630252cfde7978b51b)
-      css-tree:
-        specifier: ^3.2.1
-        version: 3.2.1
       diff:
         specifier: ^9.0.0
         version: 9.0.0

@@ -1,3 +1,33 @@
+## 13.0.0
+
+**Breaking.** Files are shown by `FileBrowser` from `@tangle-network/ui/files`, and the parts here that did the same work are gone.
+
+What people see:
+
+- The files an agent left behind, in `LiveRun`, are in the shared file browser: a search over names and text, a tab for each open file, and a reader for Markdown, JSON and tables beside the source. The open file stays in place while the agent works.
+- On a phone, Copy file, Download and Full screen are under one More button, so the file's name has room.
+- On a wide screen, long lines are no longer wrapped at first. The wrap button is in the file's bar, and the browser remembers the choice.
+- In `CodeView` and `DiffView`, a line over 16,384 characters ends in a "…" button that shows the rest, and a file with many long lines has no colours. Both keep the page from stopping while it opens such a file.
+
+What to change in an app:
+
+- Install `@tangle-network/ui` 12.0.56 or newer and `@tangle-network/brand` 1.31.40 or newer. ui 11 is no longer supported.
+- `CodeView` draws one file and has no tree. Remove `paths`, `gitStatus`, `onFileSelect` and `showTree`, `showTree={false}` too. For several files, use `FileBrowser`.
+- `AgentWorkspace`, `SandboxArtifactPane` and `DirectoryPane` are gone, with their types. Use `FileBrowser`.
+- `SandboxWorkbench` loses `directory` and `layout.directoryPlacement`. Pass the files as `rail`.
+- `WorkspaceArtifactView` is no longer exported. Use `FileArtifactPane`, `Markdown` or `OpenUIArtifactRenderer` from `@tangle-network/ui`.
+- `WorkspaceFilesPane` is gone. Use `FileBrowser`: `readers` draws a kind of file your way, `actions` holds your buttons, `marks` says what happened to each file, and `names` gives a folder a name to read.
+- The `/vault-tree` entry is gone, with `VaultTree`, `fileTreeFromPaths` and `filterFileNodes`. Use `FileBrowserTree`, which takes paths and needs no nodes. It fills its container and scrolls by itself. In a container without a height it shows its rows up to 480 px. `onExpanded` says which folders are open; the rows are in a shadow root, so a page can no longer find them with `querySelector`.
+- `ToolStep`, from `/run/record`, is gone. Use `AgentTimeline` or `AgentTimelineStep` from `@tangle-network/ui/chat/agent-timeline`.
+
+## 12.1.23
+
+- `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.
+- `/css-validation` passes on the check in `@tangle-network/brand`, which is now the one copy.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.49 and `@tangle-network/brand` 1.31.37 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+- A tool call's input wraps on a narrow screen again. With recent `@tangle-network/ui` releases its long lines ran off the side.
+- Tool rows, runs and file cards show their icon again. With recent `@tangle-network/ui` releases there was an empty square, because its icons are in a Brand stylesheet this package did not load.
+
 ## 12.1.22
 
 - `explainWorkflowError` gives the reason an agent could not start, without "agent never executed:" before it, and says in one sentence that a key does not allow a model. It used to list every model the key does allow.

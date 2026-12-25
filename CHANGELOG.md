@@ -1,7 +1,8 @@
 ## 12.2.1
 
-- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. It was an amber dot. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
-- A run that waits is no longer amber in a workflow's bars or in a run's timeline.
+- 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
+- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- A run that waits is no longer amber in a run's timeline.
 
 ## 12.2.0
 

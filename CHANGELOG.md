@@ -13,6 +13,7 @@
 - An agent that has finished says "This conversation is not available right now." when its messages do not arrive. It used to say it was reconnecting. One whose messages were never recorded says so in the same words everywhere.
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
 - Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
+- The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
 
 ## 12.1.16
 

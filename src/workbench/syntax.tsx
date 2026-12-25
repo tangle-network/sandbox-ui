@@ -4,20 +4,26 @@ import * as React from "react"
 import { File, registerCustomCSSVariableTheme } from "@pierre/diffs"
 import { revealInScroller } from "../lib/reveal-in-scroller"
 
-const BRAND_THEME = "tangle-code"
-registerCustomCSSVariableTheme(BRAND_THEME, {
-  background: "var(--code-surface)",
-  foreground: "var(--code-text)",
-  "token-comment": "var(--code-token-comment)",
-  "token-keyword": "var(--code-token-keyword)",
-  "token-string": "var(--code-token-string)",
-  "token-string-expression": "var(--code-token-string)",
-  "token-function": "var(--code-token-function)",
-  "token-constant": "var(--code-token-number)",
-  "token-link": "var(--code-token-function)",
-  "token-parameter": "var(--code-text)",
-  "token-punctuation": "var(--code-text)",
-})
+/** Returns the name, so whoever draws with the theme has registered it. A bundler may drop a call that stands alone. */
+function registerBrandTheme() {
+  const name = "tangle-code" as const
+  registerCustomCSSVariableTheme(name, {
+    background: "var(--code-surface)",
+    foreground: "var(--code-text)",
+    "token-comment": "var(--code-token-comment)",
+    "token-keyword": "var(--code-token-keyword)",
+    "token-string": "var(--code-token-string)",
+    "token-string-expression": "var(--code-token-string)",
+    "token-function": "var(--code-token-function)",
+    "token-constant": "var(--code-token-number)",
+    "token-link": "var(--code-token-function)",
+    "token-parameter": "var(--code-text)",
+    "token-punctuation": "var(--code-text)",
+  })
+  return name
+}
+
+const BRAND_THEME = registerBrandTheme()
 
 /**
  * The one code theme: CodeSurface and DiffView draw with Brand's code colors. It is named for both schemes

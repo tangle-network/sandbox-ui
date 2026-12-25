@@ -28,6 +28,8 @@
 .wr-root :where(button:disabled) { cursor: default; }
 .wr-root :where(button:not(:disabled),select,summary) { cursor: pointer; }
 .wr-root :where(button,a,summary,select,[tabindex]:not(.wr-map)):not(:where([data-run-row-trigger])):focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+/* The frame cuts off what is drawn outside a pane, so brand's soft halo would show on two of its sides. */
+.wr-root .wr-view:focus { box-shadow: none; }
 .wr-root [data-opened]:focus { outline: none; }
 .wr-root :where(button,a) { transition: color .12s, background-color .12s, border-color .12s; }
 .wr-frame, .wr-inspector, .wr-chat { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }

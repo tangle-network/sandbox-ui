@@ -184,6 +184,7 @@
 /* ---------- What it needs ---------- */
 /* The buttons go under the sentence when both do not fit on a line. */
 .wft-need {
+  --wft-hand: 27px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -203,7 +204,7 @@
   flex: 1 1 320px;
   min-width: 0;
   margin: 0;
-  padding-left: 27px;
+  padding-left: var(--wft-hand);
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
@@ -212,6 +213,15 @@
   position: absolute;
   top: 2px;
   left: 0;
+}
+.wft-more {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-left: var(--wft-hand);
+}
+/* What it was given may draw nothing. */
+.wft-more:empty {
+  display: none;
 }
 .wft-act {
   position: relative;

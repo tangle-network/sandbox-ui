@@ -420,6 +420,8 @@ export interface WorkflowNeedLineProps {
   LinkComponent?: WorkflowLink;
   onAnswer?: (question: WorkflowQuestion, option: string) => void;
   onRunAgain?: (runId: string) => void;
+  /** What belongs to the sentence, such as the full message. It stands under it, in line with its words. */
+  children?: ReactNode;
 }
 
 /** What a workflow needs, in a sentence, with the buttons that settle it. */
@@ -431,6 +433,7 @@ export function WorkflowNeedLine({
   LinkComponent: Link = PlainLink,
   onAnswer,
   onRunAgain,
+  children,
 }: WorkflowNeedLineProps) {
   // With no page to send a longer list to, every answer is given here.
   const answers =
@@ -490,6 +493,7 @@ export function WorkflowNeedLine({
           </Button>
         )}
       </div>
+      {children && <div className="wft-more">{children}</div>}
     </div>
   );
 }

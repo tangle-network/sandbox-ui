@@ -2,7 +2,9 @@
 
 - 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
 - What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- `WorkflowNeedLine` takes `children` for what belongs to its sentence, such as the full message, and sets them under it in line with its words.
 - A run that waits is no longer amber in a run's timeline.
+- A run opened from a link to its details no longer has a pale line along two sides of that pane.
 
 ## 12.2.0
 

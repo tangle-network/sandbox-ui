@@ -190,6 +190,7 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.getByRole('button', { name: /^Timeline/ }).press('Enter')
     await page.getByRole('region', { name: 'Timeline' }).waitFor()
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'A pane opened with a key shows where the focus went')
+    assert.equal(await page.evaluate(() => getComputedStyle(document.activeElement).boxShadow), 'none', 'The frame would cut off a halo around the pane')
     await page.getByRole('button', { name: 'Close run details' }).click()
     await cause.waitFor()
 

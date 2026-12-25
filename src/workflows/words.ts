@@ -371,16 +371,21 @@ const MESSAGES: readonly (readonly [RegExp, string])[] = [
     /^notify: signing key \S+ signs for\b.*$/s,
     "Its signing key belongs to another address, so nothing was sent.",
   ],
+  // It goes on to list every model the key allows.
+  [
+    /^Model "([^"\n]+)" is not in this key's allow-list\b.*$/s,
+    "The key it runs on does not allow the model $1. Choose another model.",
+  ],
 ];
 
 /**
  * The layers a runtime wraps around a reason: "action 2 (notify):",
- * "agent.run:", "… did not complete successfully:", "claude-code execution
- * failed:". Any other prefix may be the reason itself, such as "Error: 401",
- * so it stays.
+ * "agent.run:", "agent never executed:", "… did not complete successfully:",
+ * "claude-code execution failed:". Any other prefix may be the reason itself,
+ * such as "Error: 401", so it stays.
  */
 const WRAPPER =
-  /^(?:action \d+(?: \([\w.-]+\))?:\s+|[a-z][\w-]*\.[\w.-]+:\s+|[^:\n]{0,80}?did not complete successfully:\s+|[\w.-]+ execution failed:\s+)/i;
+  /^(?:action \d+(?: \([\w.-]+\))?:\s+|[a-z][\w-]*\.[\w.-]+:\s+|agent never executed:\s+|[^:\n]{0,80}?did not complete successfully:\s+|[\w.-]+ execution failed:\s+)/i;
 
 /** A script can fail with pages of output. This much of it says what happened. */
 const LONGEST_REASON = 280;

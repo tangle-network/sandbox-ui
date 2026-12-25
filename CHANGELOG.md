@@ -1,11 +1,21 @@
-## 12.1.16
+## 12.1.18
 
 - `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture.
-  - **When you upgrade:** use `@tangle-network/ui` 12.0.41 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.42 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+
+## 12.1.17
+
+- `CODE_THEME` registers its colors as part of its own value, so a bundler cannot leave the registration out of an app that draws with it. The package's own check stopped 12.1.15 and 12.1.16 on this. 12.1.14 to 12.1.16 never reached npm; their changes ship here.
+
+## 12.1.16
+
+- `StartupScriptsPage` lists the scripts plainly, in the order they run. Each one says which new sandboxes run it, which secrets it reads and which of those are not saved, and has a switch, Edit and Delete. A change that fails says so on its row. No props changed.
 
 ## 12.1.15
 
 - `NetworkWall` shows its buttons, its mode and its host field at the size of its rows. They were smaller.
+- Writing a startup script is one form in `StartupScriptsPage`. It used to start with a page of choices, and two of the five ready-made scripts were wrong: one failed until its repository was changed, which stops every new sandbox from starting, and one installed an agent that is already there. There are three now, and the first cannot be saved with its sample repository.
+- The form keeps a script when the page behind it is clicked. It shows a chosen secret that is not saved, and says the script runs without it. The time limit goes up to 600 seconds, which is what the API takes, and can be typed digit by digit.
 
 ## 12.1.14
 

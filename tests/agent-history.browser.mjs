@@ -116,10 +116,13 @@ test('packed bounded history keeps native cursor, identity, settlement and refus
     while (!wire.clients.size) await page.waitForTimeout(20)
     wire.reset('zero-generation', [row(0, 'Sequence zero survives')])
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).entries[0]?.content === 'Sequence zero survives')
+    const connects = () => wire.requests.filter(item => item.path === '/agent')
+    const connected = connects().length
     wire.close()
-    await page.waitForTimeout(1250)
-    assert.equal(wire.requests.filter(item => item.path === '/agent').at(-1).query.after, '0', 'reconnect includes the actual zero cursor')
-    assert.equal(wire.requests.filter(item => item.path === '/agent').at(-1).query.generation, 'zero-generation')
+    // The page waits a second before it connects again, and longer on a busy machine.
+    while (connects().length === connected) await page.waitForTimeout(20)
+    assert.equal(connects().at(-1).query.after, '0', 'reconnect includes the actual zero cursor')
+    assert.equal(connects().at(-1).query.generation, 'zero-generation')
     wire.send('rows', { generation: 'zero-generation', events: [row(1, '', { stream: 'a', attempt: 1, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'bash', args: { command: 'first' } } }), row(2, '', { stream: 'a', attempt: 1, event: { kind: 'tool_result', toolCallId: 'same', status: 'error', exitCode: 127, result: { error: 'first failed' } } }), row(3, '', { stream: 'a', attempt: 2, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'command_execution' } }), row(4, '', { stream: 'a', attempt: 2, event: { kind: 'tool_result', toolCallId: 'same', exitCode: 0, result: 'second succeeded' } }), row(5, '', { stream: 'b', attempt: 1, event: { kind: 'tool_call', toolCallId: 'same', toolName: 'bash' } }), row(6, '', { stream: 'b', attempt: 1, event: { kind: 'tool_result', toolCallId: 'same', result: { isError: true, error: 'other session failed' } } })], lastSeq: 6, alive: true })
     await wait(page, () => JSON.parse(document.querySelector('[data-state]').textContent).lastSeq === 6)
     const tools = (await state(page)).entries.filter(item => item.kind === 'tool')

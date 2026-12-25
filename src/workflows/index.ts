@@ -54,6 +54,45 @@ export {
   type AgentGraphTool,
 } from "./AgentGraph";
 
+// Every workflow in a line, its runs as bars, and the words both are said in.
+// The Sandbox app and the platform list the same workflows, so they share these.
+export {
+  type WorkflowLink,
+  type WorkflowNeed,
+  WorkflowNeedLine,
+  type WorkflowNeedLineProps,
+  type WorkflowQuestion,
+  WorkflowRunBars,
+  WorkflowRunList,
+  type WorkflowRunListProps,
+  WorkflowTable,
+  type WorkflowTableItem,
+  type WorkflowTableProps,
+  workflowNeed,
+} from "./workflow-table";
+export { providerLabel } from "./provider-label";
+export { teamAsWorkflow } from "./team";
+export {
+  describeWorkflow,
+  describeWorkflowRun,
+  describeWorkflowStart,
+  describeWorkflowSteps,
+  explainWorkflowError,
+  sayAgo,
+  sayDuration,
+  sayWhen,
+  sayWorkflowTiming,
+  type WorkflowRunFacts,
+  type WorkflowRunLook,
+  type WorkflowStart,
+  type WorkflowStartTrigger,
+  type WorkflowStep,
+  withoutReferences,
+  workflowRunLength,
+  workflowRunLook,
+  workflowRunWord,
+} from "./words";
+
 // The brand mark of the model a node ran on. The graph's own node cards resolve and
 // render these (node-ui.tsx), so a host labelling a node OUTSIDE the canvas — a side
 // panel, a run row — reaches for the same two symbols. Exported here so it can have

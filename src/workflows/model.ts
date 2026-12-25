@@ -19,6 +19,7 @@ import {
   shortModel,
 } from "./naming";
 import { providerLabel } from "./provider-label";
+import { sayDuration, withoutReferences } from "./words";
 import { parse as parseYaml } from "yaml";
 
 export type WfNodeTone = "trigger" | "structural" | "action";
@@ -121,8 +122,6 @@ export interface WfNodeData extends Record<string, unknown> {
   /** Connector slug (e.g. `github`) — drives the node's brand logo, so a provider
    *  step is recognizable before any text is read. */
   provider?: string;
-  /** Small corner tag, e.g. "×3" for a parallel fan-out. */
-  badge?: string;
   /** Whether this node is the spine root (no incoming/target handle). */
   isRoot: boolean;
   tone: WfNodeTone;
@@ -258,6 +257,10 @@ export interface WfEdgeSpec {
   from: string;
   to: string;
   whenLabel?: string;
+  /** The edge returns to a step that has already run, where the edges alone do
+   *  not show it: a step the run starts with, that another step also leads to.
+   *  An edge that closes a cycle is found without this. */
+  backEdge?: boolean;
 }
 
 /** How serious an authoring problem is. An `error` stops the definition from
@@ -690,13 +693,13 @@ function geometry(compact: boolean, runMode: boolean, direction: WfDirection) {
   return { size: undefined, rankSep: RANK_SEP, crossSep: CROSS_SEP };
 }
 
-function asRecord(v: unknown): Record<string, unknown> {
+export function asRecord(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
 }
 
-function str(v: unknown): string | undefined {
+export function str(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() !== "" ? v : undefined;
 }
 
@@ -841,7 +844,6 @@ function describeActionBase(action: unknown): WfNodeData {
         title: "Parallel",
         kind,
         subtitle: `${branches.length} branch${branches.length === 1 ? "" : "es"}`,
-        badge: branches.length > 0 ? `×${branches.length}` : undefined,
         isRoot: false,
         tone: "structural",
       };
@@ -862,7 +864,7 @@ function describeActionBase(action: unknown): WfNodeData {
         : [];
       return {
         // A decision is the one step whose author already wrote it a human title.
-        title: str(cfg.title) ?? "Decision",
+        title: withoutReferences(str(cfg.title) ?? "") ?? "Decision",
         kind,
         subtitle:
           options.length > 0
@@ -927,6 +929,48 @@ function describeActionBase(action: unknown): WfNodeData {
         tone: "action",
       };
     }
+    case "wait.timer":
+      return {
+        title: "Wait",
+        kind,
+        subtitle:
+          typeof cfg.seconds === "number"
+            ? sayDuration(cfg.seconds * 1000)
+            : undefined,
+        isRoot: false,
+        tone: "action",
+      };
+    case "wait.event": {
+      const { provider, event } = asRecord(cfg.source);
+      const from = str(provider);
+      return {
+        title: "Wait for an event",
+        kind,
+        // Without a source it waits for the next call to its own webhook.
+        subtitle: from
+          ? `${providerLabel(from)} ${humanizeIdentifier(str(event) ?? "event", "lower")}`
+          : "The next call to its webhook",
+        provider: from,
+        isRoot: false,
+        tone: "action",
+      };
+    }
+    case "workflow.run":
+      // The other workflow is named by its id, which says nothing to a reader.
+      return {
+        title: "Run another workflow",
+        kind,
+        isRoot: false,
+        tone: "action",
+      };
+    case "line.send":
+      return {
+        title: "Text message",
+        kind,
+        description: describeText(cfg.text),
+        isRoot: false,
+        tone: "action",
+      };
     default:
       return {
         // An action kind this version doesn't model yet still gets a readable
@@ -1463,6 +1507,9 @@ function layoutLayers(
  * its entry marks `c→a`, while starting mid-cycle would just as validly mark
  * `a→b`. Nodes no entry point reaches — a loop closed entirely on itself — are
  * walked afterwards, so every edge is classified either way.
+ *
+ * An edge its host already marked ({@link WfEdgeSpec.backEdge}) stays one, and
+ * the walk goes on without it: the node it returns to is then an entry point.
  */
 function classifyBackEdges(
   orderedIds: readonly string[],
@@ -1470,7 +1517,12 @@ function classifyBackEdges(
 ): Set<string> {
   const outgoing = new Map<string, WfEdge[]>();
   const hasIncoming = new Set<string>();
+  const back = new Set<string>();
   for (const e of edges) {
+    if (e.backEdge) {
+      back.add(e.id);
+      continue;
+    }
     const list = outgoing.get(e.source);
     if (list) list.push(e);
     else outgoing.set(e.source, [e]);
@@ -1481,7 +1533,6 @@ function classifyBackEdges(
     ...orderedIds.filter((id) => hasIncoming.has(id)),
   ];
 
-  const back = new Set<string>();
   // 0 = unvisited, 1 = on the current path, 2 = finished. An edge into a node at
   // 1 points back into the walk that is still in progress: a cycle.
   const color = new Map<string, 0 | 1 | 2>(orderedIds.map((id) => [id, 0]));
@@ -1618,7 +1669,7 @@ export function buildWorkflowGraph(
     source: string,
     target: string,
     kind: WfEdgeKind,
-    whenLabel?: string,
+    { whenLabel, backEdge }: Pick<WfEdgeSpec, "whenLabel" | "backEdge"> = {},
   ) => {
     const id = wfEdgeId(source, target);
     // One edge per ordered pair. A declared topology can name the same pair
@@ -1632,6 +1683,7 @@ export function buildWorkflowGraph(
       target,
       kind,
       ...(whenLabel ? { whenLabel } : {}),
+      ...(backEdge ? { backEdge } : {}),
     });
   };
 
@@ -1740,7 +1792,7 @@ export function buildWorkflowGraph(
           error: `Declared topology names "${missing}", which this definition has no step for`,
         };
       }
-      addEdge(spec.from, spec.to, "spine", spec.whenLabel);
+      addEdge(spec.from, spec.to, "spine", spec);
     }
     // Every trigger starts every ROOT. A node nothing points at is precisely
     // what "the workflow begins here" means, and OR-semantics triggers each

@@ -1,3 +1,31 @@
+## 12.2.1
+
+- 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
+- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. On a run's own page, a run that failed has the sign of a failure instead, because later runs may have gone well. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- `WorkflowNeedLine` takes `children` for what to read before settling it, such as the draft a question is about. They stand under its sentence, and before the buttons where those go on a line of their own.
+- The bar and the dot of a run that waits have the colour of the text, where they were amber. In a run's timeline a step that waits takes its colour from `@tangle-network/ui`, which stops being amber for one that needs you from 12.0.48.
+- A run opened from a link to its details no longer has a pale line along two sides of that pane.
+
+## 12.2.0
+
+- `WorkflowTable`, from `/workflows`, lists workflows one to a line: what each does, what starts it, a bar for each of its latest runs, and what it needs from a person with the buttons that settle it. The ones that need somebody come first. It takes the platform's own list rows, makes no requests, and stacks on a phone. `WorkflowRunBars` draws the bars alone, `WorkflowNeedLine` says what one workflow needs, and `WorkflowRunList` lists its runs.
+- `explainWorkflowError`, `describeWorkflowStart` and `describeWorkflowRun` say a failure code, a trigger and a run in plain words. `providerLabel` gives the name a service goes by.
+- `teamAsWorkflow` reads a team of agents, written as `nodes` and `edges`, as the steps and routes the graph draws: the members it starts with, the work it does for each item of a list, and the routes that return to a step. An edge you pass to the graph takes `backEdge` for one that returns where the edges alone do not show it. `describeWorkflow` says what any workflow does in one line.
+- The graph never shows a `${…}` in a question's title, and a preview's cards are no longer tab stops unless they do something.
+- A schedule on a range of days or at several hours is said in words, here and on the graph. It used to show as the cron expression.
+- The workflow graph names a step that waits, starts another workflow or sends a text, and gives it an icon. It used to draw a blank circle.
+- A preview of the graph stands on the card or page around it in dark, where it used to paint its own near-black box. With `fitHeight` it draws no dots, leaves no room for a toolbar it does not have, and grows its names to 15px where there is room.
+- A graph that is still loading says so without a dashed box around it.
+- The words on a group of parallel steps are larger, no longer in capitals, readable in dark, and stand clear of the lines that enter the group.
+- `LiveRun` takes `heading={false}` on a page that already says the workflow run's name, state and start. Its buttons for the timeline, the graph and the details stay. The run then takes the look of the page: one text size, no panel around it, and rows where it had cards.
+- An agent that has finished says "This conversation is not available right now." when its messages do not arrive. It used to say it was reconnecting. One whose messages were never recorded says so in the same words everywhere.
+- A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
+- The buttons of a workflow run's graph have a row of their own at every width, as they had on a phone, so they no longer cover a step. The graph is centered in the room above them, where a phone used to cut off its first step.
+- A workflow run's timeline shows up to eight steps on a phone and ten on a wide screen before it scrolls. It used to hide the sixth with no sign of it.
+- A run opened from a link to its graph or its details no longer has a blue outline around that pane.
+- A step with parallel branches says how many once. It also had a "×2" in its corner, and `WfNodeData` loses the `badge` that held it.
+- The Dismiss button of a `StatusBanner` has the size of the banner's text. It was smaller.
+
 ## 12.1.20
 
 - `SecretsPage` and `StartupScriptsPage`: on a phone, Delete sits beside the name instead of on a line of its own. The example buttons in New startup script and Choose a file in Import .env are the size of the buttons around them. No props changed.
@@ -12,6 +40,7 @@
 
 ## 12.1.17
 
+- Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
 - `CODE_THEME` registers its colors as part of its own value, so a bundler cannot leave the registration out of an app that draws with it. The package's own check stopped 12.1.15 and 12.1.16 on this. 12.1.14 to 12.1.16 never reached npm; their changes ship here.
 
 ## 12.1.16

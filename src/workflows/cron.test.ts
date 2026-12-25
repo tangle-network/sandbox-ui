@@ -15,6 +15,11 @@ describe("describeCron", () => {
     expect(describeCron("0 3 1 * *")).toBe("Monthly on the 1st at 03:00");
     expect(describeCron("0 3 22 * *")).toBe("Monthly on the 22nd at 03:00");
     expect(describeCron("0 3 13 * *")).toBe("Monthly on the 13th at 03:00");
+    expect(describeCron("0 9,21 * * *")).toBe("Daily at 09:00 and 21:00");
+    expect(describeCron("0 9 * * 1-3")).toBe("Mon to Wed at 09:00");
+    expect(describeCron("0 9 * * 5-7")).toBe("Fri to Sun at 09:00");
+    expect(describeCron("0 9 * * 1-7")).toBe("Daily at 09:00");
+    expect(describeCron("30 * * * 1-5")).toBe("Weekdays, hourly at :30");
   });
 
   it("says the sub-daily ones", () => {
@@ -55,7 +60,8 @@ describe("describeCron", () => {
       "0 9 * 3 *", // a month constraint
       "0 9 1 * 1", // day-of-month AND day-of-week (an OR, not an AND)
       "0 9-17 * * *", // an hour range
-      "0 9 * * 1-3", // a weekday range that isn't Mon-Fri
+      "0 9 * * 3-1", // a backwards range
+      "0 9,25 * * *", // an hour list with an hour that does not exist
       "@daily", // a macro
       "0 0 1 1 * 2030", // 6 fields
       "not a cron",

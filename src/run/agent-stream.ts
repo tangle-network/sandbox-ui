@@ -655,7 +655,7 @@ export function useAgentStream(url: string | undefined, openEventSource?: AgentS
       return { entries: [], error: cause instanceof Error ? cause.message : String(cause) }
     }
   }, [project, state.rows, state.entries, through])
-  const error = state.error ?? (state.disconnected && !state.ended ? "The agent stream is unreachable; the viewer may be closed." : undefined)
+  const error = state.error ?? (state.disconnected && !state.ended ? "The connection to this agent was lost." : undefined)
   return { generation: state.generation, recording: state.recording, lastSeq: state.lastSeq, alive: state.alive, error, ...view,
     ...(history ? { history: { loading: state.loading, firstSeq: state.first, earlier: state.earlier, more: state.more, reading: state.reading, beginning, emptyTail: state.ended && !state.rows.length && state.first === null && state.lastSeq < 0,
       older: () => { if (current.current.identity === state.identity) pageReader.current("before") }, newer: () => { if (current.current.identity === state.identity) pageReader.current("after") }, latest: () => { begin(undefined); reload(value => value + 1) }, beginningPage: () => begin(state.identity) } } : {}) }

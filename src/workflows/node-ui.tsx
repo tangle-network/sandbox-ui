@@ -16,12 +16,17 @@ import {
   Clock,
   Code,
   GitBranch,
+  Hourglass,
+  ListChecks,
   type LucideIcon,
+  MessageSquare,
+  Radio,
   Repeat,
   ScanSearch,
   Sparkles,
   UserCheck,
   Webhook,
+  Workflow,
   Zap,
 } from "lucide-react";
 import { ProviderIcon } from "../integrations/provider-logo";
@@ -122,7 +127,13 @@ export const KIND_ICON: Record<string, LucideIcon> = {
   "sandbox.spawn": Box,
   "sandbox.snapshot": Camera,
   "script.run": Code,
+  // A member of a team that runs a command and says whether the work passes.
+  check: ListChecks,
   "trace.analyze": ScanSearch,
+  "wait.timer": Hourglass,
+  "wait.event": Radio,
+  "workflow.run": Workflow,
+  "line.send": MessageSquare,
 };
 
 /** An authoring problem's colours — the same semantic surface trio the run

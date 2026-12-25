@@ -172,7 +172,7 @@ test('a narrow agent preview returns to the other files, even after a read fails
       const box = el.getBoundingClientRect()
       return [box.top + 8, box.bottom - 8].every(y => el.contains(document.elementFromPoint(box.left + box.width / 2, y)))
     }, await current.elementHandle())
-    const toolbar = await page.locator('.wr-map .react-flow').evaluate(map => {
+    const toolbar = () => page.locator('.wr-map .react-flow').evaluate(map => {
       const bottom = map.querySelector('.react-flow__renderer').getBoundingClientRect().bottom
       return Array.from(map.querySelectorAll('.react-flow__panel button'), button => {
         const box = button.getBoundingClientRect()
@@ -180,15 +180,16 @@ test('a narrow agent preview returns to the other files, even after a read fails
           button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
       })
     })
-    assert.deepEqual(toolbar, [true, true, true, true, true])
+    assert.deepEqual(await toolbar(), [true, true, true, true, true])
     await current.click()
     const cause = page.getByRole('region', { name: 'Step failure' }).getByText(reason, { exact: true })
     await cause.waitFor()
     assert.equal(await page.getByRole('button', { name: 'Why it stopped' }).count(), 0)
     assert.equal(await page.locator('.wr-step-heading .wr-status').count(), 0)
     assert.equal(await page.getByRole('region', { name: 'Timeline' }).count(), 0)
-    await page.getByRole('button', { name: /^Timeline/ }).click()
+    await page.getByRole('button', { name: /^Timeline/ }).press('Enter')
     await page.getByRole('region', { name: 'Timeline' }).waitFor()
+    assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', 'A pane opened with a key shows where the focus went')
     await page.getByRole('button', { name: 'Close run details' }).click()
     await cause.waitFor()
 
@@ -203,7 +204,21 @@ test('a narrow agent preview returns to the other files, even after a read fails
     await page.reload()
     await page.getByRole('button', { name: 'Graph', exact: true }).click()
     await current.waitFor()
-    await page.getByRole('button', { name: 'Zoom In' }).click()
+    // Beside the transcript too, the buttons never cover a step.
+    assert.deepEqual(await toolbar(), [true, true, true, true, true])
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom In' }).click()
+    // The edge now cuts steps off. Reaching one with a keyboard must not
+    // scroll the drawing, because nothing would scroll it back.
+    assert.deepEqual(await page.locator('.wr-map .react-flow__renderer').evaluate(frame => {
+      const room = frame.getBoundingClientRect()
+      const cut = Array.from(frame.querySelectorAll('.react-flow__node')).filter(step => {
+        const box = step.getBoundingClientRect()
+        const seen = box.right > room.left && box.left < room.right && box.bottom > room.top && box.top < room.bottom
+        return seen && (box.left < room.left || box.right > room.right || box.top < room.top || box.bottom > room.bottom)
+      })
+      for (const step of cut) step.focus()
+      return [cut.length > 0, frame.scrollLeft, frame.scrollTop]
+    }), [true, 0, 0])
     await page.getByRole('button', { name: 'Fit View', exact: true }).click()
     await page.waitForFunction(() => {
       const frame = document.querySelector('.wr-map .react-flow__renderer').getBoundingClientRect()
@@ -333,6 +348,7 @@ test('a large check file scrolls inside the run and its download follows the acc
     const restoredMap = page.getByRole('region', { name: 'Execution graph' })
     await restoredMap.waitFor()
     assert.ok(await restoredMap.evaluate(el => el.contains(document.activeElement)))
+    assert.equal(await restoredMap.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'A focus the reader did not ask for draws no ring')
     const graphLink = page.url()
     await button(/^Run details$/).click()
     await page.getByRole('region', { name: 'Run details', exact: true }).waitFor()

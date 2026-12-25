@@ -12,7 +12,7 @@ import { CodeView } from "../workbench/code-view"
 import { DiffView } from "../workbench/diff-view"
 import TerminalView from "../terminal/terminal-view"
 import type { AgentStreamOpener } from "./agent-stream"
-import { AgentConversationView, NewOutputPill, RecordingStatus, useAgentConversation } from "./agent-conversation"
+import { AgentConversationView, hasStopped, NewOutputPill, RecordingStatus, useAgentConversation } from "./agent-conversation"
 import { usePhone } from "./agent-inspector"
 import { useFollowTail } from "./use-follow-tail"
 
@@ -102,7 +102,7 @@ export function AgentWorkspace({ agent, source, cursor = null, startedAt, transc
   const listing = useRead(source.list, `${agent.id}:list`)
   const file = useRead(path ? () => source.read(path) : undefined, `${agent.id}:${path ?? ""}`)
   const terminal = useRead(view === "terminal" ? source.terminal : undefined, `${agent.id}:terminal`)
-  const conversation = useAgentConversation(source.stream?.url, source.stream?.open, { cursor, startedAt, silent: transcriptNote })
+  const conversation = useAgentConversation(source.stream?.url, source.stream?.open, { cursor, startedAt, silent: transcriptNote, settled: hasStopped(agent.status) })
   const scroller = useRef<HTMLDivElement>(null)
   const { unseen, jump } = useFollowTail(scroller, { identity: view === "trace" ? agent.id : undefined, content: conversation.items })
   const brand = agent.model ? modelBrandFor(agent.model) : null

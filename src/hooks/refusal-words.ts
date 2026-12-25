@@ -35,5 +35,7 @@ export function refusalWords(status: number, code?: string): string | undefined 
 export function terminalRefusal(status: number): string {
   if (status === 429)
     return 'Too many terminals opened at once. Close one you are not using, wait a minute, then reconnect.'
+  // Its page knows whether the sandbox is gone; a refused terminal does not.
+  if (status === 404) return 'The terminal could not find this sandbox.'
   return refusalWords(status) ?? `The terminal could not open (HTTP ${status}).`
 }

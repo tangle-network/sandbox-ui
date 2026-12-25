@@ -492,50 +492,59 @@ export interface NetworkWallMiniProps extends NetworkTraffic {
   policy: NetworkPolicy
 }
 
-/** The same picture at thumbnail size, with the same requests passing or stopped. */
-export function NetworkWallMini({ policy, ...traffic }: NetworkWallMiniProps) {
-  const { marks } = useRequestMarks(traffic.requests)
-  const { hosts, groups } = linesOf(policy, traffic)
-  const shown: Line[] = [...hosts.slice(0, 5 - groups.length), ...groups]
-  const step = 84 / shown.length
-  const middle = (index: number) => 8 + (index + 0.5) * step
-  const route = (index: number, through: boolean) =>
-    `M40 50C66 50 66 ${middle(index)} ${through ? 92 : 89} ${middle(index)}${through ? "H132" : ""}`
-  /** A host with no gate here passes, or stops, at one that does the same. */
-  const gateOf = (request: NetworkRequest) => {
-    const own = shown.findIndex((line) => line.host === lineFor(request))
-    return own !== -1
-      ? own
-      : shown.findIndex((line) => line.host !== TANGLE && line.on === (request.action === "allow"))
+const MOST = 5
+
+/** At thumbnail size: this computer, a line to each site it reached, and a cross at each one its rules stop. */
+export function NetworkWallMini({ policy, covers, rows, requests }: NetworkWallMiniProps) {
+  const { marks } = useRequestMarks(requests)
+  const used = rows.map((row) => ({ row, on: reachesHost(covers, policy, row) }))
+  const stopped = used.filter(({ row, on }) => !on && row.allowed + row.rejected > 0)
+  const reached = used.filter(({ row, on }) => on && row.allowed > 0)
+  const total = stopped.length + reached.length
+  const room = total > MOST ? MOST - 1 : total
+  const crossed = stopped.slice(0, Math.max(2, room - reached.length))
+  const shown = [...crossed, ...reached.slice(0, room - crossed.length)]
+  const more = total - shown.length
+  const count = shown.length + (more ? 1 : 0)
+  const step = Math.min(26, 88 / count)
+  const middle = (index: number) => 50 + (index - (count - 1) / 2) * step
+  const route = (index: number) =>
+    `M46 50C74 50 70 ${middle(index)} 98 ${middle(index)}H${index === shown.length ? 112 : 140}`
+  const lineOf = (request: NetworkRequest) => {
+    if (request.tangle) return undefined
+    const own = shown.findIndex(({ row }) => row.host === request.host)
+    return own !== -1 ? route(own) : more ? route(shown.length) : undefined
   }
   return (
-    <svg className="nw-mini" data-mode={policy.mode} viewBox="0 0 160 100" aria-hidden="true">
-      {shown.map(({ host, on }, index) => {
-        const y = middle(index)
-        return (
-          <g key={host} data-on={on || undefined} data-rest={host === OTHER || undefined}>
-            {(on || host !== OTHER) && <path className="nw-mini-line" d={route(index, on)} />}
-            {on && <circle cx="134" cy={y} r="3.4" />}
-            <path className="nw-mini-wall" d={`M92 ${y - step / 2}V${y - 4.5}M92 ${y + 4.5}V${y + step / 2}`} />
-            <path
-              className="nw-mini-leaf"
-              d={on ? `M92 ${y - 5}l7 1M92 ${y + 5}l7 -1` : `M92 ${y - 4}V${y + 4}`}
-            />
-          </g>
-        )
-      })}
-      <rect x="10" y="35" width="34" height="30" rx="6" />
-      {marks.map(({ id, request }) => {
-        const gate = gateOf(request)
-        return (
-          <Mark
-            key={id}
-            as="circle"
-            request={request}
-            path={gate === -1 ? undefined : route(gate, request.action === "allow")}
-          />
-        )
-      })}
+    <svg className="nw-mini" viewBox="0 0 160 100" aria-hidden="true">
+      {shown.map(({ row, on }, index) => (
+        <g key={row.host} data-on={on || undefined}>
+          <path d={route(index)} />
+          {on ? (
+            <circle cx="142" cy={middle(index)} r="4" />
+          ) : (
+            <g className="nw-mini-stop" transform={`translate(142 ${middle(index)})`}>
+              <circle r="7" />
+              <path d="M-2.5 -2.5L2.5 2.5M2.5 -2.5L-2.5 2.5" />
+            </g>
+          )}
+        </g>
+      ))}
+      {more > 0 && (
+        <g className="nw-mini-more">
+          <path d={route(shown.length)} />
+          <text x="118" y={middle(shown.length)}>
+            +{more}
+          </text>
+        </g>
+      )}
+      <g className="nw-mini-computer" transform={count ? undefined : "translate(52 0)"}>
+        <rect x="10" y="36" width="36" height="25" rx="5" />
+        <path d="M21 66H35" />
+      </g>
+      {marks.map(({ id, request }) => (
+        <Mark key={id} as="circle" request={request} path={lineOf(request)} />
+      ))}
     </svg>
   )
 }

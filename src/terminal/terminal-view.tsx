@@ -82,10 +82,10 @@ function ConnectionState({ connected, error, waiting, retry }: { connected: bool
     <div className="absolute inset-0 flex items-center justify-center bg-surface-container-lowest">
       {error ? (
         <div className="text-center">
-          <p className="text-sm text-[var(--surface-danger-text)] mb-3">{error}</p>
+          <p className="text-sm text-foreground mb-3">{error}</p>
           <button
             onClick={retry}
-            className="text-sm text-[var(--surface-success-text)] hover:opacity-80 underline cursor-pointer"
+            className="text-sm text-foreground hover:opacity-80 underline cursor-pointer"
           >
             Retry connection
           </button>
@@ -480,7 +480,11 @@ export default function TerminalView({
       });
       observer = new ResizeObserver(() => {
         if (fitFrame !== undefined) cancelAnimationFrame(fitFrame);
-        fitFrame = requestAnimationFrame(() => fitAddon.fit());
+        fitFrame = requestAnimationFrame(() => {
+          // Behind another tab it has no size. Fitting it to that would leave it
+          // scrolled up when it is shown again, no longer following its output.
+          if (containerRef.current?.clientWidth) fitAddon.fit();
+        });
       });
       observer.observe(containerRef.current);
     }

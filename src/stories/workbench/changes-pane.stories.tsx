@@ -117,6 +117,7 @@ const FILES: ChangedFile[] = [
 
 const MANY_FILES: ChangedFile[] = [
   ...FILES,
+  { path: "apps/gauges/web/src/pages/history/ReadingHistoryTable.tsx", status: "modified", additions: 9, deletions: 2 },
   { path: "src/client/api.ts", status: "modified", additions: 3, deletions: 1 },
   { path: "src/client/session.ts", status: "modified", additions: 18, deletions: 4 },
   { path: "src/client/index.ts", status: "modified", additions: 1, deletions: 0 },

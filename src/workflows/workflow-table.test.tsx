@@ -169,6 +169,14 @@ describe("explainWorkflowError", () => {
       "agent.run: agent did not complete successfully: claude-code execution failed: There's an issue with the selected model",
       "There's an issue with the selected model.",
     ],
+    [
+      `action 0 (agent.run): agent.run: agent never executed: Model "acme/large-2" is not in this key's allow-list (acme/small-1, acme/small-2), so the sandbox's first turn would fail. Name one of those models, or run the harness on your own model credential.`,
+      "The key it runs on does not allow the model acme/large-2. Choose another model.",
+    ],
+    [
+      "agent.run: agent never executed: git clone failed: repository not found",
+      "Git clone failed: repository not found.",
+    ],
     // A reason that only looks like a layer stays whole.
     ["fetch failed: ECONNREFUSED", "Fetch failed: ECONNREFUSED."],
     [

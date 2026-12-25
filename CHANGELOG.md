@@ -1,3 +1,7 @@
+## 12.1.17
+
+- `CODE_THEME` registers its colors as part of its own value, so a bundler cannot leave the registration out of an app that draws with it. The package's own check stopped 12.1.15 and 12.1.16 on this. 12.1.14 to 12.1.16 never reached npm; their changes ship here.
+
 ## 12.1.16
 
 - `StartupScriptsPage` lists the scripts plainly, in the order they run. Each one says which new sandboxes run it, which secrets it reads and which of those are not saved, and has a switch, Edit and Delete. A change that fails says so on its row. No props changed.

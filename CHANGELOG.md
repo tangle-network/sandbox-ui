@@ -1,10 +1,19 @@
-## 12.1.23
+## 12.1.24
 
 - What is typed into a terminal reaches the shell once and in order, or the terminal says that it did not. Each piece now stays with the page until the box confirms it, and goes again over the next connection. A connection that dropped used to take with it whatever had just been typed, the Enter included. Needs a box from 25 December 2026 or later; an older one works as before.
+- Each piece names the one before it. A box that is missing one asks for it before it types the next, so letters lost on a connection that stays open arrive in their place. What a box refuses is shown as lost. A box from before 25 December 2026 is typed into as before.
 - A terminal whose connection stays open and confirms nothing for five seconds is connected again. On the HTTP fallback, input that is turned away (429, 503) is sent again instead of dropped, which lost single letters.
 - A terminal that is not found, or refused for an expired token, asks again for five seconds before it says so. A refused renewal of its token is asked for again while the old connection lives.
 - `TerminalView` takes `onConnectionChange`, told whether the terminal is connected.
 - A terminal opened while its sandbox does not answer keeps trying for two minutes, says "Reconnecting", and opens by itself when the sandbox is back. It used to ask once after the connection failed, then stop at an error with a button. What was typed meanwhile is sent once. After two minutes it says why and offers "Retry connection". When too many requests were made at once, it waits as long as the answer asks, within the same two minutes. A refusal that waiting cannot change (your access ended, the sandbox no longer exists, its machine is gone) still ends the opening at once.
+
+## 12.1.23
+
+- `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.
+- `/css-validation` passes on the check in `@tangle-network/brand`, which is now the one copy.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.49 and `@tangle-network/brand` 1.31.37 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+- A tool call's input wraps on a narrow screen again. With recent `@tangle-network/ui` releases its long lines ran off the side.
+- Tool rows, runs and file cards show their icon again. With recent `@tangle-network/ui` releases there was an empty square, because its icons are in a Brand stylesheet this package did not load.
 
 ## 12.1.22
 

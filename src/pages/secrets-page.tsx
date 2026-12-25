@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Lock, Plus, Trash2, Eye, EyeOff, AlertCircle, Key, CheckCircle, Upload } from "lucide-react"
+import { Lock, Plus, Trash2, AlertCircle, Key, Upload } from "lucide-react"
 import { cn } from "../lib/utils"
 import { DashboardPageHeader } from "../dashboard/page-layout"
 import {
@@ -13,12 +13,8 @@ import {
   DialogTitle,
   DataTableFrame,
 } from "@tangle-network/ui/primitives"
-import { parseEnvText, type EnvImportResult } from "./env-importer"
-import { focusField } from "@tangle-network/ui/utils"
+import { ImportSecretsDialog, SecretDialog } from "./secret-dialogs"
 import { ShellHeader } from "../workspace/shell-header"
-
-/** Cap pasted/uploaded import sources so a pathological file cannot blow up the parser/UI. */
-const MAX_IMPORT_FILE_BYTES = 256 * 1024 // 256 KiB
 
 export interface Secret {
   name: string
@@ -36,8 +32,6 @@ export interface SecretsApiClient {
    */
   updateSecret?: (name: string, value: string) => Promise<void>
 }
-
-type ImportRowStatus = "idle" | "success" | "error"
 
 const DEFAULT_DESCRIPTION = "Manage environment variables for your sandboxes."
 const DEFAULT_CREATE_DESCRIPTION = "Secrets are automatically exposed as environment variables across all your new sandboxes."
@@ -90,26 +84,11 @@ export function SecretsPage({
   const [error, setError] = React.useState<string | null>(null)
 
   const [isCreateOpen, setIsCreateOpen] = React.useState(false)
-  const [newName, setNewName] = React.useState("")
-  const [newValue, setNewValue] = React.useState("")
-  const [showValue, setShowValue] = React.useState(false)
-  const [isCreating, setIsCreating] = React.useState(false)
-  const [createError, setCreateError] = React.useState<string | null>(null)
-
-  const [replaceTarget, setReplaceTarget] = React.useState<string | null>(null)
+  const [replaceTarget, setReplaceTarget] = React.useState<string>()
   const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
 
-  // --- Bulk .env import state ---
   const [isImportOpen, setIsImportOpen] = React.useState(false)
-  const [importText, setImportText] = React.useState("")
-  const [importResult, setImportResult] = React.useState<EnvImportResult | null>(null)
-  const [rowStatus, setRowStatus] = React.useState<ImportRowStatus[]>([])
-  const [rowMessages, setRowMessages] = React.useState<string[]>([])
-  const [isImportSaving, setIsImportSaving] = React.useState(false)
-  const [showImportValues, setShowImportValues] = React.useState(false)
-  const [importFileError, setImportFileError] = React.useState<string | null>(null)
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null)
   const apiRef = React.useRef(apiClient)
   apiRef.current = apiClient
   const loadGenRef = React.useRef(0)
@@ -134,48 +113,17 @@ export function SecretsPage({
     loadSecrets()
   }, [loadSecrets])
 
-  const openCreate = () => {
-    setReplaceTarget(null)
-    setNewName("")
-    setNewValue("")
-    setCreateError(null)
-    setShowValue(false)
+  const saved = React.useMemo(() => new Set(secrets.map((secret) => secret.name)), [secrets])
+
+  const openSecret = (replacing?: string) => {
+    setReplaceTarget(replacing)
     setIsCreateOpen(true)
   }
 
-  const openReplace = (name: string) => {
-    setReplaceTarget(name)
-    setNewName(name)
-    setNewValue("")
-    setCreateError(null)
-    setShowValue(false)
-    setIsCreateOpen(true)
-  }
-
-  const closeCreate = () => {
-    setIsCreateOpen(false)
-    setReplaceTarget(null)
-    setNewName("")
-    setNewValue("")
-    setCreateError(null)
-    setShowValue(false)
-  }
-
-  const handleCreate = async () => {
-    if (!newName.trim() || !newValue.trim()) return
-    setIsCreating(true)
-    setCreateError(null)
-    try {
-      const update = apiRef.current.updateSecret
-      if (replaceTarget && update) await update(replaceTarget, newValue)
-      else await apiRef.current.createSecret(newName.trim(), newValue)
-      closeCreate()
-      await loadSecrets(false)
-    } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create secret")
-    } finally {
-      setIsCreating(false)
-    }
+  const save = async (name: string, value: string) => {
+    const { createSecret, updateSecret } = apiRef.current
+    if (saved.has(name) && updateSecret) await updateSecret(name, value)
+    else await createSecret(name, value)
   }
 
   const handleDelete = async (name: string) => {
@@ -188,107 +136,6 @@ export function SecretsPage({
       setError(err instanceof Error ? err.message : "Failed to delete secret")
     } finally {
       setIsDeleting(false)
-    }
-  }
-
-  const resetImportState = () => {
-    setImportText("")
-    setImportResult(null)
-    setRowStatus([])
-    setRowMessages([])
-    setShowImportValues(false)
-    setImportFileError(null)
-    if (fileInputRef.current) fileInputRef.current.value = ""
-  }
-
-  const runParse = (text: string) => {
-    const result = parseEnvText(text)
-    setImportResult(result)
-    setRowStatus(new Array(result.rows.length).fill("idle"))
-    setRowMessages(new Array(result.rows.length).fill(""))
-  }
-
-  const handleParse = () => {
-    runParse(importText)
-  }
-
-  const handleImportFile = async (file: File | null) => {
-    if (!file) return
-    setImportFileError(null)
-    if (file.size > MAX_IMPORT_FILE_BYTES) {
-      setImportFileError(`File is too large (${Math.round(file.size / 1024)} KiB). Limit is ${MAX_IMPORT_FILE_BYTES / 1024} KiB.`)
-      if (fileInputRef.current) fileInputRef.current.value = ""
-      return
-    }
-    const text = await file.text()
-    setImportText(text)
-    runParse(text)
-  }
-
-  const updateRowKey = (index: number, next: string) => {
-    setImportResult((prev) => {
-      if (!prev) return prev
-      const rows = prev.rows.slice()
-      rows[index] = { ...rows[index], key: next.toUpperCase().replace(/[^A-Z0-9_]/g, "_") }
-      return { ...prev, rows }
-    })
-  }
-
-  const updateRowValue = (index: number, next: string) => {
-    setImportResult((prev) => {
-      if (!prev) return prev
-      const rows = prev.rows.slice()
-      rows[index] = { ...rows[index], value: next }
-      return { ...prev, rows }
-    })
-  }
-
-  const removeImportRow = (index: number) => {
-    setImportResult((prev) => {
-      if (!prev) return prev
-      const rows = prev.rows.slice()
-      rows.splice(index, 1)
-      return { ...prev, rows }
-    })
-    setRowStatus((prev) => { const next = prev.slice(); next.splice(index, 1); return next })
-    setRowMessages((prev) => { const next = prev.slice(); next.splice(index, 1); return next })
-  }
-
-  const importRows = importResult?.rows ?? []
-  const hasImportErrors = !!(importResult && importResult.errors.length > 0)
-  const importSaveDisabled =
-    isImportSaving ||
-    importRows.length === 0 ||
-    hasImportErrors ||
-    importRows.some((r) => !r.key || !/[A-Z0-9]/.test(r.key) || !r.value.trim())
-
-  const handleImportSave = async () => {
-    if (!importResult || importSaveDisabled) return
-    const rows = importResult.rows
-    setIsImportSaving(true)
-    const statuses: ImportRowStatus[] = new Array(rows.length).fill("idle")
-    const messages: string[] = new Array(rows.length).fill("")
-    try {
-      for (let i = 0; i < rows.length; i++) {
-        try {
-          await apiRef.current.createSecret(rows[i].key, rows[i].value)
-          statuses[i] = "success"
-        } catch (err) {
-          statuses[i] = "error"
-          messages[i] = err instanceof Error ? err.message : "Failed to create secret"
-        }
-      }
-      setRowStatus(statuses)
-      setRowMessages(messages)
-      // Refresh so successful secrets appear in the (masked) list.
-      // Holds the interaction lock open until the refresh completes.
-      await loadSecrets(false)
-      if (statuses.every((s) => s === "success")) {
-        setIsImportOpen(false)
-        resetImportState()
-      }
-    } finally {
-      setIsImportSaving(false)
     }
   }
 
@@ -319,7 +166,7 @@ export function SecretsPage({
       </button>
       <button
         type="button"
-        onClick={openCreate}
+        onClick={() => openSecret()}
         className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border-accent,transparent)] bg-[var(--btn-primary-bg)] px-3 py-2 text-sm font-semibold text-[var(--btn-primary-text)] transition-colors hover:bg-[var(--btn-primary-hover)] active:scale-[0.97] sm:gap-2 sm:px-4"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -360,257 +207,24 @@ export function SecretsPage({
         </div>
       )}
 
-      {/* Create dialog */}
-      <Dialog open={isCreateOpen} onOpenChange={(open) => { if (!open) closeCreate() }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{replaceTarget ? "Replace value" : "Create secret"}</DialogTitle>
-            <DialogDescription>
-              {replaceTarget
-                ? <>Save a new value for <span className="font-mono font-semibold text-foreground">{replaceTarget}</span>. The current value is overwritten and cannot be recovered.</>
-                : createDescription}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (newName.trim() && newValue.trim() && !isCreating) handleCreate()
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label htmlFor="secret-name" className="block text-xs font-medium text-muted-foreground mb-2">Name</label>
-              <input
-                id="secret-name"
-                name="secret-name"
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
-                placeholder="MY_SECRET_KEY"
-                autoComplete="off"
-                readOnly={replaceTarget !== null}
-                aria-readonly={replaceTarget !== null}
-                className={`w-full rounded-md border bg-surface-container-low px-3 py-2.5 text-sm font-mono text-foreground placeholder:text-muted-foreground ${focusField}`}
-              />
-            </div>
-            <div>
-              <label htmlFor="secret-value" className="block text-xs font-medium text-muted-foreground mb-2">Value</label>
-              <div className="relative">
-                <input
-                  id="secret-value"
-                  name="secret-value"
-                  type={showValue ? "text" : "password"}
-                  value={newValue}
-                  onChange={(e) => setNewValue(e.target.value)}
-                  placeholder="Enter secret value…"
-                  autoComplete="new-password"
-                  autoFocus={replaceTarget !== null}
-                  className={`w-full rounded-md border bg-surface-container-low px-3 py-2.5 pr-10 text-sm font-mono text-foreground placeholder:text-muted-foreground ${focusField}`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowValue(!showValue)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
-                  aria-label={showValue ? "Hide value" : "Show value"}
-                >
-                  {showValue ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">This value cannot be retrieved after it is saved.</p>
-            </div>
-            {/* Hidden submit so the form is valid and Enter key submits even though the visible
-                submit button lives in DialogFooter and uses type="button" for layout reasons. */}
-            <button type="submit" className="hidden" tabIndex={-1} aria-hidden="true">Submit</button>
-          </form>
-          {createError && <p className="mt-3 text-sm text-destructive">{createError}</p>}
-          <DialogFooter>
-            <button
-              type="button"
-              onClick={closeCreate}
-              className="rounded-md border border-[var(--md3-outline-variant)] bg-surface-container px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-container-high transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleCreate}
-              disabled={!newName.trim() || !newValue.trim() || isCreating}
-              className="rounded-md bg-[var(--btn-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)] transition-colors disabled:opacity-50 active:scale-[0.97]"
-            >
-              {isCreating ? "Saving…" : replaceTarget ? "Replace value" : "Create secret"}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Bulk .env import dialog */}
-      <Dialog open={isImportOpen} onOpenChange={(open) => { if (!open && !isImportSaving) { setIsImportOpen(false); resetImportState() } }}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Import secrets</DialogTitle>
-            <DialogDescription>
-              Upload a <span className="font-mono">.env</span> file or paste key-value pairs. Review and edit each row before saving.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            {/* Source controls */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".env,.txt,text/plain"
-                  aria-label="Upload .env file"
-                  className="hidden"
-                  onChange={(e) => handleImportFile(e.target.files?.[0] ?? null)}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 rounded-md border border-[var(--md3-outline-variant)] bg-surface-container px-3 py-2 text-xs font-semibold text-foreground hover:bg-surface-container-high transition-colors"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Choose .env file
-                </button>
-                <button
-                  type="button"
-                  onClick={handleParse}
-                  disabled={!importText.trim()}
-                  className="rounded-md bg-[var(--btn-primary-bg)] px-3 py-2 text-xs font-medium text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)] transition-colors disabled:opacity-50"
-                >
-                  Parse
-                </button>
-              </div>
-              <textarea
-                aria-label="Paste .env contents"
-                placeholder={"Paste .env contents, e.g.\nAPI_KEY=abc123\n# comment\nexport DB_URL=postgres://localhost"}
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-                rows={6}
-                spellCheck={false}
-                className={`w-full rounded-md border bg-surface-container-low px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground ${focusField}`}
-              />
-              <p className="text-xs text-muted-foreground">
-                Lines starting with <span className="font-mono">#</span> are comments. Text after <span className="font-mono">#</span> inside a value is preserved.
-              </p>
-              {importFileError && (
-                <p className="text-xs text-destructive" role="alert">{importFileError}</p>
-              )}
-            </div>
-
-            {/* Parse errors */}
-            {importResult && importResult.errors.length > 0 && (
-              <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3">
-                <p className="mb-1 text-xs font-medium text-destructive">
-                  {importResult.errors.length} line{importResult.errors.length !== 1 ? "s" : ""} could not be parsed
-                </p>
-                <ul className="space-y-1">
-                  {importResult.errors.map((err) => (
-                    <li key={err.lineNumber} className="text-xs text-destructive" role="alert">
-                      Line {err.lineNumber}: {err.message}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Parsed, editable rows */}
-            {importResult && importResult.rows.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {importResult.rows.length} secret{importResult.rows.length !== 1 ? "s" : ""} ready
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowImportValues((s) => !s)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                  >
-                    {showImportValues ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    {showImportValues ? "Hide values" : "Show values"}
-                  </button>
-                </div>
-                <div className="max-h-64 space-y-2 overflow-y-auto">
-                  {importResult.rows.map((row, index) => {
-                    const status = rowStatus[index]
-                    const message = rowMessages[index]
-                    return (
-                      <div key={`${row.lineNumber}-${index}`} className="flex items-start gap-2 rounded-md border border-[var(--md3-outline-variant)] bg-surface-container-high p-2">
-                        <input
-                          type="text"
-                          aria-label={`Import row ${index + 1} key`}
-                          value={row.key}
-                          onChange={(e) => updateRowKey(index, e.target.value)}
-                          disabled={isImportSaving}
-                          className={`w-2/5 rounded border bg-surface-container-low px-2 py-1.5 font-mono text-xs text-foreground disabled:opacity-60 ${focusField}`}
-                        />
-                        <input
-                          type={showImportValues ? "text" : "password"}
-                          aria-label={`Import row ${index + 1} value`}
-                          value={row.value}
-                          onChange={(e) => updateRowValue(index, e.target.value)}
-                          disabled={isImportSaving}
-                          className={`w-2/5 rounded border bg-surface-container-low px-2 py-1.5 font-mono text-xs text-foreground disabled:opacity-60 ${focusField}`}
-                        />
-                        <div className="flex w-1/5 flex-col items-end gap-1">
-                          {status === "success" && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--surface-success-text)]">
-                              <CheckCircle className="h-3.5 w-3.5" /> Saved
-                            </span>
-                          )}
-                          {status === "error" && (
-                            <span className="text-right text-xs font-semibold text-destructive" title={message}>
-                              {message || "Failed"}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => removeImportRow(index)}
-                            disabled={isImportSaving}
-                            aria-label={`Remove import row ${index + 1}`}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive disabled:opacity-50 disabled:pointer-events-none"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" /> Remove
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Nothing parseable */}
-            {importResult && importResult.rows.length === 0 && importResult.errors.length === 0 && (
-              <p className="text-xs text-muted-foreground">No secrets found. Add at least one KEY=value line.</p>
-            )}
-          </div>
-
-          <DialogFooter>
-            <button
-              type="button"
-              onClick={() => { setIsImportOpen(false); resetImportState() }}
-              disabled={isImportSaving}
-              className="rounded-md border border-[var(--md3-outline-variant)] bg-surface-container px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:pointer-events-none"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleImportSave}
-              disabled={importSaveDisabled}
-              className="rounded-md bg-[var(--btn-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)] transition-colors disabled:opacity-50 active:scale-[0.97]"
-            >
-              {isImportSaving
-                ? "Importing…"
-                : importRows.length > 0
-                  ? `Import ${importRows.length} secret${importRows.length === 1 ? "" : "s"}`
-                  : "Import secrets"}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SecretDialog
+        open={isCreateOpen}
+        onOpenChange={setIsCreateOpen}
+        replacing={replaceTarget}
+        description={createDescription}
+        saved={saved}
+        canReplace={canReplace}
+        save={save}
+        refresh={() => loadSecrets(false)}
+      />
+      <ImportSecretsDialog
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        saved={saved}
+        canReplace={canReplace}
+        save={save}
+        refresh={() => loadSecrets(false)}
+      />
 
       {/* Delete confirmation */}
       <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
@@ -680,7 +294,7 @@ export function SecretsPage({
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">{emptyDescription}</p>
             <button
               type="button"
-              onClick={openCreate}
+              onClick={() => openSecret()}
               // aria-label distinguishes this empty-state CTA from the
               // header "New secret" button for assistive tech (and tests)
               // while keeping the visible verb consistent across the page.
@@ -727,7 +341,7 @@ export function SecretsPage({
                         {canReplace && (
                           <button
                             type="button"
-                            onClick={() => openReplace(secret.name)}
+                            onClick={() => openSecret(secret.name)}
                             className="rounded-md px-2 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface-container-high"
                             aria-label={`Replace value of ${secret.name}`}
                           >

@@ -8,7 +8,11 @@ function makeApiClient(initial: Secret[] = [
   let secrets = [...initial]
   return {
     async listSecrets() { return [...secrets] },
-    async createSecret(name) { secrets = [...secrets, { name, createdAt: new Date().toISOString() }] },
+    async createSecret(name) {
+      if (secrets.some((secret) => secret.name === name)) throw new Error(`Secret "${name}" already exists`)
+      secrets = [...secrets, { name, createdAt: new Date().toISOString() }]
+    },
+    async updateSecret(name) { secrets = secrets.map((secret) => secret.name === name ? { ...secret, updatedAt: new Date().toISOString() } : secret) },
     async deleteSecret(name) { secrets = secrets.filter((secret) => secret.name !== name) },
   }
 }

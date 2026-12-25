@@ -3,11 +3,12 @@
 - `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.
 - `/css-validation` passes on the check in `@tangle-network/brand`, which is now the one copy.
   - **When you upgrade:** use `@tangle-network/ui` 12.0.49 and `@tangle-network/brand` 1.31.37 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
-- `ChangesPane` keeps a file's name in view when the pane is narrow, and cuts the folder before it instead.
+- The small network picture shows the computer, a line to each site it reached and a red cross at each site its rules stop. The large view is unchanged.
 
 ## 12.1.21
 
-- This was prepared as 12.2.0 and 12.2.1, which never reached npm. Nothing here breaks an app, so it ships as a patch.
+- This was prepared as 12.2.0, 12.2.1 and 12.2.2, which never reached npm. Nothing here breaks an app, so it ships as a patch.
+- `ChangesPane` keeps a file's name in view when the pane is narrow, and cuts the folder before it instead.
 - What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. On a run's own page, a run that failed has the sign of a failure instead, because later runs may have gone well. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
 - `WorkflowNeedLine` takes `children` for what to read before settling it, such as the draft a question is about. They stand under its sentence, and before the buttons where those go on a line of their own.
 - The bar and the dot of a run that waits have the colour of the text, where they were amber. In a run's timeline a step that waits takes its colour from `@tangle-network/ui`, which stops being amber for one that needs you from 12.0.48.

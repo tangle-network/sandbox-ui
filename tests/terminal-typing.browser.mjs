@@ -80,7 +80,7 @@ const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
   if (updating && pathname === '/terminals') {
     creates += 1
-    if (refusal) return res.writeHead(refusal.status).end(JSON.stringify({ code: refusal.code }))
+    if (refusal) return res.writeHead(refusal.status).end(JSON.stringify(refusal))
     if (unreached) return res.writeHead(creates === 1 ? 502 : 503).end()
     await new Promise((held) => setTimeout(held, CREATE_HELD_MS))
     res.writeHead(503, { 'Content-Type': 'application/json' })
@@ -535,6 +535,18 @@ refusal = { status: 404 }
 await page.getByText('This sandbox or session no longer exists.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
 await page.getByRole('button', { name: 'Retry connection' }).waitFor()
 assert.ok(creates >= 2, 'the box was asked again')
+
+// Too many requests: asked again once the wait it names is over, not before.
+refusal = { status: 429, retryAfter: 8 }
+creates = 0
+await page.evaluate(() => { window.term = undefined; show('busy') })
+await says('opens by itself in a moment')
+await pause(5000)
+assert.equal(creates, 1, 'asked again before the wait was over')
+refusal = undefined
+updating = false
+await settled(() => window.term && line() === 'box$')
+updating = true
 
 // What waiting cannot change is said at once, and not asked again.
 for (const [answer, words] of [

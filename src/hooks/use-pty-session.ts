@@ -799,7 +799,7 @@ export function usePtySession({
       if (!mountedRef.current || connectGenRef.current !== myGen) return;
       const again =
         err instanceof NotAnswering
-          ? unanswered(() => connectRef.current?.(), err.hostUpdating)
+          ? unanswered(() => connectRef.current?.(), err)
           : undefined;
       if (again !== undefined) {
         retryTimerRef.current = again;

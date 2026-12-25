@@ -15,8 +15,10 @@ import { terminalRefusal } from './refusal-words';
 export class NotAnswering extends Error {
   constructor(
     message: string,
-    /** Its host said that it is updating, which can take minutes. */
-    readonly hostUpdating = false,
+    /** Its host is updating, which can take minutes, or too much was asked at once. */
+    readonly why?: 'updating' | 'busy',
+    /** How long the refusal asks to wait, in ms. */
+    readonly afterMs?: number,
   ) {
     super(message);
   }
@@ -160,6 +162,9 @@ async function openBeside(
   return null;
 }
 
+/** The wait after too many requests when the answer names none. */
+const BUSY_FOR_MS = 10_000;
+
 /** Creates a terminal over HTTP, for a browser or path without WebSockets. */
 export async function createHttpTerminal(
   apiUrl: string,
@@ -185,8 +190,13 @@ export async function createHttpTerminal(
   if (!res.ok) {
     const refused = await res.json().catch(() => null);
     if (refused?.code === 'HOST_AGENT_RESTARTING')
-      throw new NotAnswering('The sandbox is restarting. Try again in a minute.', true);
+      throw new NotAnswering('The sandbox is restarting. Try again in a minute.', 'updating');
     const words = terminalRefusal(res.status, refused?.code);
+    if (res.status === 429) {
+      // Another origin's page may read the wait in the body, not in the header.
+      const seconds = Number(refused?.retryAfter ?? res.headers.get('Retry-After'));
+      throw new NotAnswering(words, 'busy', seconds > 0 ? seconds * 1000 : BUSY_FOR_MS);
+    }
     throw mayAnswerLater(res.status, refused?.code) ? new NotAnswering(words) : new Error(words);
   }
   const body = await res.json();

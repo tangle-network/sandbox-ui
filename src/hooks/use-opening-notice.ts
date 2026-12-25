@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { NotAnswering } from './pty-connection';
 
 /** How long a terminal may take to open before the person is told why. */
 const SLOW_OPEN_MS = 3000;
@@ -7,6 +8,12 @@ const AGAIN_AFTER_MS = 2000;
 /** For this long: past a planned restart, or the whole of an update its host announced. */
 const UNANSWERED_FOR_MS = 2 * 60_000;
 const UPDATING_FOR_MS = 10 * 60_000;
+
+const WAITING = {
+  silent: 'Reconnecting. The sandbox is not answering yet.',
+  busy: 'Too much was opened at once. This terminal opens by itself in a moment.',
+  updating: 'The sandbox’s host is updating. This terminal opens when it is back.',
+};
 
 /** What a terminal that is still opening tells the person, until it opened or failed (`over`). */
 export function useOpeningNotice(over: boolean) {
@@ -35,20 +42,17 @@ export function useOpeningNotice(over: boolean) {
     return false;
   }, [clear]);
   /** Says so and gives the timer that opens again; undefined once it took too long. */
-  const unanswered = useCallback((open: () => void, hostUpdating: boolean) => {
+  const unanswered = useCallback((open: () => void, { why, afterMs = AGAIN_AFTER_MS }: NotAnswering) => {
     clearTimeout(timer.current);
     since.current ??= performance.now();
     const waited = performance.now() - since.current;
-    if (waited > (hostUpdating ? UPDATING_FOR_MS : UNANSWERED_FOR_MS)) return undefined;
-    setWaiting(
-      hostUpdating
-        ? 'The sandbox’s host is updating. This terminal opens when it is back.'
-        : 'Reconnecting. The sandbox is not answering yet.',
-    );
+    const left = (why === 'updating' ? UPDATING_FOR_MS : UNANSWERED_FOR_MS) - waited;
+    if (left <= 0) return undefined;
+    setWaiting(WAITING[why ?? 'silent']);
     return setTimeout(() => {
       again.current = true;
       open();
-    }, AGAIN_AFTER_MS);
+    }, Math.min(afterMs, left));
   }, []);
 
   useEffect(() => {

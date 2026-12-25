@@ -14,9 +14,15 @@
 - A workflow run that ended with a runtime's code, such as "all-children-down", says what it means. The code itself stays in the run's details, under "Recorded as".
 - Code and diffs use the Brand code colors on every surface. A diff follows the page's light or dark theme when the host does not set one.
 
+## 12.1.16
+
+- `StartupScriptsPage` lists the scripts plainly, in the order they run. Each one says which new sandboxes run it, which secrets it reads and which of those are not saved, and has a switch, Edit and Delete. A change that fails says so on its row. No props changed.
+
 ## 12.1.15
 
 - `NetworkWall` shows its buttons, its mode and its host field at the size of its rows. They were smaller.
+- Writing a startup script is one form in `StartupScriptsPage`. It used to start with a page of choices, and two of the five ready-made scripts were wrong: one failed until its repository was changed, which stops every new sandbox from starting, and one installed an agent that is already there. There are three now, and the first cannot be saved with its sample repository.
+- The form keeps a script when the page behind it is clicked. It shows a chosen secret that is not saved, and says the script runs without it. The time limit goes up to 600 seconds, which is what the API takes, and can be typed digit by digit.
 
 ## 12.1.14
 

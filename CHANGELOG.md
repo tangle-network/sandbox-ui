@@ -8,6 +8,7 @@ What people see:
 - On a phone, Copy file, Download and Full screen are under one More button, so the file's name has room.
 - On a wide screen, long lines are no longer wrapped at first. The wrap button is in the file's bar, and the browser remembers the choice.
 - In `CodeView` and `DiffView`, a line over 16,384 characters ends in a "…" button that shows the rest, and a file with many long lines has no colours. Both keep the page from stopping while it opens such a file.
+- On a small agent card in a run's graph, the model's logo is drawn whole. The card cut its edges off.
 
 What to change in an app:
 
@@ -19,6 +20,10 @@ What to change in an app:
 - `WorkspaceFilesPane` is gone. Use `FileBrowser`: `readers` draws a kind of file your way, `actions` holds your buttons, `marks` says what happened to each file, and `names` gives a folder a name to read.
 - The `/vault-tree` entry is gone, with `VaultTree`, `fileTreeFromPaths` and `filterFileNodes`. Use `FileBrowserTree`, which takes paths and needs no nodes. It fills its container and scrolls by itself. In a container without a height it shows its rows up to 480 px. `onExpanded` says which folders are open; the rows are in a shadow root, so a page can no longer find them with `querySelector`.
 - `ToolStep`, from `/run/record`, is gone. Use `AgentTimeline` or `AgentTimelineStep` from `@tangle-network/ui/chat/agent-timeline`.
+
+## 12.1.24
+
+- `TerminalView` draws letters ahead of the box over the end of a row too, and takes them back over it. A long command used to wait for the network at each wrap. On the terminal's last row the letters after the wrap still wait for one round trip, since the screen has to move up first.
 
 ## 12.1.23
 

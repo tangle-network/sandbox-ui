@@ -189,9 +189,17 @@ await page.evaluate(() => {
   }, true)
   window.seen = new Map()
   // The line as last painted: the buffer can be a frame ahead of the screen.
-  let painted = '', shownLine = '', since = 0, frames = 0
+  let painted = '', startsAt = 0, shownLine = '', since = 0, frames = 0
   const first = term
-  first.onRender(() => { if (term === first) painted = line() })
+  // The whole line at the cursor, over every row it wraps to.
+  const whole = () => {
+    const { active } = term.buffer, at = active.baseY + active.cursorY
+    startsAt = at
+    while (active.getLine(startsAt)?.isWrapped) startsAt -= 1
+    return Array.from({ length: at - startsAt + 1 }, (_, row) => active.getLine(startsAt + row)?.translateToString(false) ?? '').join('').trimEnd()
+  }
+  window.wholeLine = whole
+  first.onRender(() => { if (term === first) painted = whole() })
   requestAnimationFrame(async function sample() {
     await new Promise((after) => setTimeout(after))
     requestAnimationFrame(sample)
@@ -199,15 +207,16 @@ await page.evaluate(() => {
     drawn += ahead?.textContent ?? ''
     const cells = [...painted]
     for (const { style, textContent } of ahead?.children ?? []) {
-      const col = Math.round(parseFloat(style.left) / parseFloat(style.width))
+      const row = Math.round(parseFloat(style.top) / parseFloat(style.height)) + term.buffer.active.viewportY - startsAt
+      const col = Math.round(parseFloat(style.left) / parseFloat(style.width)) + row * term.cols
       while (cells.length < col) cells.push(' ')
       cells[col] = textContent
     }
-    const whole = cells.join('').trimEnd()
-    if (whole !== shownLine) [since, frames] = [performance.now(), 0]
-    shownLine = whole
+    const now = cells.join('').trimEnd()
+    if (now !== shownLine) [since, frames] = [performance.now(), 0]
+    shownLine = now
     // One frame can last 80 ms on a loaded machine; nothing stood still until a third shows it.
-    if (++frames >= 3) seen.set(whole, Math.max(seen.get(whole) ?? 0, performance.now() - since))
+    if (++frames >= 3) seen.set(now, Math.max(seen.get(now) ?? 0, performance.now() - since))
   })
 })
 const pause = (ms) => page.waitForTimeout(ms)
@@ -281,6 +290,45 @@ for (let turn = 0; turn < 6; turn += 1) {
   await page.keyboard.press('Control+u')
   await pause(LINK_MS * 4)
 }
+await page.keyboard.type('echo the quick brown fox jumps over the lazy dXYog')
+await pause(LINK_MS * 4)
+
+// A command longer than the terminal is wide goes on in the next row, and so do
+// the letters drawn ahead, there and back over the edge.
+await page.keyboard.press('Control+u'); await page.keyboard.press('Control+k'); await page.keyboard.press('Control+l')
+await pause(LINK_MS * 4)
+const cols = await page.evaluate(() => term.cols)
+const long = `echo ${'over the edge '.repeat(20)}`.slice(0, cols + 6)
+await page.keyboard.type(long.slice(0, cols - 16))
+await pause(LINK_MS * 6)
+const overEdge = async (keys) => {
+  await page.evaluate(() => { keys.length = 0 })
+  const wrong = await wrongLines([...long.slice(0, cols - 16), ...keys], async () => {
+    for (const key of keys) await page.keyboard.press(key === '\b' ? 'Backspace' : key === ' ' ? 'Space' : key, { delay: 70 })
+    await pause(LINK_MS * 6)
+  })
+  assert.deepEqual(wrong, [], 'only what the keys make is drawn over the edge')
+  return (await page.evaluate(() => keys.map((key) => key.shown))).map(Math.round)
+}
+const edge = await overEdge([...long.slice(cols - 16), ...'\b'.repeat(12), ...long.slice(cols - 6)])
+await page.screenshot({ path: join(output, 'over-the-edge.png') })
+results.overTheEdgeMs = { max: Math.max(...edge), waited: edge.filter((ms) => ms >= LINK_MS * 2).length, of: edge.length }
+assert.ok(results.overTheEdgeMs.waited <= 1, `letters at the edge wait for the box: ${edge}`)
+assert.equal(await page.evaluate(() => wholeLine()), `box$ ${long}`)
+assert.equal(await page.locator('.xterm-local-echo').textContent(), '')
+
+// On the last row there is no row to draw in until the box scrolls: those letters
+// wait for one round trip, and none is lost or drawn elsewhere.
+await page.keyboard.press('Control+u'); await page.keyboard.type('seq 60')
+await page.keyboard.press('Enter')
+await settled(() => /\n60\n/.test(screenText()) && line() === 'box$')
+await page.keyboard.type(long.slice(0, cols - 16))
+await pause(LINK_MS * 6)
+const last = await overEdge([...long.slice(cols - 16)])
+results.overTheLastRowMs = { max: Math.max(...last), waited: last.filter((ms) => ms >= LINK_MS * 2).length, of: last.length }
+assert.equal(await page.evaluate(() => wholeLine()), `box$ ${long}`)
+await page.keyboard.press('Control+u'); await page.keyboard.press('Control+l')
+await pause(LINK_MS * 4)
 await page.keyboard.type('echo the quick brown fox jumps over the lazy dXYog')
 await pause(LINK_MS * 4)
 

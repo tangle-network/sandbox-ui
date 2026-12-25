@@ -144,6 +144,26 @@ describe("WorkflowTable", () => {
       "No workflow matches “invoice”.",
     );
   });
+
+  it("puts one just made first, before it ever ran", () => {
+    const many = Array.from({ length: 20 }, (_, index) => ({
+      ...fine,
+      id: `w${index}`,
+      name: `report-${index}`,
+    }));
+    const never = { ...fine, lastRun: null };
+    render(
+      table([
+        ...many,
+        { ...never, id: "old", name: "never-used", createdAt: at(9_000) },
+        { ...never, id: "new", name: "just-made", createdAt: at(1) },
+      ]),
+    );
+    expect(screen.getAllByRole("listitem")[0]).toBe(row("just-made"));
+    expect(
+      screen.queryByRole("link", { name: "never-used" }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe("explainWorkflowError", () => {

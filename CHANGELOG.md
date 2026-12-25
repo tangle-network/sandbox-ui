@@ -21,6 +21,10 @@ What to change in an app:
 - The `/vault-tree` entry is gone, with `VaultTree`, `fileTreeFromPaths` and `filterFileNodes`. Use `FileBrowserTree`, which takes paths and needs no nodes. It fills its container and scrolls by itself. In a container without a height it shows its rows up to 480 px. `onExpanded` says which folders are open; the rows are in a shadow root, so a page can no longer find them with `querySelector`.
 - `ToolStep`, from `/run/record`, is gone. Use `AgentTimeline` or `AgentTimelineStep` from `@tangle-network/ui/chat/agent-timeline`.
 
+## 12.1.25
+
+- `WorkflowTable` puts a workflow that was just made at the top, before it ever ran. It used to come last, which hid it behind "Show all" in a list of more than twelve. The table reads `createdAt`, which the platform's list already sends; a row without it stays last.
+
 ## 12.1.24
 
 - `TerminalView` draws letters ahead of the box over the end of a row too, and takes them back over it. A long command used to wait for the network at each wrap. On the terminal's last row the letters after the wrap still wait for one round trip, since the screen has to move up first.

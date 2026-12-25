@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { NO_CONVERSATION } from './agent-conversation'
 import { delegatedRequest } from './record/prompt-text.js'
 import { Clamped } from './clamped-text'
 import { RecordedText } from './record/recorded-result.js'
@@ -65,7 +66,7 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
   return {
     status: inventory.error ? <p className="px-3 py-2 text-sm text-muted-foreground" role="alert">Conversation inspection unavailable: {inventory.error}</p>
       : !unavailable && (!fileView || fileView.open) ? fileNotice : undefined,
-    transcriptNote: metadata?.coverage?.status === 'missing' ? 'This worker did not record a transcript.' : undefined,
+    transcriptNote: metadata?.coverage?.status === 'missing' ? NO_CONVERSATION : undefined,
     context: partial || context.length > 0 ? <div className="space-y-3 py-2 text-sm">
       {partial && <p className="m-0 text-muted-foreground">Only part of this conversation was recorded.</p>}
       {context.map(({ at, event: { provenance, text = '' } }, index) => {

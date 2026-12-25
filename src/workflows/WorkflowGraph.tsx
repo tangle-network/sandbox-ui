@@ -1500,8 +1500,21 @@ function ParallelFrames({ frames }: { frames: readonly WfGroupFrame[] }) {
             height: frame.height,
             zIndex: -1,
           }}
+        />
+      ))}
+      {/* Over the lines, unlike the frame: one that enters a lane under the words
+          passes behind them. At the right end, where a tile keeps its name beside
+          it, the corner above that name has no line to cross. */}
+      {frames.map((frame) => (
+        <div
+          key={frame.id}
+          className="pointer-events-none absolute flex justify-end px-1.5 pt-0.5"
+          style={{
+            transform: `translate(${frame.x}px, ${frame.y}px)`,
+            width: frame.width,
+          }}
         >
-          <span className="absolute top-1 left-2.5 font-medium text-[11px] text-primary/80 uppercase tracking-wide">
+          <span className="rounded bg-card px-1 font-medium text-primary text-xs">
             {parallelCaption(frame)}
           </span>
         </div>

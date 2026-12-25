@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { ExpandedToolDetail } from '@tangle-network/ui/run'
 import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
-import { AgentConversationView, NewOutputPill, RecordingStatus, useAgentConversation } from './agent-conversation'
+import { AgentConversationView, NewOutputPill, NOT_LOADED, RecordingStatus, useAgentConversation } from './agent-conversation'
 import { replyLabel, type AgentTranscriptEntry } from './agent-stream'
 import type { LiveRunTransport } from './live'
 import { RecordedText } from './record/recorded-result'
@@ -14,6 +14,8 @@ type Props = {
   url: string
   transport?: LiveRunTransport
   silent?: string
+  /** The agent has stopped, so a stream that does not answer is not coming back. */
+  settled?: boolean
   call?: string
   onCall?: (position?: string) => void
   onData?: () => void
@@ -24,8 +26,8 @@ function position(entry: Call) {
   return Number.isSafeInteger(entry.seq) && Number.isFinite(new Date(entry.at).getTime()) ? `${entry.seq}.${entry.at}` : undefined
 }
 
-export function Conversation({ url, transport, silent, call, onCall, onData }: Props) {
-  const conversation = useAgentConversation(url + '/stream', transport?.openEventSource, { silent })
+export function Conversation({ url, transport, silent, settled, call, onCall, onData }: Props) {
+  const conversation = useAgentConversation(url + '/stream', transport?.openEventSource, { silent, settled })
   const calls = useMemo(() => conversation.shown.filter((entry): entry is Call => entry.kind === 'tool' && !!position(entry)), [conversation.shown])
   const indices = useMemo(() => new Map(calls.map((entry, index) => [entry.id, index])), [calls])
   const selected = call ? calls.findIndex(entry => position(entry) === call) : -1
@@ -108,7 +110,7 @@ export function Conversation({ url, transport, silent, call, onCall, onData }: P
           <RecordedText title="Original result" raw={entry.call.output} />}
       </div> : conversation.ended
         ? <p role="alert">This call is missing from the recorded conversation.</p>
-        : <p role="status">{conversation.stream.error ? 'Reconnecting…' : 'Loading the recorded call…'}</p>}
+        : <p role="status">{!conversation.stream.error ? 'Loading the recorded call…' : settled ? NOT_LOADED : 'Reconnecting…'}</p>}
     </div>}
   </div>
 }

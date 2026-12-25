@@ -148,7 +148,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
         </section>}
       </StepResult>}
       {selected === 'Files' && (inspection.files ?? <StepFiles step={step} selected={file} select={id => select('Files', id)} api={api} fetcher={transport?.fetch} />)}
-      {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote}
+      {selected === 'Conversation' && <Conversation url={agentUrl} transport={transport} silent={inspection.transcriptNote} settled={!step.active}
         call={call} onData={() => select('Data')} onCall={position => navigate({ step: step.id, tab: 'Conversation', file, call: position })} />}
       {selected === 'Context' && <div className="wr-result">{inspection.context}</div>}
       {selected === 'Log' && <section className="wr-result">{check?.truncated && <p>Showing the end of the log.</p>}<pre className="wr-plain">{check?.tail}</pre></section>}
@@ -233,7 +233,7 @@ function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, cho
     </header>
     {supervisor && inspection.status}
     <div className="wr-view" key={String(supervisor)} tabIndex={0}>
-      {supervisor ? <Conversation url={url} transport={transport} silent={inspection.transcriptNote} /> : <div className="wr-result">
+      {supervisor ? <Conversation url={url} transport={transport} silent={inspection.transcriptNote} settled={!isOpen(run.status)} /> : <div className="wr-result">
         <Timing {...{ lanes, choose }} />
         <RunNotes {...{ run, partialHistory, steps, choose }} />
         {run.task && run.task !== run.id && <section>
@@ -306,7 +306,7 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
     if (focused && root.contains(focused) && !focused.closest('[inert]')) return
     root.querySelector<HTMLElement>('.wr-inspector:not([inert]) > .wr-view')?.focus({ preventScroll: true })
   }, [mode])
-  return <div className="wr-frame" ref={frame} onKeyDown={event => {
+  return <div className="wr-frame" data-plain={heading ? undefined : ''} ref={frame} onKeyDown={event => {
     if (event.key !== 'Escape' || event.defaultPrevented || mode === 'step' || event.currentTarget.querySelector('.wr-map [data-fullscreen]')) return
     if (details) closeDetails()
     else show('step')

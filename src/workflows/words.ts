@@ -3,6 +3,7 @@
  * why it failed. The shapes are structural, so the platform's own rows fit
  * without a mapping.
  */
+import { runStatus, statusMeta } from "@tangle-network/ui/run/status-meta";
 import { describeCron } from "./cron";
 import { humanizeIdentifier } from "./naming";
 import { providerLabel } from "./provider-label";
@@ -250,31 +251,16 @@ export interface WorkflowRunFacts {
 /** How a run looks: over well, over badly, waiting, at work, or stopped. */
 export type WorkflowRunLook = "done" | "failed" | "waiting" | "working" | "stopped";
 
-const RUN_LOOK: Readonly<Record<string, WorkflowRunLook>> = {
-  succeeded: "done",
-  failed: "failed",
-  waiting: "waiting",
-  running: "working",
-  queued: "working",
-  cancelled: "stopped",
-};
-
 export function workflowRunLook(status: string): WorkflowRunLook {
-  return RUN_LOOK[status] ?? "stopped";
+  const state = runStatus(status);
+  if (state === "running") return "working";
+  if (state === "needs-you") return "waiting";
+  return state === "done" || state === "failed" || state === "waiting" ? state : "stopped";
 }
 
-const RUN_WORDS: Readonly<Record<string, string>> = {
-  succeeded: "Finished",
-  failed: "Failed",
-  // For a time, an event, another workflow or a person: only its question says which.
-  waiting: "Waiting",
-  running: "Running",
-  queued: "Waiting to start",
-  cancelled: "Cancelled",
-};
-
+/** The word every surface uses for the state. A waiting run waits for its start, a time, an event or a person. */
 export function workflowRunWord(status: string): string {
-  return RUN_WORDS[status] ?? humanizeIdentifier(status);
+  return statusMeta(status).label;
 }
 
 /** How long a run worked, or has worked so far. Null before it starts, and when nothing recorded it. */
@@ -322,7 +308,7 @@ const ENDINGS: Readonly<Record<string, string>> = {
   "deadline-exceeded": "It ran out of time before it finished.",
   stopped: "It was stopped before it finished.",
   aborted: "It was stopped before it finished.",
-  cancelled: "It was cancelled before it finished.",
+  cancelled: "It was stopped before it finished.",
 };
 
 /** What stopped the last agent, by the code its runtime reports. */
@@ -353,7 +339,7 @@ const MESSAGES: readonly (readonly [RegExp, string])[] = [
     "Our server stopped partway through. The run was not repeated, so nothing was done twice.",
   ],
   [/^decision timed out\b.*$/is, "Nobody answered its question in time."],
-  [/^(run cancelled|cancelled by the owner)$/i, "It was cancelled."],
+  [/^(run cancelled|cancelled by the owner)$/i, "It was stopped."],
   [
     /^CYCLE_BUDGET_EXCEEDED\b.*$/s,
     "It went around the same steps too many times and was stopped.",

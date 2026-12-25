@@ -1,4 +1,4 @@
-import { isOpen, runStatus } from '@tangle-network/ui/run/status-meta'
+import { isOpen, runStatus, statusMeta } from '@tangle-network/ui/run/status-meta'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FlowSpan, FlowTrace } from '@tangle-network/charts'
 import { TraceWorkspace } from './trace-workspace'
@@ -99,7 +99,7 @@ function LiveRunView({ api, transport, workflowTitle, linkSteps = false, heading
   const activity = useMemo(() => new Map(run?.workers.map(worker => [worker.id, liveActivity(worker.liveTail)])), [run])
   const detail = useCallback((id: string) => { const receipt = receiptIndex.get(id)?.materialization; return [(receipt?.model?.status === 'known' ? receipt.model.id : undefined), receipt?.backend].filter(Boolean).join(' · ') || undefined }, [receiptIndex])
   const outcome = run?.outcome
-  const outcomeText = outcome ? outcome.kind === 'winner' ? 'Winner' : `${outcome.kind === 'no-winner' ? 'No winner' : 'Failed'}: ${outcome.reason}` : undefined
+  const outcomeText = outcome && statusMeta(outcome.kind).label + (outcome.kind === 'winner' ? '' : ': ' + outcome.reason)
   const startedAt = run ? Math.min(...[run.startedAt, ...run.workers.map((worker) => worker.startedAt)].flatMap((value) => value && Number.isFinite(Date.parse(value)) ? [Date.parse(value)] : [])) : undefined
   const trace = useMemo((): FlowTrace => {
     const at = active?.snapshot.generatedAt ?? Date.now()

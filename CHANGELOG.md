@@ -1,3 +1,8 @@
+## 13.0.4
+
+- A run and its steps are named with the same words, signs and colors everywhere: Running, Waiting, Needs you, Done, Failed, Stopped. `LiveRun` said Cancelled and Queued. `WorkflowTable`, `describeWorkflowRun` and `workflowRunWord` said Cancelled, Finished and Waiting to start.
+- In `LiveRun`, a step that has not begun reads Waiting, in the graph too, where it read Needs you. The sign beside a step is read aloud with that step's own words instead of Unknown.
+
 ## 13.0.2
 
 - `NetworkWall` names its modes Open, Only these hosts and None. They were Open, Strict and Blocked.

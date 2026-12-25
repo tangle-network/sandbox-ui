@@ -1,4 +1,4 @@
-import { isOpen, runStatus } from '@tangle-network/ui/run/status-meta'
+import { isOpen, runStatus, statusMeta } from '@tangle-network/ui/run/status-meta'
 import { parsePatch } from 'diff'
 import type { Snapshot } from './wire'
 
@@ -106,8 +106,7 @@ export function workflowSteps(run: Supervisor & RunEvidence) {
     return [{
       id, worker, check, sources, label,
       status: skipped || (unfinished && status !== 'failed') ? 'unknown' as const : status,
-      statusLabel: status === 'failed' ? 'Failed' : unfinished ? 'No final result'
-        : skipped ? 'Not run' : workflowLabel(worker.status),
+      statusLabel: skipped ? 'Not run' : unfinished && status !== 'failed' ? 'No final result' : statusMeta(status).label,
       active: open && !unfinished, unfinished, skipped,
       files: check?.outputs?.files ?? [], value, patch: patchSummary(value), suites: suites(value), changes: changes(value),
       delegatedBy: !route && worker.parent && workers.has(worker.parent) && worker.parent !== id ? worker.parent : undefined,

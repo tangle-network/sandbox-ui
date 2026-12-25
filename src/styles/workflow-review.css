@@ -52,9 +52,8 @@
 .wr-notes-link button:hover { text-decoration: underline; text-underline-offset: .1875rem; }
 .wr-attributes > summary { color: var(--wr-muted); font-weight: 500; font-size: var(--wr-text-md); padding: .5rem 0; }
 .wr-attributes > summary:hover { color: var(--wr-fg); }
-.wr-root :where(.wr-status,.wr-point)[data-status="done"], .wr-verdict[data-ok="true"], .wr-stat b:first-child { color: var(--surface-success-text); }
-.wr-root :where(.wr-status,.wr-point)[data-status="failed"], .wr-verdict[data-ok="false"], .wr-stat b:last-child { color: var(--surface-danger-text); }
-.wr-root :where(.wr-status,.wr-point)[data-status="running"] { color: var(--accent-text); }
+.wr-verdict[data-ok="true"], .wr-stat b:first-child { color: var(--surface-success-text); }
+.wr-verdict[data-ok="false"], .wr-stat b:last-child { color: var(--surface-danger-text); }
 .wr-root :is(.wr-meta,.wr-actions,.wr-compact,.wr-parents,.wr-step-heading,.wr-title,.wr-files,.wr-comparison,.wr-suites) svg { width: 1rem; height: 1rem; flex: none; stroke-width: 1.85; }
 .wr-actions > button, .wr-title :is(button,a), .wr-parents button, .wr-step-heading > button {
   display: inline-flex; gap: .45rem; align-items: center; justify-content: center;

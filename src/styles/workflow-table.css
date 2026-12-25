@@ -204,6 +204,10 @@
   min-width: 0;
   padding-left: 27px;
 }
+/* A draft keeps lines worth reading, so long answers go under it. */
+.wft-say[data-reading] {
+  flex-basis: min(100%, 580px);
+}
 .wft-say > p {
   margin: 0;
   text-wrap: pretty;

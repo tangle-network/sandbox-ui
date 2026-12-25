@@ -448,7 +448,7 @@ export function WorkflowNeedLine({
       : null;
   return (
     <div className="wft-need">
-      <div className="wft-say">
+      <div className="wft-say" data-reading={children ? "" : undefined}>
         <RunStatusIcon
           status={need.kind === "failed" && !runHref ? "failed" : "needs-you"}
           size={18}

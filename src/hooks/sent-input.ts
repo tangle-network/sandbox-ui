@@ -19,7 +19,8 @@ const LONGEST_SILENT_MS = 60_000;
  * What was typed and the box has not confirmed. A connection can lose what it
  * was given, or stall without closing, and neither end is told. So each batch
  * has a key, stays here until the box says it has it, and is sent again, in
- * order, over the next connection. The box types one key once.
+ * order, over the next connection. The box types one key once, and none before
+ * the one it comes `after`.
  */
 export class SentInput {
   private readonly batches = new Map<string, InputBatch>();
@@ -27,6 +28,8 @@ export class SentInput {
   private count = 0;
   private patience = SILENT_MS;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The oldest batch when the box last asked for what is missing. */
+  private askedFor: string | undefined;
 
   constructor(private readonly onSilent: () => void) {}
 
@@ -52,15 +55,29 @@ export class SentInput {
   }
 
   send(ws: WebSocket, batch: InputBatch): void {
-    write(ws, this.add(batch));
+    const [after] = [...this.batches.keys()].slice(-1);
+    write(ws, this.add(batch), after);
     this.watch();
   }
 
   /** The same shell answers on this connection: it gets all of them, in order. */
   sendAgain(ws: WebSocket): void {
-    for (const [key, { data }] of this.batches) write(ws, { key, data });
+    let after: string | undefined;
+    for (const [key, { data }] of this.batches) {
+      write(ws, { key, data }, after);
+      after = key;
+    }
+    this.askedFor = undefined;
     this.stopWatching();
     this.watch();
+  }
+
+  /** The box is missing one. Every batch behind it says so, and one answer is enough. */
+  resend(ws: WebSocket): void {
+    const oldest = this.first?.key;
+    if (!oldest || oldest === this.askedFor) return;
+    this.sendAgain(ws);
+    this.askedFor = oldest;
   }
 
   received(key: string): void {
@@ -100,9 +117,9 @@ export class SentInput {
   }
 }
 
-function write(ws: WebSocket, { key, data }: { key: string; data: string }): void {
+function write(ws: WebSocket, { key, data }: { key: string; data: string }, after: string | undefined): void {
   try {
-    ws.send(JSON.stringify({ type: 'input', data, idempotencyKey: key }));
+    ws.send(JSON.stringify({ type: 'input', data, idempotencyKey: key, after }));
   } catch {
     // The socket closed first. The batch waits for the next one.
   }

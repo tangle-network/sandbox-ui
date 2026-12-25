@@ -238,7 +238,9 @@ export function initFrame({
 type Frame =
   /** `receipts`: the box confirms each input that carries a key. */
   | { type: 'ready'; restored: boolean; receipts: boolean }
-  | { type: 'received'; key: string }
+  | { type: 'received'; key: string; lost: boolean }
+  /** Something typed did not reach the box, which waits for it. */
+  | { type: 'resend' }
   | { type: 'output'; text: string }
   | { type: 'error' | 'broken'; message: string }
   /** `none`: token renewals and recording frames belong to the platform. */
@@ -255,12 +257,14 @@ export function readFrame(data: string | ArrayBuffer): Frame {
   }
   if (frame === null || typeof frame !== 'object' || Array.isArray(frame))
     return { type: 'output', text: data };
-  const { type, message, data: bytes, restored, receipts, idempotencyKey } = frame as Record<string, unknown>;
+  const { type, message, data: bytes, restored, receipts, idempotencyKey, lost } = frame as Record<string, unknown>;
   switch (type) {
     case 'ready':
       return { type, restored: restored === true, receipts: receipts === true };
     case 'received':
-      return { type, key: String(idempotencyKey) };
+      return { type, key: String(idempotencyKey), lost: lost === true };
+    case 'resend':
+      return { type };
     case 'error':
       return { type, message: typeof message === 'string' ? message : 'Terminal WebSocket error' };
     case 'exit':

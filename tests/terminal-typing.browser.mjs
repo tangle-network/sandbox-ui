@@ -81,11 +81,17 @@ let httpOnly = false
 /** How many inputs were turned away, and the one before was. */
 let turnedAway = 0
 let turnAway = false
+/** A box from before 25 December 2026: it knows no keys, and answers no input. */
+let older = false
+/** How many inputs get lost on the way over a connection that stays open. */
+let swallow = 0
 /** A key is typed once, whichever way and however often it comes. */
-const typeOnce = (mine, { data, idempotencyKey, cols, rows }) => {
-  if (idempotencyKey && mine.keys.has(idempotencyKey)) return
+const typeOnce = (mine, { data, idempotencyKey, after, cols, rows }) => {
+  if (idempotencyKey && mine.keys.has(idempotencyKey)) return true
+  if (after && !mine.keys.has(after)) return false
   if (idempotencyKey) mine.keys.add(idempotencyKey)
   mine.shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
+  return true
 }
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
@@ -184,7 +190,7 @@ const sockets = new WebSocketServer({
       return later(() => socket.send(JSON.stringify({ type: 'error', message: 'not yours' })))
     }
     mine = known ?? startShell(id, send, pathname.startsWith('/terminals/'))
-    later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known), receipts: true })))
+    later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known), ...(older ? {} : { receipts: true }) })))
     if (!known) return void shells.push(pathname)
     known.history.forEach(send)
     known.send = send
@@ -192,12 +198,14 @@ const sockets = new WebSocketServer({
   if (searchParams.has('defaultShell')) start()
   socket.on('message', (raw) => {
     const { type, ...frame } = JSON.parse(raw)
+    if (type === 'input' && swallow > 0) return void (swallow -= 1)
     later(() => {
       if (!mine && type !== 'init') return socket.close(1008, 'init required')
       if (!mine) start()
       else if (type === 'init') return
-      typeOnce(mine, frame)
       const { idempotencyKey } = frame
+      if (older) assert.deepEqual([idempotencyKey, frame.after], [undefined, undefined])
+      if (!typeOnce(mine, frame)) return later(() => socket.send(JSON.stringify({ type: 'resend' })))
       if (idempotencyKey) later(() => socket.send(JSON.stringify({ type: 'received', idempotencyKey })))
     })
   })
@@ -530,7 +538,8 @@ assert.ok(results.stalledLineArrivedMs < 8000, `arrived after ${results.stalledL
 assert.equal((await page.evaluate(() => screenText())).split('\nstalled').length, 2, 'the line ran once')
 
 // 2,000 characters at a person's speed, then as one paste, through a connection
-// that drops, one that stalls and a box that takes none for a while. The shell
+// that drops, one that stalls, one that loses eight keys and goes on, and a box
+// that takes none for a while. The shell
 // must have exactly what was typed: nothing missing, nothing twice, in order.
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 .,;:(){}[]=+-_'
 const text = (salt) => Array.from({ length: 25 }, (_, row) => `${Array.from({ length: 79 }, (_, col) => LETTERS[(row * 31 + col * 7 + salt * 13 + ((row * col) % 11)) % LETTERS.length]).join('')}\n`).join('')
@@ -552,6 +561,7 @@ const typed = text(1)
 const trouble = new Map([
   [300, drop],
   [700, () => { updating = true; drop(); setTimeout(() => { updating = false }, 3000) }],
+  [1000, () => { swallow = 8 }],
   [1200, stall],
   [1600, () => page.evaluate(() => { for (const socket of opened) socket.close() })],
 ])
@@ -569,6 +579,18 @@ await arrived('pasted.txt', pasted)
 results.exactly = { typed: typed.length, pasted: pasted.length, connections: connections.length - dialsBefore }
 assert.ok(results.exactly.connections >= 5)
 assert.equal(await page.getByRole('alert').count(), 0, 'nothing was lost, and nothing says so')
+
+// An older box is typed into as before: at once, with no answer to wait for.
+older = true
+await page.evaluate(() => { window.term = undefined; show('older') })
+await settled(() => window.term && line() === 'box$')
+const olderDials = connections.length
+await type('echo from-before')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\nfrom-before') && line() === 'box$')
+await pause(6000)
+assert.equal(connections.length, olderDials, 'silence from an older box is no fault')
+older = false
 
 // Before its token expires a connection is replaced, and nothing shows it.
 await page.evaluate(() => { window.lasts = 302_500 })

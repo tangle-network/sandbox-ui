@@ -522,8 +522,14 @@ export function usePtySession({
             settle(false);
             return;
           case 'received':
-            sent.received(frame.key);
+            if (frame.lost) {
+              sent.lose(frame.key, new Error('The terminal did not take this input'));
+              setInputLost(true);
+            } else sent.received(frame.key);
             ensureDrainRunningRef.current?.();
+            return;
+          case 'resend':
+            sent.resend(ws);
             return;
           case 'exit':
             transportReadyRef.current = false;

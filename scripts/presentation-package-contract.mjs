@@ -44,9 +44,9 @@ async function loadPreviewStyles(page, port, emittedStyles) {
   }
 }
 
-export function presentationConsumerSpecs(manifest, uiVersion = manifest.devDependencies["@tangle-network/ui"]) {
+export function presentationConsumerSpecs(manifest) {
   return [
-    `@tangle-network/ui@${uiVersion}`,
+    `@tangle-network/ui@${manifest.devDependencies["@tangle-network/ui"]}`,
     `@tangle-network/brand@${peerFloor(manifest.peerDependencies["@tangle-network/brand"])}`,
     `tailwindcss@${peerFloor(manifest.devDependencies.tailwindcss)}`,
     `@types/react@${manifest.devDependencies["@types/react"]}`,
@@ -445,7 +445,7 @@ function assertEntryUtilities({ consumerDir, css }) {
   const markers = [
     // sandbox-ui's own components.
     { owner: "@tangle-network/sandbox-ui", candidate: "w-[268px]", selector: ".w-\\[268px\\]" },
-    // The shared work reader writes this measure on both supported UI majors.
+    // The shared work reader writes this measure.
     { owner: "@tangle-network/ui", candidate: "max-w-[72ch]", selector: ".max-w-\\[72ch\\]" },
   ];
   for (const { owner, candidate, selector } of markers) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { refusal } from '../lib/refusal'
 
 /** Initial delay for a document marked stale (X-Workspace-Stale), growing by half up to a one-minute ceiling. */
 const STALE_RETRY_MS = 2_500
@@ -60,13 +61,7 @@ export function useDocument<T>(url: string | null, poll?: number, keepPrevious =
         }
         if (!response.ok) {
           dropped = 0
-          let reason = `HTTP ${response.status}`
-          try {
-            const body = await response.json()
-            if (body && typeof body === 'object' && typeof body.reason === 'string') reason = body.reason
-          } catch {
-            /* the status is the reason */
-          }
+          const reason = await refusal(response)
           if (!alive) return
           const refused = [401, 403, 404].includes(response.status)
           if (refused) etag.current = null

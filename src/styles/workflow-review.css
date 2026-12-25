@@ -326,7 +326,7 @@
 .wr-frame[data-plain] { --wr-text-xs: .9375rem; --wr-text-sm: .9375rem; --wr-text-md: .9375rem; --transcript-font-size: .9375rem; }
 .wr-frame[data-plain] :is(.wr-inspector nav button > span, .wr-open-call span, .wr-compact small) { font-size: .9375rem; }
 /* The shared parts inside a step (a conversation, its tools) take that size too. */
-.wr-frame[data-plain] .wr-inspector :is(.text-xs, .text-sm, [data-record-tool-summary]) { font-size: .9375rem; }
+.wr-frame[data-plain] .wr-inspector :is(.text-xs, .text-sm) { font-size: .9375rem; }
 .wr-frame[data-plain] > .wr-workspace { background: none; border: 0; border-radius: 0; box-shadow: none; }
 .wr-frame[data-plain] :is(.wr-path, .wr-empty, .wr-map, .wr-compact, .wr-status, .wr-failure, .wr-result thead th, .wr-facts) { background: none; }
 .wr-frame[data-plain] :is(.wr-path, .wr-empty) { padding: 0 1rem 0 0; }

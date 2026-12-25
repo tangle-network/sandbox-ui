@@ -1,8 +1,8 @@
-import { formatSpanDuration as spanLabel, formatUtcTime as utcTime } from '@tangle-network/charts'
+import { formatUtcTime as utcTime } from '@tangle-network/charts'
 import { toolLabel } from '@tangle-network/charts/react/agent-graph/presentation'
-import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { CircleDashed } from 'lucide-react'
-import { AgentTimelineStep, type AgentTimelineItem, type AgentTimelineStepKind } from '@tangle-network/ui/chat/agent-timeline'
+import { AgentTimelineStep, type AgentTimelineItem } from '@tangle-network/ui/chat/agent-timeline'
 import { InlineThinkingItem } from '@tangle-network/ui/run/inline-thinking-item'
 import { RunRowShell, type ToolCallType } from '@tangle-network/ui/run'
 import type { ToolPart } from '@tangle-network/ui/types'
@@ -21,15 +21,6 @@ interface ToolCall {
   command?: Extract<AgentTranscriptEntry, { kind: 'tool' }>['command']
 }
 type CallState = 'returned' | 'error' | 'pending' | 'missing'
-
-export function ToolStep({ item, previous }: { item: Extract<AgentTimelineItem, { kind: 'tool' }>; previous?: AgentTimelineStepKind }) {
-  if (!item.part) return <AgentTimelineStep item={item} previous={previous} />
-  const part = item.part, category = getToolCategory(part.tool)
-  const tone = part.state.status === 'error' ? 'var(--surface-danger-text)' : ['command', 'write', 'edit'].includes(category) ? 'var(--tone-teal-icon)' : 'var(--accent-text)'
-  return <div className="record-tool-row [&>[data-timeline-step]]:mx-0 [&_[data-run-row-duration]]:hidden rounded-[var(--radius-control)] border-l-2 border-l-[var(--record-tool-tone)] bg-[color-mix(in_srgb,var(--record-tool-tone)_7%,transparent)] px-1.5 py-0.5 hover:bg-[color-mix(in_srgb,var(--record-tool-tone)_14%,transparent)] focus-within:bg-[color-mix(in_srgb,var(--record-tool-tone)_14%,transparent)]" style={{ '--record-tool-tone': tone } as CSSProperties} data-tool-category={category} data-tool-status={part.state.status}>
-    <AgentTimelineStep item={item} previous={previous} renderToolActions={toolNote} />
-  </div>
-}
 
 /** The tools the kit names itself ("Read", "Shell"); any other tool reads by its own name. */
 const KIT_TOOLS = new Set(['bash', 'shell', 'command', 'execute', 'write', 'write_file', 'create_file', 'edit', 'patch', 'read', 'read_file', 'cat', 'grep', 'search', 'rg', 'glob', 'find', 'ls', 'web_search', 'web_fetch', 'fetch', 'task', 'agent', 'spawn'])
@@ -206,14 +197,6 @@ function foldTools(items: AgentTimelineItem[], streaming: boolean): AgentTimelin
   }
   flush(true)
   return out
-}
-
-const toolNote = (part: ToolPart) => {
-  const note = part.state.metadata?.note, time = part.state.time
-  // A duration only where measured and an outcome only when it says something; never a placeholder per row.
-  const duration = time?.end != null && time.start != null ? spanLabel(time.end - time.start) : ''
-  const result = typeof note === 'string' ? note : part.state.status === 'error' ? 'Failed' : part.state.status === 'running' ? 'Running' : ''
-  return <span data-record-tool-summary="" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] tabular-nums" style={{ color: part.state.status === 'error' ? 'var(--surface-danger-text)' : 'hsl(var(--muted-foreground))' }}>{duration && <time data-record-tool-duration="">{duration}</time>}{result && <span data-record-tool-result="">{result}</span>}</span>
 }
 
 /** The exact idle replies stay inspectable inside one fold; a reply with no recorded time shows none. */

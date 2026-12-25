@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { Trash2 } from "lucide-react"
 import { describeAge } from "../lib/format-relative-age"
 import { cn } from "../lib/utils"
 import { DashboardPageHeader } from "../dashboard/page-layout"
@@ -215,14 +214,8 @@ export function SecretsPage({
               name={name}
               mono
               inset={inset}
-              actions={
-                <>
-                  {canReplace && <Button variant="outline" aria-label={`Replace the value of ${name}`} onClick={() => openSecret(name)}>Replace value</Button>}
-                  <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={() => askToDelete(name)}>
-                    <Trash2 className="size-4" aria-hidden />
-                  </Button>
-                </>
-              }
+              actions={canReplace && <Button variant="outline" aria-label={`Replace the value of ${name}`} onClick={() => openSecret(name)}>Replace value</Button>}
+              onDelete={() => askToDelete(name)}
             >
               <p className="text-muted-foreground">{changed ? "Changed" : "Saved"} {describeAge(changed ? updatedAt : createdAt)}</p>
             </SavedRow>

@@ -13,23 +13,23 @@ const viewports = {
   mobile: { width: 390, height: 844 },
 }
 
-// The parts people see most, in both themes and at both widths. A new library version changes all of
+// The parts most apps show, in both themes and at both widths. A new library version changes all of
 // them at once, so there are few enough to look at one by one. Behaviour belongs in the other specs.
 const pictures = {
-  'workspace-sandboxworkbench--default': (page) => expect(page.getByRole('textbox').first()).toBeVisible(),
+  'pages-authpage--sign-in': async () => {},
+  'dashboard-dashboardlayout--labeled-rail': async () => {},
+  'workspace-sessionsidebar--quiet': async () => {},
+  'run-traceworkspace--agent-drawer-open': (page) => expect(page.getByText('Submit result')).toBeVisible(),
   'workbench-changespane--default': (page) => waitForDiffRender(page, 'RetryOptions'),
   'workbench-embeddedappview--with-toolbar-actions': async (page) => {
     const preview = page.frameLocator('iframe')
     await expect(preview.getByRole('heading', { name: 'Local preview fixture' })).toBeVisible()
     await preview.locator('body').evaluate(async () => document.fonts.ready)
   },
-  'run-traceworkspace--timeline-and-graph': async () => {},
   'workflows-workflowgraph--mixed': async (page) => {
     await expect(page.locator('.wf-graph')).toHaveAttribute('data-layout', 'ready')
     await expect(page.locator('.react-flow__node').first()).toBeVisible()
   },
-  'dashboard-dashboardlayout--labeled-rail': async () => {},
-  'dashboard-sandboxtable--mixed-statuses': async () => {},
   'integrations-integrationspanel--default': async () => {},
 }
 
@@ -39,7 +39,8 @@ for (const [id, ready] of Object.entries(pictures)) {
       test(`${id} ${theme} ${viewportName}`, async ({ page, baseURL }) => {
         await openStory(page, id, theme, viewport, baseURL)
         await ready(page)
-        await expect(page).toHaveScreenshot(`${id}-${theme}-${viewportName}.png`)
+        // One missing icon is about 100 pixels, far below the default limit.
+        await expect(page).toHaveScreenshot(`${id}-${theme}-${viewportName}.png`, { maxDiffPixels: 40 })
       })
     }
   }

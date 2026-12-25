@@ -1,7 +1,7 @@
 ## 12.2.1
 
 - 12.2.0 never reached npm, because its release stopped on pictures that had to be drawn again. Its changes ship here.
-- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
+- What a workflow needs from a person has the raised hand of the Needs you state, in the table, beside its count and on `WorkflowNeedLine`. On a run's own page, a run that failed has the sign of a failure instead, because later runs may have gone well. The sign and its colour come from `@tangle-network/ui`, so from 12.0.48 it looks as it does in every other list.
 - `WorkflowNeedLine` takes `children` for what to read before settling it, such as the draft a question is about. They stand under its sentence, and before the buttons where those go on a line of their own.
 - A run that waits is no longer amber in a run's timeline.
 - A run opened from a link to its details no longer has a pale line along two sides of that pane.

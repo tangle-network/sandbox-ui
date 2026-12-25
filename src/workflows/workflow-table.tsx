@@ -413,7 +413,10 @@ export interface WorkflowNeedLineProps {
   need: WorkflowNeed;
   /** A change is on its way, so the buttons wait. */
   busy?: boolean;
-  /** Leave it out on the run's own page. */
+  /**
+   * Leave it out on the run's own page. A run that failed then has the sign of
+   * a failure and not the raised hand, because later runs may have gone well.
+   */
   runHref?: (runId: string) => string;
   /** Where a workflow that cannot run is put right. */
   fixHref?: string;
@@ -446,7 +449,11 @@ export function WorkflowNeedLine({
   return (
     <div className="wft-need">
       <div className="wft-say">
-        <RunStatusIcon status="needs-you" size={18} aria-hidden />
+        <RunStatusIcon
+          status={need.kind === "failed" && !runHref ? "failed" : "needs-you"}
+          size={18}
+          aria-hidden
+        />
         <p>
           {need.text}
           {need.kind === "question" && need.more > 0 && (

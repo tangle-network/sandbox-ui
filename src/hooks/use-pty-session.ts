@@ -7,8 +7,7 @@ import {
   DIRECT_WITHIN_MS,
   type DirectTerminal,
   refuseAddress,
-  takeDialed,
-  type TerminalAddress,
+  type Way,
   terminalSocket,
 } from '../terminal/dial';
 import {
@@ -374,7 +373,7 @@ export function usePtySession({
 
   const connectWs = useCallback((
     sessionId: string,
-    options: { initOnOpen?: boolean; address?: TerminalAddress; ready?: WebSocket } = {},
+    options: { initOnOpen?: boolean; way?: Way; ready?: WebSocket } = {},
   ): Promise<boolean> => {
     return new Promise<boolean>((resolve) => {
       if (typeof WebSocket === 'undefined') {
@@ -383,15 +382,16 @@ export function usePtySession({
       }
       // Starting a plain shell during upgrade removes the init-frame round trip.
       // Exact interactive sessions must authenticate their control claim in init.
-      const plain = options.initOnOpen && !exactAttachRequiredRef.current;
-      const dialed = plain ? takeDialed(apiUrl, sessionId) : undefined;
+      // Input that waits is for the shell it was typed into: a dial that starts a
+      // new one would make the box say that it is still there.
+      const plain = options.initOnOpen && !exactAttachRequiredRef.current && sent.size === 0;
+      const given = options.ready ?? options.way?.socket;
       const ws =
-        options.ready ??
-        dialed ??
+        given ??
         terminalSocket(
-          options.address?.apiUrl ?? apiUrl,
+          apiUrl,
           sessionId,
-          options.address?.token ?? tokenRef.current,
+          tokenRef.current,
           plain ? { cols: colsRef.current, rows: rowsRef.current } : undefined,
         );
       if (!ws) {
@@ -427,7 +427,7 @@ export function usePtySession({
           // already gone
         }
         settle(false);
-      }, options.address ? DIRECT_WITHIN_MS : WS_READY_TIMEOUT_MS);
+      }, options.way?.host ? DIRECT_WITHIN_MS : WS_READY_TIMEOUT_MS);
 
       const failProtocol = (message: string) => {
         protocolFailureRef.current = true;
@@ -515,7 +515,7 @@ export function usePtySession({
             return;
           case 'error':
             if (transportReadyRef.current) return setError(frame.message);
-            if (!options.address) return failProtocol(frame.message);
+            if (!options.way?.host) return failProtocol(frame.message);
             // The refusal is the address's; `apiUrl` decides for the terminal.
             refuseAddress(apiUrl, sessionId);
             ws.close();
@@ -595,8 +595,9 @@ export function usePtySession({
         } else if (sid) restoreRef.current?.();
       };
 
-      // A socket dialed ahead has no `open` event left to give.
-      if ((options.ready ?? dialed)?.readyState === WebSocket.OPEN) onOpen();
+      // A socket that is open has no `open` event left to give.
+      if (given?.readyState === WebSocket.OPEN) onOpen();
+      else if (given) settle(false);
       if (options.ready) settle(true);
     });
   }, [apiUrl, rejectPendingInput, sent]);
@@ -846,12 +847,20 @@ export function usePtySession({
   dialRef.current = async (connectionId, gen) => {
     const direct =
       providedConnectionId && !exactAttachRequiredRef.current ? directRef.current : undefined;
+    const signal = inputAbortRef.current?.signal;
+    if (!signal) return false;
     const connected = await dialEitherWay({
       apiUrl,
       connectionId,
       direct,
-      connect: (address) => connectWs(connectionId, { initOnOpen: true, address }),
-      current: () => isLatest(gen),
+      token: tokenRef.current,
+      grid:
+        exactAttachRequiredRef.current || sent.size > 0
+          ? undefined
+          : { cols: colsRef.current, rows: rowsRef.current },
+      signal,
+      connect: (way) =>
+        isLatest(gen) ? connectWs(connectionId, { initOnOpen: true, way }) : Promise.resolve(false),
     });
     void renewBeforeExpiry({
       apiUrl,

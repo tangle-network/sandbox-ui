@@ -1,3 +1,8 @@
+## 13.0.1
+
+- A new terminal opens within about a second when its host takes the connection and never answers, as a host does for some seconds while it updates. It used to wait for that host. If the first way in has not answered after half a second, `TerminalView` dials the other one beside it, uses whichever opens first and closes the other. There is still one shell, and nothing typed is sent twice.
+- What a terminal's old output asks the terminal (its cursor, its colors) is not answered into the command line after a reconnect, also when the old output arrives late.
+
 ## 12.1.27
 
 - `WorkflowGraph`: on a phone, the Expand and Full screen buttons no longer cover the first step. A graph drawn from top to bottom starts below them, and Fit View leaves the same room.

@@ -31,7 +31,7 @@ Keep generic event adaptation in that owner instead of duplicating it here.
 ## Checks and releases
 
 Read [package scripts](package.json) for local checks.
-For code or export changes, run `pnpm signoff` on Linux. This checks types, builds the package, tests a packed consumer, and compares the Storybook render against Linux baselines.
+For code or export changes, run `pnpm signoff` on Linux. This checks types, builds the package, tests a packed consumer, opens every story, and compares pictures of the main parts with Linux baselines.
 Use repository-relative paths and fictional accounts in examples. Keep machine-specific runbooks and scratch captures outside the public repository.
 When a change is meant to look different, update only the affected baselines and review every changed PNG before committing ([visual checks](tests/visual/README.md)).
 

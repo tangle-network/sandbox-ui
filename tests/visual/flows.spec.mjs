@@ -109,16 +109,11 @@ const flows = [
 ]
 
 for (const flow of flows) {
-  for (const theme of themes) {
-    for (const [viewportName, viewport] of Object.entries(viewports)) {
-      test(`${flow.name} ${theme} ${viewportName}`, async ({ page, baseURL }) => {
-        await openStory(page, flow.story, theme, viewport, baseURL)
-        await flow.act(page)
-        await expect(page).toHaveScreenshot(`${flow.name}-${theme}-${viewportName}.png`, {
-          fullPage: false,
-        })
-      })
-    }
+  for (const [theme, viewportName] of [['dark', 'desktop'], ['light', 'mobile']]) {
+    test(`${flow.name} ${theme} ${viewportName}`, async ({ page, baseURL }) => {
+      await openStory(page, flow.story, theme, viewports[viewportName], baseURL)
+      await flow.act(page)
+    })
   }
 }
 

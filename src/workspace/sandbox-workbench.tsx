@@ -4,7 +4,6 @@ import {
   Boxes,
   FileCode2,
   FileText,
-  FolderTree,
   LayoutPanelTop,
   X,
   type LucideIcon,
@@ -16,7 +15,6 @@ import type { FileTabData } from "@tangle-network/ui/files";
 import type { OpenUIAction, OpenUIComponentNode } from "@tangle-network/ui/openui";
 import { ArtifactPane } from "@tangle-network/ui/primitives";
 import { WorkspaceArtifactView } from "./workspace-artifact-view";
-import { DirectoryPane, type DirectoryPaneProps } from "./directory-pane";
 import { RuntimePane, type RuntimePaneProps } from "./runtime-pane";
 import { WorkspaceLayout, type WorkspaceLayoutProps } from "./workspace-layout";
 import { ShellHeader } from "./shell-header";
@@ -118,7 +116,6 @@ export interface SandboxWorkbenchLayoutOptions
     | "rightOpen"
     | "theme"
   > {
-  directoryPlacement?: SandboxWorkbenchPlacement;
   artifactPlacement?: SandboxWorkbenchPlacement;
   runtimePlacement?: SandboxWorkbenchPlacement;
 }
@@ -140,13 +137,12 @@ export interface SandboxWorkbenchProps {
    */
   composer?: ReactNode;
   /**
-   * First section of the left region, ahead of the directory pane — a
-   * `SessionSidebar` for a chats rail. A rail that is the only left section
-   * fills the pane: no region header, no gutter. Give it `fill` and
+   * First section of the left region: a `SessionSidebar` for a chats rail, or
+   * the files. A rail that is the only left section fills the pane: no region
+   * header, no gutter. Give a `SessionSidebar` `fill` and
    * `className="border-r-0"` so the layout's own divider is the only one.
    */
   rail?: ReactNode;
-  directory?: DirectoryPaneProps;
   session: SandboxWorkbenchSessionProps;
   artifacts?: SandboxWorkbenchArtifact[];
   activeArtifactId?: string;
@@ -276,7 +272,7 @@ function ArtifactTabs({
 
 
 interface WorkbenchRegionSection {
-  key: "rail" | "directory" | "artifacts" | "runtime";
+  key: "rail" | "artifacts" | "runtime";
   content: ReactNode;
 }
 
@@ -292,13 +288,6 @@ function regionHeader(
     // The rail brings its own header row.
     case "rail":
       return undefined;
-    case "directory":
-      return (
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <FolderTree className="h-3.5 w-3.5" />
-          Directory
-        </div>
-      );
     case "artifacts":
       return (
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -343,8 +332,8 @@ function renderRegion(
 
 /**
  * SandboxWorkbench — high-level composition that turns sandbox-ui primitives
- * into a complete session surface: directory, agent timeline, artifacts, and
- * runtime in one reusable shell.
+ * into a complete session surface: agent timeline, artifacts and runtime in
+ * one reusable shell.
  */
 export function SandboxWorkbench({
   title,
@@ -353,7 +342,6 @@ export function SandboxWorkbench({
   centerHeader: centerHeaderProp,
   composer,
   rail,
-  directory,
   session,
   artifacts: artifactsProp = [],
   activeArtifactId,
@@ -445,7 +433,7 @@ export function SandboxWorkbench({
   );
 
   // An empty-state element keeps the artifact region on screen before the
-  // first artifact exists, so a consumer can park a directory or a hint there.
+  // first artifact exists, so a consumer can park a hint there.
   const artifactPanel = artifacts.length > 0 || emptyArtifactState ? (
     <section className="flex h-full min-h-0 flex-col bg-background">
       <ArtifactTabs
@@ -481,7 +469,6 @@ export function SandboxWorkbench({
     </section>
   ) : null;
 
-  const directoryPlacement = layout?.directoryPlacement ?? (directory ? "left" : "hidden");
   const artifactPlacement = layout?.artifactPlacement ?? (artifactPanel ? "right" : "hidden");
   const runtimePlacement = layout?.runtimePlacement ?? (runtime ? "bottom" : "hidden");
 
@@ -493,13 +480,6 @@ export function SandboxWorkbench({
 
   if (rail) {
     regionSections.left.push({ key: "rail", content: rail });
-  }
-
-  if (directory && directoryPlacement !== "hidden") {
-    regionSections[directoryPlacement].push({
-      key: "directory",
-      content: <DirectoryPane {...directory} className="h-full" />,
-    });
   }
 
   if (artifactPanel && artifactPlacement !== "hidden") {

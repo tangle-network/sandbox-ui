@@ -57,10 +57,12 @@ for (const story of stories) {
         await expect(preview.getByRole('heading', { name: 'Local preview fixture' })).toBeVisible()
         await preview.locator('body').evaluate(async () => document.fonts.ready)
       }
-      if (/^workbench-changespane--(default|many-files|commit-failed|committing)$/.test(story.id) ||
-        story.id === 'workbench-sandboxartifactpane--diff-active') {
+      if (/^workbench-changespane--(default|many-files|commit-failed|committing)$/.test(story.id)) {
         await waitForDiffRender(page, 'RetryOptions')
       }
+      // The reader for a kind of file loads when a file of that kind opens.
+      if (story.id === 'run-retainedfiles--files') await expect(page.locator('[data-files] diffs-container')).toContainText('round_poly_in_place')
+      if (story.id === 'run-retainedfiles--refused') await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
       if (/^workbench-diffview--(changed-line|dark-theme|light-theme)$/.test(story.id)) {
         await waitForDiffRender(page, 'retryDelay')
       }

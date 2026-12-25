@@ -17,7 +17,6 @@ export {
   type WorkspacePaneHeaderProps,
 } from "./shell-header";
 export { ArtifactPane, type ArtifactPaneProps } from "@tangle-network/ui/primitives";
-export { DirectoryPane, type DirectoryPaneProps } from "./directory-pane";
 export { RuntimePane, type RuntimePaneProps } from "./runtime-pane";
 export {
   SessionSidebar,
@@ -75,5 +74,4 @@ export {
   type ApprovalItem,
   type ApprovalConfidenceStat,
 } from "./approval-queue";
-export { WorkspaceFilesPane, type WorkspaceFilesPaneProps, type WorkspaceFilesPreview, type WorkspaceFilesSelection } from "./workspace-files-pane";
-export { WorkspaceArtifactView, type WorkspaceArtifactViewProps } from "./workspace-artifact-view";
+export { WorkspaceFilesPane, type WorkspaceFilesPaneProps, type WorkspaceFilesPreview } from "./workspace-files-pane";

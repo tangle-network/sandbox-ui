@@ -244,38 +244,6 @@ export const Default: Story = {
       presentation: 'timeline',
     },
     artifacts: ARTIFACTS.filter((artifact) => !artifact.pinned),
-    directory: {
-      root: {
-        name: 'workspace',
-        path: '/workspace',
-        type: 'directory',
-        children: [
-          {
-            name: '.github',
-            path: '/workspace/.github',
-            type: 'directory',
-            children: [
-              {
-                name: 'workflows',
-                path: '/workspace/.github/workflows',
-                type: 'directory',
-                children: [
-                  { name: 'ci.yml', path: '/workspace/.github/workflows/ci.yml', type: 'file' },
-                  { name: 'deploy.yml', path: '/workspace/.github/workflows/deploy.yml', type: 'file' },
-                ],
-              },
-            ],
-          },
-          {
-            name: 'scripts',
-            path: '/workspace/scripts',
-            type: 'directory',
-            children: [{ name: 'smoke.sh', path: '/workspace/scripts/smoke.sh', type: 'file' }],
-          },
-          { name: 'package.json', path: '/workspace/package.json', type: 'file' },
-        ],
-      },
-    },
   },
 }
 

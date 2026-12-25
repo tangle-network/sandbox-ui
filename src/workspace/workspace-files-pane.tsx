@@ -1,32 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, FolderOpen, Maximize2, Minimize2 } from "lucide-react";
+import { ArrowLeft, FolderOpen } from "lucide-react";
 import { FileTabs, type FileNode } from "@tangle-network/ui/files";
-import { Button, EmptyState, Input, SegmentedControl } from "@tangle-network/ui/primitives";
+import { Button, EmptyState, Input } from "@tangle-network/ui/primitives";
+import { FULL_SCREEN, useFullScreen } from "../lib/full-screen";
 import { cn } from "../lib/utils";
 import { type FileChange, VaultTree } from "../vault-tree/vault-tree";
 import { fileTreeFromPaths, filterFileNodes } from "../vault-tree/tree-data";
-import { type WorkspaceFilesSelection, useFilesSelection } from "./files-selection";
-
-export type { WorkspaceFilesSelection } from "./files-selection";
 
 export interface WorkspaceFilesPreview {
   path: string;
   content: ReactNode;
   actions?: ReactNode;
-  /** The preview shows its own filename. Keep open tabs, but omit the repeated title above the file. */
-  showsFilename?: boolean;
-  /** The same file at an earlier point, such as the previous release, usually a DiffView: adds a File | Diff toggle. */
-  compare?: { label: string; content: ReactNode };
-  /**
-   * What `content` shows: `view` (default) is the rendered file, `edit` is its source or editor. The pane does not
-   * render the file for a mode; the host passes the matching `content`. The pane reports the mode with each selection
-   * and marks the content with `data-preview-mode`.
-   */
-  mode?: "view" | "edit";
-  /** Draws a mode toggle in the file's header row and calls this when the reader picks the other mode. Omit it to leave the mode to the host. */
-  onModeChange?: (mode: "view" | "edit") => void;
-  /** The toggle's labels. Default "Preview" and "Edit"; a read-only source view calls its second mode "Source". */
-  modeLabels?: { view?: string; edit?: string };
 }
 
 type WorkspaceFilesSource =
@@ -46,14 +30,6 @@ export type WorkspaceFilesPaneProps = WorkspaceFilesSource & {
    */
   onSelect?: (path: string, node?: FileNode) => void;
   preview?: WorkspaceFilesPreview;
-  /**
-   * Called with the text the reader selects in the open file, and with the first and last line when the preview
-   * marks its lines with `data-line` (CodeView and CodeSurface do), so a host can offer the selected lines as
-   * context. It reports each change once, and `null` when a click in the preview collapses the selection, the open
-   * file changes or the pane unmounts. A selection that moves out of the preview, to the host's composer, is not
-   * reported, so what the host built from it stays.
-   */
-  onSelectionChange?: (selection: WorkspaceFilesSelection | null) => void;
   onBack?: () => void;
   /** Supply loading, unavailable, or empty content from the authoritative adapter. */
   emptyState?: ReactNode;
@@ -76,15 +52,6 @@ export type WorkspaceFilesPaneProps = WorkspaceFilesSource & {
    * technology only.
    */
   surface?: "card" | "plain";
-  /**
-   * `split` (default) keeps the tree and the open file side by side, with a resizable sidebar, from 640 px of
-   * container width; narrower, and in `stack`, the preview replaces the tree until Back.
-   */
-  layout?: "split" | "stack";
-  /** In the split layout, each opened file keeps a tab until closed; closing the open tab opens its neighbour. Defaults to true. */
-  tabs?: boolean;
-  /** Offer a full-screen toggle; Escape returns. Defaults to true. */
-  expandable?: boolean;
   className?: string;
   style?: CSSProperties;
 };
@@ -193,8 +160,10 @@ function activeElementWithin(element: HTMLElement): HTMLElement | null {
  * One card holds the tree and the open file. Both columns start with a header
  * row of one height on the chrome plane, so the search field and the open-file
  * tabs share one baseline; every inset reads `--files-inset`. Folders start
- * collapsed, expansion is remembered under `expansionKey`, and in the stacked
- * layout a preview replaces the tree until Back.
+ * collapsed and expansion is remembered under `expansionKey`. From 640 px of
+ * its own width the tree and the open file sit side by side, with a sidebar
+ * that resizes and a tab for each opened file; narrower, the open file
+ * replaces the tree until Back.
  */
 export function WorkspaceFilesPane({
   root,
@@ -202,7 +171,6 @@ export function WorkspaceFilesPane({
   selectedPath,
   onSelect,
   preview,
-  onSelectionChange,
   onBack,
   emptyState,
   expansionKey,
@@ -210,9 +178,6 @@ export function WorkspaceFilesPane({
   label = "Files",
   headerActions,
   surface = "card",
-  layout = "split",
-  tabs = true,
-  expandable = true,
   status,
   className,
   style,
@@ -228,19 +193,9 @@ export function WorkspaceFilesPane({
     return () => observer.disconnect();
   }, []);
   // Split from 640 px of the pane's own width; before the first measure, assume it fits.
-  const split = layout === "split" && (containerWidth === 0 || containerWidth >= SPLIT_MIN_PX);
+  const split = containerWidth === 0 || containerWidth >= SPLIT_MIN_PX;
   const sidebar = useSidebarWidth(expansionKey, containerWidth);
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    if (!expanded) return;
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      event.preventDefault();
-      setExpanded(false);
-    };
-    document.addEventListener("keydown", keydown);
-    return () => document.removeEventListener("keydown", keydown);
-  }, [expanded]);
+  const { expanded, button: fullScreen } = useFullScreen();
   // A root with a path is itself a row (a file, or a named and possibly empty
   // folder); a pathless root is the container whose children are the rows.
   const nodes = useMemo<FileNode[]>(
@@ -289,7 +244,7 @@ export function WorkspaceFilesPane({
         split ? "flex-row" : "flex-col",
         !plain && "rounded-[var(--radius-lg)] border border-border shadow-[var(--edge-highlight),var(--shadow-card)]",
         className,
-        expanded && "fixed inset-0 z-50 h-auto max-h-none w-auto max-w-none rounded-none border-0",
+        expanded && FULL_SCREEN,
       )}
       style={expanded ? undefined : style}>
       {/* Retaining the tree preserves expansion, selection, filter and scroll on return. */}
@@ -351,14 +306,12 @@ export function WorkspaceFilesPane({
       {(split || preview) && (
         <FilesViewer
           preview={preview}
-          onSelectionChange={onSelectionChange}
           split={split}
-          tabs={split && tabs}
           files={index}
           backRef={backRef}
           onBack={onBack}
           onOpen={(path) => onSelect?.(path, index.get(path))}
-          expand={expandable ? { expanded, toggle: () => setExpanded((value) => !value) } : undefined}
+          fullScreen={fullScreen}
         />
       )}
     </div>
@@ -367,27 +320,23 @@ export function WorkspaceFilesPane({
 
 interface FilesViewerProps {
   preview?: WorkspaceFilesPreview;
-  onSelectionChange?: (selection: WorkspaceFilesSelection | null) => void;
   split: boolean;
-  tabs: boolean;
   files: ReadonlyMap<string, FileNode>;
   backRef: RefObject<HTMLButtonElement | null>;
   onBack?: () => void;
   onOpen: (path: string) => void;
-  expand?: { expanded: boolean; toggle: () => void };
+  fullScreen: ReactNode;
 }
 
 const baseName = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
 
-/** The editor side of the pane: open-file tabs, a File | Diff toggle, the full-screen control, and the open file. */
-function FilesViewer({ preview, onSelectionChange, split, tabs, files, backRef, onBack, onOpen, expand }: FilesViewerProps) {
+/** The editor side of the pane: open-file tabs, the full-screen control, and the open file. */
+function FilesViewer({ preview, split, files, backRef, onBack, onOpen, fullScreen }: FilesViewerProps) {
   const path = preview?.path;
   const [open, setOpen] = useState<string[]>(() => (path ? [path] : []));
   useEffect(() => {
     if (path) setOpen((paths) => (paths.includes(path) ? paths : [...paths, path]));
   }, [path]);
-  const [mode, setMode] = useState<"file" | "diff">("file");
-  useEffect(() => setMode("file"), [path]);
   const shown = open.filter(entry => entry === path || files.get(entry)?.type === "file");
   const close = (target: string) => {
     const rest = shown.filter((entry) => entry !== target);
@@ -397,48 +346,19 @@ function FilesViewer({ preview, onSelectionChange, split, tabs, files, backRef, 
     if (neighbour) onOpen(neighbour);
     else onBack?.();
   };
-  const compare = preview?.compare;
-  const previewMode = preview?.mode ?? "view";
-  const contentRef = useRef<HTMLDivElement>(null);
-  useFilesSelection(contentRef, path, previewMode, onSelectionChange);
-  const headingPath = preview?.showsFilename && !(mode === "diff" && compare) ? undefined : path;
-  const comparison = compare && (
-    <SegmentedControl
-      aria-label="View"
-      value={mode}
-      onValueChange={setMode}
-      options={[{ value: "file", label: "File" }, { value: "diff", label: `Diff vs ${compare.label}` }]}
-      className={cn(
-        "min-w-0 max-w-full flex-nowrap p-0.5 [&>button]:min-w-0 [&>button]:py-1",
-        "[&>button>span]:max-w-32 [&>button>span]:truncate",
-        !split && preview?.actions && "basis-full [&>button]:flex-1",
-      )}
-    />
-  );
-  const onModeChange = preview?.onModeChange;
-  const modeControl = onModeChange && !(mode === "diff" && compare) && (
-    <SegmentedControl
-      aria-label="Mode"
-      value={previewMode}
-      onValueChange={onModeChange}
-      options={[{ value: "view", label: preview.modeLabels?.view ?? "Preview" }, { value: "edit", label: preview.modeLabels?.edit ?? "Edit" }]}
-      className={cn("min-w-0 max-w-full flex-nowrap p-0.5 [&>button]:min-w-0 [&>button]:py-1", !split && preview?.actions && "basis-full [&>button]:flex-1")}
-    />
-  );
-  const ExpandIcon = expand?.expanded ? Minimize2 : Maximize2;
+  const tabs = split && shown.length > 0;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* Stacked, the row has no neighbour to line up with: on a phone the File | Diff toggle wraps under it instead of clipping. */}
-      <div className={cn(HEADER_ROW, !split && preview?.showsFilename && "@container/stacked-preview", "sticky top-0 z-10 gap-2 pr-[var(--files-inset)]", !(tabs && shown.length > 0) && "pl-[var(--files-inset)]", !split && "h-auto min-h-11 flex-wrap py-1.5 pointer-coarse:h-auto")}>
+      {/* Stacked, the row has no neighbour to line up with: on a phone the actions wrap under it instead of clipping. */}
+      <div className={cn(HEADER_ROW, "sticky top-0 z-10 gap-2 pr-[var(--files-inset)]", !tabs && "pl-[var(--files-inset)]", !split && "h-auto min-h-11 flex-wrap py-1.5 pointer-coarse:h-auto")}>
         {onBack && !split && preview && (
-          <Button ref={backRef} type="button" variant="ghost" size="sm" aria-label="Back to files" onClick={onBack} className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground">
+          <Button ref={backRef} type="button" variant="ghost" size="sm" onClick={onBack} className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground">
             <ArrowLeft aria-hidden="true" />
-            <span className="@max-[22rem]/stacked-preview:hidden">Back to files</span>
-            <span className="hidden @max-[22rem]/stacked-preview:inline">Files</span>
+            Back to files
           </Button>
         )}
-        {tabs && shown.length > 0 ? (
+        {tabs ? (
           <FileTabs
             tabs={shown.map((entry) => ({ id: entry, name: baseName(entry), path: entry }))}
             activeId={path}
@@ -447,24 +367,14 @@ function FilesViewer({ preview, onSelectionChange, split, tabs, files, backRef, 
             className="h-full flex-1 px-[var(--files-inset)]"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={headingPath}>{headingPath && baseName(headingPath)}</span>
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground" title={path}>{path && baseName(path)}</span>
         )}
-        {split && modeControl}
-        {split && comparison}
         {preview?.actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{preview.actions}</div>}
-        {expand && (
-          <Button type="button" variant="ghost" size="icon-sm" onClick={expand.toggle} aria-pressed={expand.expanded}
-            aria-label={expand.expanded ? "Exit full screen" : "Full screen"} title={expand.expanded ? "Exit full screen (Esc)" : "Full screen"}
-            className="shrink-0 text-muted-foreground">
-            <ExpandIcon aria-hidden />
-          </Button>
-        )}
-        {!split && modeControl}
-        {!split && comparison}
+        {fullScreen}
       </div>
       {preview ? (
-        <div ref={contentRef} data-primary-content="" data-preview-mode={previewMode} className="flex min-h-0 flex-1 flex-col overflow-auto [&>*]:min-h-full">
-          {mode === "diff" && compare ? compare.content : preview.content}
+        <div data-primary-content="" className="flex min-h-0 flex-1 flex-col overflow-auto [&>*]:min-h-full">
+          {preview.content}
         </div>
       ) : (
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-6 text-sm text-muted-foreground">

@@ -1,20 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { NO_CONVERSATION } from './agent-conversation'
 import { delegatedRequest } from './record/prompt-text.js'
 import { Clamped } from './clamped-text'
 import { RecordedText } from './record/recorded-result.js'
+import { RetainedFiles, type RetainedEntry } from './retained-files'
 import { Button, CopyButton } from '@tangle-network/ui/primitives'
-import { Download } from 'lucide-react'
-import { WorkspaceFilesPane } from '../workspace/workspace-files-pane'
-import { CodeView } from '../workbench/code-view'
-import { DiffView } from '../workbench/diff-view'
 import { useDocument } from '../hooks/use-document'
 
 type Inspection = {
   context?: { at: string; event: { text?: string; provenance?: string } }[]
   coverage: { status: 'complete' | 'partial' | 'missing'; source: string; reason?: string }
-  files?: { scope: 'workspace' | 'none'; complete: boolean; reason?: string; entries: { path: string; sha256: string; byteLength: number }[] }
-  file?: { path: string; content: string; sha256: string; byteLength: number; before?: { content: string; sha256: string; byteLength: number; source: { kind: string; ref: string } } }
+  files?: { scope: 'workspace' | 'none'; complete: boolean; reason?: string; entries: RetainedEntry[] }
 }
 
 /** The graph, conversation and files share one selected agent and one product-owned API. The inspection refetches
@@ -24,12 +20,16 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
   fileView?: { open: boolean; key?: string; choose(key?: string): void; related?: ReactNode }) {
   const gate = url ? `${url}${url.includes('?') ? '&' : '?'}activity=${activity ?? 'quiet'}` : null
   const inventory = useDocument<Inspection>(gate, live ? 30_000 : undefined, false, fetcher)
+  // Each move of the agent asks again. What was listed stays until the answer comes, so an open file is not closed by it.
+  const last = useRef<{ url?: string; fetcher?: typeof fetcher; data?: Inspection }>({})
+  if (inventory.error) last.current = {}
+  else if (inventory.data) last.current = { url, fetcher, data: inventory.data }
+  const metadata = last.current.url === url && last.current.fetcher === fetcher ? last.current.data : undefined
   const [selection, select] = useState<{ url?: string; key: string }>()
-  const [download, setDownload] = useState<{ key: string; href: string }>()
-  const files = inventory.error ? [] : inventory.data?.files?.entries ?? []
+  const files = metadata?.files?.entries ?? []
   const key = (file: { sha256: string }, index: number) => index + '.' + file.sha256
   const selected = fileView ? fileView.key : selection?.url === url ? selection?.key : undefined
-  // An initial visit opens the first file. Returning to the list must keep the preview closed.
+  // An initial visit opens the first file. The list has an address of its own.
   const listing = selected === 'list'
   const entry = selected ? files.find((file, i) => key(file, i) === selected) : files[0]
   function open(id: string) {
@@ -41,18 +41,6 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
     const index = files.findIndex(file => file.path === path)
     if (index >= 0) open(key(files[index], index))
   }
-  const fileUrl = entry && url && (fileView?.open ?? true) ? `${url}/file?path=${encodeURIComponent(entry.path)}` : null
-  const content = useDocument<Inspection>(fileUrl ? `${fileUrl}&activity=${activity ?? 'quiet'}` : null, live ? 30_000 : undefined, false, fetcher)
-  const file = content.data?.file
-  const valid = !inventory.error && !content.error && file && entry && file.path === entry.path && file.sha256 === entry.sha256 && file.byteLength === entry.byteLength
-  const fileKey = valid ? `${entry.path}:${entry.sha256}` : undefined
-  useEffect(() => {
-    if (!fileKey || !file) return
-    const href = URL.createObjectURL(new Blob([file.content], { type: 'application/octet-stream' }))
-    setDownload({ key: fileKey, href })
-    return () => URL.revokeObjectURL(href)
-  }, [fileKey, file?.content])
-  const metadata = inventory.error ? undefined : inventory.data
   const partial = metadata?.coverage?.status === 'partial'
   const context = metadata?.context?.filter(row => row.event.text?.trim()) ?? []
   const limited = metadata?.files?.scope === 'workspace' && !metadata.files.complete ? metadata.files : undefined
@@ -90,41 +78,9 @@ export function useLiveInspection(url: string | undefined, live: boolean, fetche
         </div>
         {files.length ? <Button type="button" variant="outline" onClick={showFiles}>View current files</Button> : fileView?.related}
       </section>
-    ) : files.length ? (
-      <section aria-label="Retained files" className="flex min-h-0 flex-1 flex-col" data-file-scope={inventory.data?.files?.scope} data-file-complete={inventory.data?.files?.complete} data-file={entry?.path} data-file-hash={entry?.sha256}>
-        <WorkspaceFilesPane
-          className="min-h-0 flex-1"
-          paths={files.map(item => item.path)}
-          selectedPath={entry?.path}
-          onSelect={choose}
-          onBack={files.length > 1 ? showFiles : undefined}
-          preview={valid ? {
-            path: entry.path,
-            content: <CodeView path={entry.path} filename={entry.path.split('/').at(-1) ?? entry.path} content={file.content} showTree={false} defaultWrap />,
-            actions: download && download.key === fileKey && (
-              <Button asChild variant="ghost" size="icon-sm">
-                <a href={download.href} download={entry.path.split('/').at(-1)} aria-label="Download" title={`Download ${entry.path}`}>
-                  <Download aria-hidden />
-                </a>
-              </Button>
-            ),
-            compare: file.before && {
-              label: file.before.source.kind === 'git-diff' ? 'Git' : file.before.source.ref,
-              content: <DiffView filename={entry.path} baseline={file.before.content} current={file.content} />,
-            },
-          } : entry ? {
-            path: entry.path,
-            content: <p className="ws-status" role={content.loading ? 'status' : 'alert'}>{content.loading ? `Reading ${entry.path}…` : `This retained file is unavailable: ${content.error ?? 'its content identity did not match the inventory'}`}</p>,
-          } : undefined}
-        />
-        {valid && (
-          <details className="ws-status">
-            <summary>Provenance</summary>
-            <code className="break-all">{entry.sha256}</code>
-            {file.before && <p>Compared with {file.before.source.kind} <code className="break-all">{file.before.source.ref}</code>: <code className="break-all">{file.before.sha256}</code></p>}
-          </details>
-        )}
-      </section>
+    ) : url && files.length ? (
+      <RetainedFiles key={url} {...{ url, fetcher, live }} entries={files} path={entry?.path} onOpen={choose}
+        scope={metadata?.files?.scope} complete={metadata?.files?.complete} />
     ) : undefined,
   }
 }

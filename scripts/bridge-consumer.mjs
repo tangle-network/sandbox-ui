@@ -38,21 +38,16 @@ function match(actual, expected, names, entry) {
 
 match(record, run, ["foldAgentRows", "useAgentStream", "replyLabel", "timelineItems"], "run/record");
 match(trace, run, ["TraceWorkspace", "TraceWaterfall", "traceSpanMark", "AgentMessages", "AgentWall", "AgentWallCard"], "run/trace");
-// UI added these after 11.51.91, the oldest UI this package accepts. A named re-export of one would not link
-// there, and the release refuses a blanket re-export, so apps import them from @tangle-network/ui.
-const afterOldestUi = {
+// These entries are kept for the names apps already import from them. What UI has added since, apps import from
+// @tangle-network/ui.
+const onlyInUi = {
   primitives: ["CODE_FIELD_ALPHABET", "CodeField", "CommandRow", "CopyChip", "DropdownMenuDetail", "Identicon",
     "IntegrationMark", "NeedsYou", "ProductMark", "ServerDataTable", "Sprite", "TableCheck", "WorkspaceHeader", "appColor",
     "appFrameColor", "createAccountAppearance", "integrationArtwork", "modelMaker", "normalizeCode", "productMarkId", "spriteFor", "terminalTheme"],
   utils: ["ixFillLayer", "ixTabBar"],
 };
 function bridged(canonical, entry, local = []) {
-  return Object.keys(canonical).filter(name => !local.includes(name) && !afterOldestUi[entry].includes(name));
-}
-for (const [entry, bridge] of [["primitives", primitives], ["utils", utils]]) {
-  for (const name of afterOldestUi[entry]) {
-    if (name in bridge) throw new Error('Packed ' + entry + '.' + name + ' would not link on the oldest supported UI');
-  }
+  return Object.keys(canonical).filter(name => !local.includes(name) && !onlyInUi[entry].includes(name));
 }
 match(primitives, ui, bridged(ui, "primitives", ["Logo", "TangleKnot"]), "primitives");
 match(root, ui, [

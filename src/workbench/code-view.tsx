@@ -4,8 +4,6 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { ArrowDown, ArrowUp, Search, WrapText, X } from "lucide-react"
 import { Button, CopyButton, Input } from "@tangle-network/ui/primitives"
-import { focusRing } from "@tangle-network/ui/utils"
-import { RichFileTree, type RichFileTreeGitEntry } from "../files"
 import { cn } from "../lib/utils"
 import { CodeSurface } from "./syntax"
 import { FileBreadcrumb } from "./file-breadcrumb"
@@ -21,12 +19,6 @@ export interface CodeViewProps {
   filename: string
   content: string
   language?: string
-  /** Flat list of paths for the rail; defaults to `[path]`. */
-  paths?: ReadonlyArray<string>
-  gitStatus?: ReadonlyArray<RichFileTreeGitEntry>
-  onFileSelect?: (path: string) => void
-  /** Show the file-tree rail. Off for single-file embeds where the host owns navigation. */
-  showTree?: boolean
   /** Supply file context in place of the breadcrumb when the host already shows the name. */
   toolbarStart?: React.ReactNode
   /** Mount the editor controls in an existing file header. null waits for the header ref. */
@@ -43,20 +35,14 @@ export interface CodeViewProps {
 }
 
 /**
- * Code surface: a fixed-width `RichFileTree` rail (with git-status
- * decorations) beside a breadcrumb-topped, syntax-highlighted read-only file
- * view. The rail owns navigation; selecting a path fans out to `onFileSelect`
- * so the host can swap the active artifact.
+ * One read-only file with its colours, for a page that draws its own frame around it. For several files, use
+ * `FileBrowser` from `@tangle-network/ui/files`.
  */
 export function CodeView({
   path,
   filename,
   content,
   language,
-  paths,
-  gitStatus,
-  onFileSelect,
-  showTree = true,
   toolbarStart,
   toolsHost,
   copyLabel = "Copy file",
@@ -65,7 +51,6 @@ export function CodeView({
   themeType,
   className,
 }: CodeViewProps) {
-  const [narrowPane, setNarrowPane] = React.useState<"code" | "files">("code")
   const [localState, setLocalState] = React.useState<CodeViewState>({ wrap: defaultWrap })
   const { line, wrap } = view?.state ?? localState
   const update = view?.onChange ?? setLocalState
@@ -132,13 +117,9 @@ export function CodeView({
       update({ wrap, line: value })
     }
   }
-  const treePaths = React.useMemo(() => {
-    const list = paths && paths.length > 0 ? paths : [path]
-    return list.includes(path) ? list : [...list, path]
-  }, [paths, path])
 
   const tools = (
-    <form onSubmit={goToLine} data-mobile-hidden={showTree && narrowPane === "files"}
+    <form onSubmit={goToLine}
       className={cn("sandbox-code-view-tools ml-auto flex shrink-0 items-center gap-0.5 @max-[25rem]:pointer-coarse:gap-0", toolsHost === undefined && "py-1 pr-1")}>
       <Input key={path} ref={lineInput} type="number" size="sm" min={1} max={lines.length} inputMode="numeric" placeholder="Line" aria-label="Go to line"
         aria-keyshortcuts="Control+g Meta+g" title="Go to line" onChange={() => { if (line !== undefined) update({ wrap }) }}
@@ -157,74 +138,49 @@ export function CodeView({
   )
 
   return (
-    <div className={cn("sandbox-code-view h-full min-h-0 w-full", className)}>
-      <div className="sandbox-code-view-layout flex h-full min-h-0 w-full">
-        {showTree && (
-          <div className="sandbox-code-view-mobile-toolbar" role="group" aria-label="Code view pane">
-            <button type="button" aria-pressed={narrowPane === "files"} onClick={() => setNarrowPane("files")} className={focusRing}>Files</button>
-            <button type="button" aria-pressed={narrowPane === "code"} onClick={() => setNarrowPane("code")} className={focusRing}>Code</button>
-          </div>
-        )}
-        {showTree && (
-          <div className="sandbox-code-view-tree sandbox-tree-surface flex w-60 shrink-0 flex-col border-r border-[var(--md3-outline-variant)] bg-surface-container-lowest" data-mobile-open={narrowPane === "files"}>
-            <RichFileTree
-              paths={treePaths}
-              selectedPath={path}
-              onSelect={(next) => {
-                onFileSelect?.(next)
-                setNarrowPane("code")
-              }}
-              gitStatus={gitStatus}
-              search={treePaths.length > 12}
-              height="100%"
-            />
-          </div>
-        )}
-        <div ref={editor} className="sandbox-code-view-editor flex min-h-0 min-w-0 flex-1 flex-col bg-surface-container" data-mobile-hidden={showTree && narrowPane === "files"}
-          onKeyDown={(event) => {
-            if (!(event.metaKey || event.ctrlKey) || event.altKey) return
-            if (event.key.toLowerCase() === "g") {
-              event.preventDefault()
-              setQuery(undefined)
-              lineInput.current?.focus()
-              lineInput.current?.select()
-            } else if (event.key.toLowerCase() === "f") {
-              event.preventDefault()
-              if (!finding) setQuery("")
-              else { findInput.current?.focus(); findInput.current?.select() }
-            }
-          }}>
-          {toolsHost === undefined ? (
-            <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
-              {toolbarStart === undefined
-                ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0 @max-[22rem]:pointer-coarse:pr-1" />
-                : <div className="min-w-0 grow">{toolbarStart}</div>}
-              {tools}
-            </div>
-          ) : toolsHost && createPortal(tools, toolsHost)}
-          {finding && (
-            <div role="search" aria-label="Find in file" className="flex shrink-0 items-center gap-1 border-b border-border p-1">
-              <Input ref={findInput} value={query} aria-label="Find matching lines" placeholder="Find" size="sm"
-                autoComplete="off" spellCheck={false} className="min-w-0 flex-1"
-                onChange={event => { setIndex(0); setQuery(event.target.value) }}
-                onKeyDown={event => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    event.preventDefault()
-                    move(event.shiftKey ? -1 : 1)
-                  }
-                }}/>
-              <span role="status" className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {query && (matches.length ? <>{position + 1}/{matches.length}<span className="sr-only"> matching lines</span></> : "No match")}
-              </span>
-              <Button type="button" variant="ghost" size="icon-sm" disabled={matches.length < 2} aria-label="Previous matching line" title="Previous matching line" onClick={() => move(-1)}><ArrowUp aria-hidden /></Button>
-              <Button type="button" variant="ghost" size="icon-sm" disabled={matches.length < 2} aria-label="Next matching line" title="Next matching line" onClick={() => move(1)}><ArrowDown aria-hidden /></Button>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Close find" title="Close find" onClick={closeFind}><X aria-hidden /></Button>
-            </div>
-          )}
-          <div className="min-h-0 flex-1">
-            <CodeSurface code={content} filename={filename} language={language} wrap={wrap} line={finding && query ? matches[position] : line} themeType={themeType} />
-          </div>
+    <div ref={editor} className={cn("sandbox-code-view flex h-full min-h-0 w-full min-w-0 flex-col bg-surface-container", className)}
+      onKeyDown={(event) => {
+        if (!(event.metaKey || event.ctrlKey) || event.altKey) return
+        if (event.key.toLowerCase() === "g") {
+          event.preventDefault()
+          setQuery(undefined)
+          lineInput.current?.focus()
+          lineInput.current?.select()
+        } else if (event.key.toLowerCase() === "f") {
+          event.preventDefault()
+          if (!finding) setQuery("")
+          else { findInput.current?.focus(); findInput.current?.select() }
+        }
+      }}>
+      {toolsHost === undefined ? (
+        <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--md3-outline-variant)] bg-surface-container-lowest">
+          {toolbarStart === undefined
+            ? <FileBreadcrumb path={path} className="sandbox-code-path min-w-0 flex-1 border-b-0 @max-[22rem]:pointer-coarse:pr-1" />
+            : <div className="min-w-0 grow">{toolbarStart}</div>}
+          {tools}
         </div>
+      ) : toolsHost && createPortal(tools, toolsHost)}
+      {finding && (
+        <div role="search" aria-label="Find in file" className="flex shrink-0 items-center gap-1 border-b border-border p-1">
+          <Input ref={findInput} value={query} aria-label="Find matching lines" placeholder="Find" size="sm"
+            autoComplete="off" spellCheck={false} className="min-w-0 flex-1"
+            onChange={event => { setIndex(0); setQuery(event.target.value) }}
+            onKeyDown={event => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                move(event.shiftKey ? -1 : 1)
+              }
+            }}/>
+          <span role="status" className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {query && (matches.length ? <>{position + 1}/{matches.length}<span className="sr-only"> matching lines</span></> : "No match")}
+          </span>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={matches.length < 2} aria-label="Previous matching line" title="Previous matching line" onClick={() => move(-1)}><ArrowUp aria-hidden /></Button>
+          <Button type="button" variant="ghost" size="icon-sm" disabled={matches.length < 2} aria-label="Next matching line" title="Next matching line" onClick={() => move(1)}><ArrowDown aria-hidden /></Button>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close find" title="Close find" onClick={closeFind}><X aria-hidden /></Button>
+        </div>
+      )}
+      <div className="min-h-0 flex-1">
+        <CodeSurface code={content} filename={filename} language={language} wrap={wrap} line={finding && query ? matches[position] : line} themeType={themeType} />
       </div>
     </div>
   )

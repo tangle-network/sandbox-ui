@@ -2,12 +2,14 @@
 
 import * as React from "react"
 import { FileDiff, getSingularPatch } from "@pierre/diffs"
+import { longLineLanguage, longLineOptions } from "@tangle-network/ui/files"
 import { Button } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { buildUnifiedPatch } from "./diff-utils"
 import { CODE_FONT_FAMILY, CODE_THEME, useHostThemeType } from "./syntax"
 
 const DIFF_OPTIONS = {
+  ...longLineOptions,
   diffStyle: "unified",
   diffIndicators: "classic",
   lineDiffType: "word",
@@ -60,8 +62,11 @@ export function UnifiedPatchView({
 }: Omit<DiffViewProps, "baseline" | "current"> & { patch: string }) {
   const themeType = useHostThemeType(explicitTheme)
   const parsed = React.useMemo(() => {
-    try { return patch ? getSingularPatch(patch) : null }
-    catch { return null }
+    if (!patch) return null
+    try {
+      const file = getSingularPatch(patch)
+      return { ...file, lang: longLineLanguage(file.additionLines.join(""), file.deletionLines.join("")) }
+    } catch { return null }
   }, [patch])
   const [wrap, setWrap] = React.useState(defaultWrap)
   const hostRef = React.useRef<HTMLDivElement>(null)

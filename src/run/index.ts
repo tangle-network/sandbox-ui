@@ -11,7 +11,6 @@ export {
 } from "@tangle-network/ui/run";
 
 export * from "./trace";
-export { AgentWorkspace, type AgentWorkspaceProps, type AgentWorkspaceSource, type AgentWorkspaceView, type AgentFileListing, type AgentFileContent, type AgentTerminalGrant } from "./agent-workspace";
 
 export { LatestEvents, type LatestEventsProps } from "./latest-events";
 

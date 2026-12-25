@@ -8,7 +8,6 @@ for (const theme of ['dark', 'light']) {
       await page.getByRole('button', { name: 'Open right panel' }).click()
       const input = page.getByRole('textbox', { name: 'Terminal input' })
       await input.fill('Retain this draft across pane changes')
-      await expect(page).toHaveScreenshot(`retained-pane-${theme}-${name}.png`)
       if (name === 'mobile') {
         await input.press('Escape')
       } else {

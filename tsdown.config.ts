@@ -18,7 +18,6 @@ export default defineConfig({
     "workbench/diff": "src/workbench/diff.ts",
     openui: "src/openui/index.ts",
     files: "src/files/index.ts",
-    "vault-tree": "src/vault-tree/index.ts",
     dashboard: "src/dashboard/index.ts",
     editor: "src/editor/index.ts",
     terminal: "src/terminal/index.ts",

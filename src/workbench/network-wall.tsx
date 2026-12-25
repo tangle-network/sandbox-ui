@@ -437,7 +437,7 @@ export function NetworkWall({
             <Input
               aria-label="Allow a host"
               aria-invalid={bad ? true : undefined}
-              placeholder="Allow a host, such as api.github.com"
+              placeholder="Allow a host, like pypi.org"
               value={text}
               disabled={applying}
               spellCheck={false}

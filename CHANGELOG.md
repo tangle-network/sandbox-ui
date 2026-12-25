@@ -1,3 +1,13 @@
+## 12.1.16
+
+- `StartupScriptsPage` lists the scripts plainly, in the order they run. Each one says which new sandboxes run it, which secrets it reads and which of those are not saved, and has a switch, Edit and Delete. A change that fails says so on its row. No props changed.
+
+## 12.1.15
+
+- `NetworkWall` shows its buttons, its mode and its host field at the size of its rows. They were smaller.
+- Writing a startup script is one form in `StartupScriptsPage`. It used to start with a page of choices, and two of the five ready-made scripts were wrong: one failed until its repository was changed, which stops every new sandbox from starting, and one installed an agent that is already there. There are three now, and the first cannot be saved with its sample repository.
+- The form keeps a script when the page behind it is clicked. It shows a chosen secret that is not saved, and says the script runs without it. The time limit goes up to 600 seconds, which is what the API takes, and can be typed digit by digit.
+
 ## 12.1.14
 
 - `SecretsPage` imports the good lines of a .env file and names each line it leaves out by its number and why, never its text. One bad line used to block the whole import. A value can span lines, in quotes or as a PEM block.

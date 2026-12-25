@@ -11,6 +11,8 @@ permissions:
 
 concurrency:
   group: release-publish
+  # Every merged version keeps its place and publishes in order. Without this a newer merge cancels the one waiting.
+  queue: max
   cancel-in-progress: false
 
 jobs:

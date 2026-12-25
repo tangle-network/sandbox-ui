@@ -130,16 +130,33 @@ export const Failed: Story = {
 
 export const ReadOnly: Story = { args: { readOnly: "Only an owner or admin of its team can change that." } }
 
+const many: NetworkRow[] = [
+  ...rows,
+  ...["registry.npmjs.org", "crates.io", "static.crates.io", "deb.debian.org", "huggingface.co", "arxiv.org"].map((host, n) => ({ host, allowed: 9 - n, rejected: 0 })),
+]
+const open: NetworkPolicy = { mode: "open" }
+const tiles: { name: string; policy: NetworkPolicy; rows: NetworkRow[] }[] = [
+  { name: "No site", policy: open, rows: [] },
+  { name: "One site", policy: open, rows: rows.slice(4, 5) },
+  { name: "Three sites", policy: open, rows: rows.slice(2, 5) },
+  { name: "One of three blocked", policy: saved, rows: rows.slice(1, 4) },
+  { name: "Many sites, two blocked", policy: { ...saved, allowDomains: many.slice(2).map(({ host }) => host) }, rows: many },
+  { name: "All blocked", policy: { mode: "blocked", allowControlPlane: true }, rows },
+]
+
+/** The tile an app shows for the network, from no site to many. */
 export const Thumbnail: Story = {
   render: function Render() {
     const played = usePlayed()
-    const policies: NetworkPolicy[] = [{ mode: "open" }, saved, { mode: "blocked", allowControlPlane: true }]
     return (
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, padding: 24, background: "hsl(var(--card))" }}>
-        {policies.map((policy) => (
-          <div key={policy.mode} style={{ width: 160, height: 100 }}>
-            <NetworkWallMini covers={covers} rows={rows} requests={played} policy={policy} />
-          </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 24, padding: 24, color: "hsl(var(--foreground))" }}>
+        {tiles.map(({ name, policy, rows }) => (
+          <figure key={name} style={{ margin: 0, width: 144 }}>
+            <div style={{ height: 90, borderRadius: 12, border: "1px solid hsl(var(--border))", background: "hsl(var(--card))" }}>
+              <NetworkWallMini covers={covers} rows={rows} requests={played} policy={policy} />
+            </div>
+            <figcaption>{name}</figcaption>
+          </figure>
         ))}
       </div>
     )

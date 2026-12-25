@@ -1,6 +1,7 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { terminalRefusal } from './refusal-words';
+import { type InputBatch, postInput, SentInput } from './sent-input';
 import { useOpeningNotice } from './use-opening-notice';
 import {
   DIRECT_WITHIN_MS,
@@ -13,8 +14,8 @@ import {
 import {
   createHttpTerminal,
   dialEitherWay,
-  HostUpdating,
   initFrame,
+  NotAnswering,
   readFrame,
   readTerminalStream,
   renewBeforeExpiry,
@@ -69,6 +70,8 @@ export interface UsePtySessionReturn {
   error: string | null;
   /** Why a terminal that is still opening takes long, or null. */
   waiting?: string | null;
+  /** Something typed did not reach the shell, or may not have. True for a while. */
+  inputLost?: boolean;
   /** Send a command to the PTY session. */
   sendCommand: (command: string) => Promise<void>;
   /** Safely resize the remote PTY. */
@@ -81,23 +84,7 @@ export interface UsePtySessionReturn {
 // Input queue
 // ---------------------------------------------------------------------------
 
-/**
- * Waiter bound to a single `sendCommand` call. Each call appends its
- * payload to the current pending batch and registers a waiter; the
- * drain loop resolves/rejects all waiters in a batch together based on
- * the outcome of the single send that dispatched it.
- */
-interface InputWaiter {
-  resolve: () => void;
-  reject: (err: unknown) => void;
-}
-
-interface PendingBatch {
-  data: string;
-  waiters: InputWaiter[];
-}
-
-function createEmptyBatch(): PendingBatch {
+function createEmptyBatch(): InputBatch {
   return { data: '', waiters: [] };
 }
 
@@ -115,6 +102,8 @@ function createEmptyBatch(): PendingBatch {
  * dial on a cold connect.
  */
 const WS_READY_TIMEOUT_MS = 10000;
+/** How long the person is told that something typed was lost. */
+const INPUT_LOST_FOR_MS = 15_000;
 
 /** The size a new terminal starts its shell at: that of the last one fitted. */
 const lastGrid = { cols: 80, rows: 24 };
@@ -186,7 +175,14 @@ export function usePtySession({
 }: UsePtySessionOptions): UsePtySessionReturn {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { waiting, opening, updating } = useOpeningNotice(isConnected || error !== null);
+  const { waiting, opening, unanswered } = useOpeningNotice(isConnected || error !== null);
+
+  const [inputLost, setInputLost] = useState(false);
+  useEffect(() => {
+    if (!inputLost) return;
+    const timer = setTimeout(setInputLost, INPUT_LOST_FOR_MS, false);
+    return () => clearTimeout(timer);
+  }, [inputLost]);
 
   const sessionIdRef = useRef<string | null>(null);
   // Monotonic token bumped once per `connect()` call. Each cycle captures
@@ -216,6 +212,10 @@ export function usePtySession({
   );
   const connectStreamRef = useRef<((sessionId: string) => Promise<void>) | null>(null);
   const restoreRef = useRef<(() => void) | null>(null);
+  const silentRef = useRef<() => void>(() => {});
+  const [sent] = useState(() => new SentInput(() => silentRef.current()));
+  /** The box confirms what it types; one from before 25 December 2026 does not. */
+  const receiptsRef = useRef(false);
   const connectRef = useRef<(() => void) | null>(null);
   const dialRef = useRef<(connectionId: string, gen: number) => Promise<boolean>>(
     async () => false,
@@ -264,7 +264,7 @@ export function usePtySession({
   // that a single send carries every byte that arrived during the
   // previous tick — this is mostly a noop on WS (sends are local) but
   // keeps the API contract identical across transports.
-  const pendingBatchRef = useRef<PendingBatch>(createEmptyBatch());
+  const pendingBatchRef = useRef<InputBatch>(createEmptyBatch());
   const drainPromiseRef = useRef<Promise<void> | null>(null);
   // Session-scoped controller used to cancel in-flight input POSTs when
   // `cleanup` runs, so a batch that was swapped out of `pendingBatchRef`
@@ -279,14 +279,12 @@ export function usePtySession({
 
   const rejectPendingInput = useCallback((reason: string) => {
     const batch = pendingBatchRef.current;
-    if (batch.waiters.length === 0) {
-      pendingBatchRef.current = createEmptyBatch();
-      return;
-    }
     pendingBatchRef.current = createEmptyBatch();
+    if ((batch.data || sent.size > 0) && mountedRef.current) setInputLost(true);
     const err = new Error(reason);
+    sent.loseAll(err);
     for (const w of batch.waiters) w.reject(err);
-  }, []);
+  }, [sent]);
 
   // -- Abort SSE stream only (does NOT delete the terminal session) ----------
 
@@ -487,6 +485,8 @@ export function usePtySession({
         }
         if (protocolFailureRef.current) return;
         wsRef.current = ws;
+        // The connection it replaces may still hold a key; the box types it once.
+        if (options.ready) sent.sendAgain(ws);
       };
       ws.onopen = onOpen;
 
@@ -499,6 +499,14 @@ export function usePtySession({
             // ready frame proves that init was accepted and the PTY is
             // attached. Input remains queued until this point.
             transportReadyRef.current = true;
+            receiptsRef.current = frame.receipts;
+            // What the last connection did not confirm goes first. A new shell
+            // must not get the rest of a line meant for the one that ended.
+            if (sent.size > 0 && frame.restored && frame.receipts) sent.sendAgain(ws);
+            else if (sent.size > 0) {
+              sent.loseAll(new Error('The shell this was typed into ended'));
+              setInputLost(true);
+            }
             setIsConnected(true);
             setError(null);
             retryCountRef.current = 0;
@@ -512,6 +520,10 @@ export function usePtySession({
             refuseAddress(apiUrl, sessionId);
             ws.close();
             settle(false);
+            return;
+          case 'received':
+            sent.received(frame.key);
+            ensureDrainRunningRef.current?.();
             return;
           case 'exit':
             transportReadyRef.current = false;
@@ -559,9 +571,8 @@ export function usePtySession({
           settle(false);
           return;
         }
-        // Lost the connection mid-session. A batch being sent when the socket
-        // dropped was rejected by the drain loop; later input waits for the
-        // next connection. A socket that is no longer the active transport is
+        // Lost the connection mid-session. What it did not confirm, and later
+        // input, wait for the next connection. A socket that is no longer the active transport is
         // an orphan of a torn-down connect cycle and restores nothing.
         if (
           protocolFailureRef.current ||
@@ -582,7 +593,7 @@ export function usePtySession({
       if ((options.ready ?? dialed)?.readyState === WebSocket.OPEN) onOpen();
       if (options.ready) settle(true);
     });
-  }, [apiUrl, rejectPendingInput]);
+  }, [apiUrl, rejectPendingInput, sent]);
 
   // -- Resize over the REST contract (SSE+POST fallback only) ----------------
 
@@ -701,7 +712,7 @@ export function usePtySession({
   // -- Full connect: create terminal + open transport ------------------------
 
   const connect = useCallback(async () => {
-    // What was typed while the host updates waits for the terminal.
+    // What was typed while the box does not answer waits for the terminal.
     cleanup(opening());
     const myGen = ++connectGenRef.current;
     protocolFailureRef.current = false;
@@ -797,7 +808,10 @@ export function usePtySession({
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
       if (!mountedRef.current || connectGenRef.current !== myGen) return;
-      const again = err instanceof HostUpdating ? updating(() => connectRef.current?.()) : undefined;
+      const again =
+        err instanceof NotAnswering
+          ? unanswered(() => connectRef.current?.(), err)
+          : undefined;
       if (again !== undefined) {
         retryTimerRef.current = again;
       } else {
@@ -867,6 +881,19 @@ export function usePtySession({
     });
   };
 
+  // The connection is open and confirms nothing: it is replaced like a lost one.
+  silentRef.current = () => {
+    if (
+      !transportReadyRef.current ||
+      !wsRef.current ||
+      !providedConnectionId ||
+      exactAttachRequiredRef.current ||
+      shouldDeleteSessionRef.current
+    ) return;
+    setIsConnected(false);
+    restoreRef.current?.();
+  };
+
   // -- Resize terminal -------------------------------------------------------
 
   const resizeTerminal = useCallback(async (cols: number, rows: number) => {
@@ -917,87 +944,80 @@ export function usePtySession({
   const canSend = useCallback(
     () =>
       Boolean(sessionIdRef.current && transportReadyRef.current) &&
+      !sent.full &&
       (shouldDeleteSessionRef.current ||
         exactAttachRequiredRef.current ||
         wsRef.current?.readyState === WebSocket.OPEN),
-    [],
+    [sent],
   );
 
   const drainInputQueue = useCallback(async () => {
-    while (pendingBatchRef.current.data.length > 0) {
+    while (pendingBatchRef.current.data.length > 0 || sent.size > 0) {
       const sid = sessionIdRef.current;
       if (!sid || !canSend()) {
         // Queued until `connect` attaches a shell; `cleanup` rejects it.
         return;
       }
 
-      const batch = pendingBatchRef.current;
-      pendingBatchRef.current = createEmptyBatch();
-
-      // WebSocket fast path. ws.send is synchronous — it queues into
-      // the socket's outbound buffer and returns immediately, so we
-      // don't await anything and the loop spins through any concurrent
-      // enqueues without yielding to the event loop. The single-batch
-      // contract from the HTTP path is preserved (each batch's waiters
-      // settle together based on this one send).
+      // WebSocket path. ws.send is synchronous, so nothing here waits: a batch
+      // goes at once, and its receipt settles it. A box that gives none is
+      // trusted to have what the socket took.
       const ws = wsRef.current;
       if (ws && ws.readyState === WebSocket.OPEN) {
+        const batch = pendingBatchRef.current;
+        if (batch.data.length === 0) return;
+        pendingBatchRef.current = createEmptyBatch();
+        if (receiptsRef.current) {
+          sent.send(ws, batch);
+          continue;
+        }
         try {
           ws.send(JSON.stringify({ type: 'input', data: batch.data }));
           for (const w of batch.waiters) w.resolve();
         } catch (err) {
           for (const w of batch.waiters) w.reject(err);
+          setInputLost(true);
         }
         continue;
       }
 
       if (exactAttachRequiredRef.current) {
-        for (const w of batch.waiters) {
-          w.reject(
-            new Error(
-              'Interactive terminal is not attached with its exact identity',
-            ),
-          );
-        }
-        continue;
+        rejectPendingInput('Interactive terminal is not attached with its exact identity');
+        return;
       }
 
-      // HTTP fallback path. Same shape as before: one POST at a time,
-      // body is the coalesced batch, waiters settle together.
+      // HTTP fallback path: one POST at a time, and the next batch only once
+      // this one is typed or given up, so nothing overtakes it.
+      const signal = inputAbortRef.current?.signal;
+      let next = sent.first;
+      if (!next) {
+        next = sent.add(pendingBatchRef.current);
+        pendingBatchRef.current = createEmptyBatch();
+      }
       try {
-        const res = await fetch(`${apiUrl}/terminals/${sid}/input`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${tokenRef.current}`,
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({ data: batch.data }),
-          signal: inputAbortRef.current?.signal,
-        });
-        if (!res.ok) {
-          const text = await res.text().catch(() => '');
-          throw new Error(text || `Input failed: ${res.status}`);
-        }
-        for (const w of batch.waiters) w.resolve();
+        await postInput(
+          `${apiUrl}/terminals/${sid}/input`,
+          () => ({
+            headers: {
+              Authorization: `Bearer ${tokenRef.current}`,
+              'Content-Type': 'application/json',
+            },
+            credentials: 'include',
+          }),
+          next,
+          receiptsRef.current,
+          signal,
+        );
+        sent.received(next.key);
       } catch (err) {
-        // When `cleanup` aborts the controller mid-fetch, surface the
-        // same "not connected" error that `rejectPendingInput` raises
-        // so consumers see a single consistent rejection shape.
-        const isAbort = (err as Error | undefined)?.name === 'AbortError';
-        const rejection = isAbort
-          ? new Error('Terminal session is not connected')
-          : err;
-        if (!isAbort) console.error('Failed to send command', err);
-        for (const w of batch.waiters) w.reject(rejection);
-        // Continue the loop: if the failure was transient, subsequent
-        // batches may succeed. Permanent failures (session gone, 4xx,
-        // aborted) will re-surface on the next iteration via the same
-        // code path — when `cleanup` aborted, `sessionIdRef` is now
-        // null so the next iteration exits immediately.
+        // `cleanup` settles or keeps what a torn-down connection still held.
+        if (signal?.aborted) return;
+        console.error('Failed to send command', err);
+        sent.lose(next.key, err);
+        setInputLost(true);
       }
     }
-  }, [apiUrl, canSend]);
+  }, [apiUrl, canSend, rejectPendingInput, sent]);
 
   const ensureDrainRunning = useCallback(() => {
     if (drainPromiseRef.current) return;
@@ -1060,5 +1080,5 @@ export function usePtySession({
     };
   }, [enabled, connect, cleanup]);
 
-  return { isConnected, error, waiting, sendCommand, resizeTerminal, reconnect: connect };
+  return { isConnected, error, waiting, inputLost, sendCommand, resizeTerminal, reconnect: connect };
 }

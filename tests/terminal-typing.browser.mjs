@@ -69,20 +69,57 @@ await build({ configFile: false, root, logLevel: 'warn', build: { outDir: 'dist'
 
 /** While its host updates, a box refuses every dial and holds a create before it says why. */
 let updating = false
-/** The box was removed: a create is refused for good. */
-let removed = false
+/** The box is not reached: the proxies answer for it, and name no reason. */
+let unreached = false
+/** A create is refused for good, by this status and code. */
+let refusal
 let creates = 0
 const CREATE_HELD_MS = 4000
 const posted = []
+/** The box takes no WebSocket: a terminal is created, streamed and typed into over HTTP. */
+let httpOnly = false
+/** How many inputs were turned away, and the one before was. */
+let turnedAway = 0
+let turnAway = false
+/** A key is typed once, whichever way and however often it comes. */
+const typeOnce = (mine, { data, idempotencyKey, cols, rows }) => {
+  if (idempotencyKey && mine.keys.has(idempotencyKey)) return
+  if (idempotencyKey) mine.keys.add(idempotencyKey)
+  mine.shell.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
+}
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost')
   if (updating && pathname === '/terminals') {
     creates += 1
-    if (removed) return res.writeHead(404).end()
+    if (refusal) return res.writeHead(refusal.status).end(JSON.stringify(refusal))
+    if (unreached) return res.writeHead(creates === 1 ? 502 : 503).end()
     await new Promise((held) => setTimeout(held, CREATE_HELD_MS))
     res.writeHead(503, { 'Content-Type': 'application/json' })
     return res.end(JSON.stringify({ status: 'error', code: 'HOST_AGENT_RESTARTING' }))
   }
+  if (httpOnly && pathname === '/terminals') {
+    startShell('over-http', () => {})
+    return res.end(JSON.stringify({ sessionId: 'over-http' }))
+  }
+  if (httpOnly && pathname === '/terminals/over-http/stream') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    const mine = running.get('over-http')
+    mine.send = (line) => res.write(`data: ${JSON.stringify({ type: 'data.stdout', properties: { text: Buffer.from(line, 'base64').toString() } })}\n\n`)
+    mine.history.forEach(mine.send)
+    return
+  }
+  if (httpOnly && pathname === '/terminals/over-http/input') {
+    let body = ''
+    for await (const part of req) body += part
+    turnAway = !turnAway
+    if (turnAway) {
+      turnedAway += 1
+      return res.writeHead(turnedAway % 2 ? 429 : 503, { 'Retry-After': '0.05' }).end('{}')
+    }
+    typeOnce(running.get('over-http'), JSON.parse(body))
+    return res.end('{}')
+  }
+  if (req.method !== 'GET' && req.method !== 'POST') return res.end('{}')
   if (req.method === 'POST') {
     posted.push(pathname)
     let body = ''
@@ -107,23 +144,38 @@ const shells = []
 let uneven = 0
 const connections = []
 const running = new Map()
+const startShell = (id, send, proxied = true) => {
+  const shell = spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const mine = { shell, history: [], send, proxied, keys: new Set() }
+  running.set(id, mine)
+  let rest = ''
+  shell.stdout.on('data', (data) => {
+    const lines = (rest + data).split('\n')
+    rest = lines.pop()
+    for (const line of lines) {
+      mine.history.push(line)
+      mine.send(line)
+    }
+  })
+  return mine
+}
 const sockets = new WebSocketServer({
   server,
   verifyClient: ({ req }, accept) => {
     const [, first] = req.url.split('/')
-    setTimeout(() => accept(first !== 'gone' && !updating, 503), first === 'terminals' ? HANDSHAKE_MS : 0)
+    setTimeout(() => accept(first !== 'gone' && !updating && !httpOnly, 503), first === 'terminals' ? HANDSHAKE_MS : 0)
   },
   handleProtocols: () => 'tangle.terminal.v1',
 }).on('connection', (socket, request) => {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost')
   connections.push(pathname)
   const id = pathname.split('/').at(-2)
-  let shell
+  let mine
   // In order, as a connection delivers: two timers due together may swap.
   let last = Promise.resolve()
   const later = (act) => {
     const arrived = new Promise((next) => setTimeout(next, LINK_MS + Math.random() * uneven))
-    last = last.then(() => arrived).then(() => socket.readyState === 1 && act())
+    last = last.then(() => arrived).then(() => socket.readyState === 1 && !socket.stalled && act())
   }
   const send = (line) => later(() => socket.send(Buffer.from(line, 'base64')))
   const start = () => {
@@ -131,34 +183,22 @@ const sockets = new WebSocketServer({
     if (known?.proxied && pathname.startsWith('/host/')) {
       return later(() => socket.send(JSON.stringify({ type: 'error', message: 'not yours' })))
     }
-    shell = known?.shell ?? spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
-    later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known) })))
-    if (known) {
-      known.history.forEach(send)
-      known.send = send
-      return
-    }
-    shells.push(pathname)
-    const mine = { shell, history: [], send, proxied: pathname.startsWith('/terminals/') }
-    running.set(id, mine)
-    let rest = ''
-    shell.stdout.on('data', (data) => {
-      const lines = (rest + data).split('\n')
-      rest = lines.pop()
-      for (const line of lines) {
-        mine.history.push(line)
-        mine.send(line)
-      }
-    })
+    mine = known ?? startShell(id, send, pathname.startsWith('/terminals/'))
+    later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known), receipts: true })))
+    if (!known) return void shells.push(pathname)
+    known.history.forEach(send)
+    known.send = send
   }
   if (searchParams.has('defaultShell')) start()
   socket.on('message', (raw) => {
-    const { type, data, cols, rows } = JSON.parse(raw)
+    const { type, ...frame } = JSON.parse(raw)
     later(() => {
-      if (!shell && type !== 'init') return socket.close(1008, 'init required')
-      if (!shell) start()
+      if (!mine && type !== 'init') return socket.close(1008, 'init required')
+      if (!mine) start()
       else if (type === 'init') return
-      shell?.stdin.write(`${JSON.stringify({ data, cols, rows })}\n`)
+      typeOnce(mine, frame)
+      const { idempotencyKey } = frame
+      if (idempotencyKey) later(() => socket.send(JSON.stringify({ type: 'received', idempotencyKey })))
     })
   })
 })
@@ -451,10 +491,7 @@ await type('echo kept')
 await pause(LINK_MS * 4)
 const lost = connections.length
 const from = Date.now()
-const dials = await page.evaluate(() => opened.length)
 drop()
-// A key sent before the browser learns of the drop is lost with the connection.
-await page.waitForFunction((before) => opened.length > before, dials)
 await type(' typed')
 await page.screenshot({ path: join(output, 'reconnecting.png') })
 await settled(() => line() === 'box$ echo kept typed')
@@ -477,6 +514,61 @@ assert.equal(await boxLine(), 'box$ echo hello world')
 assert.deepEqual(posted, [], 'input goes one way only')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('\nhello world') && line() === 'box$')
+
+// A connection that stops carrying anything and stays open. Nothing says so but
+// the box's silence: the line goes again over a new one, and arrives once.
+await type('echo sta')
+await pause(LINK_MS * 4)
+const stall = () => sockets.clients.forEach((socket) => { socket.stalled = true })
+stall()
+const stalledAt = Date.now()
+await type('lled')
+await page.keyboard.press('Enter')
+await settled(() => /\nstalled *\nbox\$$/.test(screenText()))
+results.stalledLineArrivedMs = Date.now() - stalledAt
+assert.ok(results.stalledLineArrivedMs < 8000, `arrived after ${results.stalledLineArrivedMs} ms`)
+assert.equal((await page.evaluate(() => screenText())).split('\nstalled').length, 2, 'the line ran once')
+
+// 2,000 characters at a person's speed, then as one paste, through a connection
+// that drops, one that stalls and a box that takes none for a while. The shell
+// must have exactly what was typed: nothing missing, nothing twice, in order.
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 .,;:(){}[]=+-_'
+const text = (salt) => Array.from({ length: 25 }, (_, row) => `${Array.from({ length: 79 }, (_, col) => LETTERS[(row * 31 + col * 7 + salt * 13 + ((row * col) % 11)) % LETTERS.length]).join('')}\n`).join('')
+const arrived = async (name, expected) => {
+  const file = join(output, name)
+  await page.keyboard.press('Control+d')
+  await settled(() => line() === 'box$')
+  const got = await readFile(file, 'utf8')
+  const at = [...expected].findIndex((letter, index) => letter !== got[index])
+  assert.equal(got, expected, `${got.length} of ${expected.length} characters, the first difference at ${at}`)
+}
+const into = async (name) => {
+  await page.keyboard.type(`cat > '${join(output, name)}'`)
+  await page.keyboard.press('Enter')
+  await pause(LINK_MS * 6)
+}
+await into('typed.txt')
+const typed = text(1)
+const trouble = new Map([
+  [300, drop],
+  [700, () => { updating = true; drop(); setTimeout(() => { updating = false }, 3000) }],
+  [1200, stall],
+  [1600, () => page.evaluate(() => { for (const socket of opened) socket.close() })],
+])
+const dialsBefore = connections.length
+for (let at = 0; at < typed.length; at += 1) {
+  await trouble.get(at)?.()
+  await page.keyboard.type(typed[at], { delay: 45 })
+}
+await arrived('typed.txt', typed)
+await into('pasted.txt')
+const pasted = text(2)
+await page.evaluate((all) => { for (let at = 0; at < all.length; at += 400) term.paste(all.slice(at, at + 400)) }, pasted)
+drop()
+await arrived('pasted.txt', pasted)
+results.exactly = { typed: typed.length, pasted: pasted.length, connections: connections.length - dialsBefore }
+assert.ok(results.exactly.connections >= 5)
+assert.equal(await page.getByRole('alert').count(), 0, 'nothing was lost, and nothing says so')
 
 // Before its token expires a connection is replaced, and nothing shows it.
 await page.evaluate(() => { window.lasts = 302_500 })
@@ -519,15 +611,79 @@ results.openedAfterUpdateMs = Date.now() - back
 assert.ok(results.openedAfterUpdateMs < CREATE_HELD_MS + 5000, `opened after ${results.openedAfterUpdateMs} ms`)
 assert.equal(await page.getByRole('status').count(), 0)
 
+// A box the proxies cannot reach for a while is dialed again until it answers,
+// and takes once what was typed meanwhile. (24 December 2026: 502, then 503,
+// then nothing more was asked, and the box was back within 25 s.)
+updating = true
+unreached = true
+creates = 0
+await page.evaluate(() => { window.term = undefined; show('unreached') })
+await says('Reconnecting')
+await page.screenshot({ path: join(output, 'not-answering.png') })
+await page.keyboard.type('echo typed-$((40+2))')
+await page.keyboard.press('Enter')
+await pause(25_000)
+await says('Reconnecting')
+updating = unreached = false
+await settled(() => window.term && screenText().includes('typed-42') && line() === 'box$')
+assert.equal((await page.evaluate(() => screenText())).split('typed-42').length, 2, 'typed once')
+assert.equal(await page.getByRole('status').count(), 0)
+
 // A box that goes away during the update is not waited for.
 updating = true
 creates = 0
 await page.evaluate(() => { window.term = undefined; show('removed') })
 await says('host is updating')
-removed = true
-await page.getByText('The terminal could not find this sandbox.').waitFor({ timeout: CREATE_HELD_MS + 5000 })
+refusal = { status: 404 }
+await page.getByText('The terminal could not find this sandbox.').waitFor({ timeout: CREATE_HELD_MS + 10_000 })
 await page.getByRole('button', { name: 'Retry connection' }).waitFor()
 assert.ok(creates >= 2, 'the box was asked again')
+
+// Too many requests: asked again once the wait it names is over, not before.
+refusal = { status: 429, retryAfter: 8 }
+creates = 0
+await page.evaluate(() => { window.term = undefined; show('busy') })
+await says('opens by itself in a moment')
+await pause(5000)
+assert.equal(creates, 1, 'asked again before the wait was over')
+refusal = undefined
+updating = false
+await settled(() => window.term && line() === 'box$')
+updating = true
+
+// What waiting cannot change is said at once, and not asked again. A box that is
+// not found is asked for twice more: a controller that restarts says that too.
+for (const [answer, words] of [
+  [{ status: 403 }, 'Your access to this sandbox ended. Reload the page.'],
+  [{ status: 404, code: 'SANDBOX_NOT_FOUND' }, 'The terminal could not find this sandbox.'],
+  [{ status: 503, code: 'HOST_LOST' }, 'The machine that ran this sandbox stopped answering.'],
+]) {
+  refusal = answer
+  creates = 0
+  await page.evaluate((id) => { window.term = undefined; show(id) }, `final-${answer.status}`)
+  await page.getByText(words).waitFor({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Retry connection' }).waitFor()
+  await pause(4000)
+  if (answer.status === 404) assert.ok(creates >= 3 && creates <= 5, `asked ${creates} times`)
+  else assert.equal(creates, 1, `asked again after ${JSON.stringify(answer)}`)
+}
+
+// A network without WebSockets, and a box that turns every other input away.
+// Each batch waits for the one before, and none is dropped or typed twice.
+refusal = undefined
+updating = false
+httpOnly = true
+await page.evaluate(() => { window.term = undefined; show('http') })
+await settled(() => window.term && line() === 'box$')
+await page.locator('.xterm').click()
+await into('over-http.txt')
+const slowly = text(3).slice(0, 480)
+await page.keyboard.type(slowly, { delay: 45 })
+await pause(2000)
+await arrived('over-http.txt', slowly)
+assert.ok(turnedAway > 20, `${turnedAway} were turned away`)
+results.overHttp = { typed: slowly.length, turnedAway }
+httpOnly = false
 
 await context.close()
 await browser.close()

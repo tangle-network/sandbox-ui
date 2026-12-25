@@ -11,12 +11,30 @@ import {
 } from '../terminal/dial';
 import { terminalRefusal } from './refusal-words';
 
-/** The box's host is updating: nothing was opened, and dialing again works once it is back. */
-export class HostUpdating extends Error {
-  constructor() {
-    super('The sandbox is restarting. Try again in a minute.');
+/** The box did not answer, so no terminal was opened: dialing again works once it is back. */
+export class NotAnswering extends Error {
+  constructor(
+    message: string,
+    /**
+     * Its host is updating, which can take minutes, too much was asked at once,
+     * or it was not found: an expired token and a controller that restarts
+     * answer that too, so it is asked again before it is believed.
+     */
+    readonly why?: 'updating' | 'busy' | 'missing',
+    /** How long the refusal asks to wait, in ms. */
+    readonly afterMs?: number,
+  ) {
+    super(message);
   }
 }
+/**
+ * Whether the box may answer the same request later: the proxies answer these
+ * for one they cannot reach. Any other refusal is final (no access, no such
+ * sandbox, a stopped one), and so is a host that is gone, whose sandbox only
+ * its owner can resume.
+ */
+const mayAnswerLater = (status: number, code?: string) =>
+  [502, 503, 504].includes(status) && code !== 'HOST_LOST';
 
 /** How long a dropped connection is dialed again before the person is asked. */
 const RESTORE_FOR_MS = 10 * 60_000;
@@ -24,6 +42,7 @@ const RESTORE_PAUSE_MS = 500;
 const RESTORE_LONGEST_PAUSE_MS = 15_000;
 /** How long before its token expires a connection is replaced. */
 const RENEW_WITHIN_MS = 5 * 60_000;
+const RENEW_AGAIN_MS = 10_000;
 const QUIET_MS = 200;
 
 /** Connects on the terminal's own host first, then through `apiUrl`. */
@@ -109,10 +128,17 @@ export async function renewBeforeExpiry({
     const wait = address.expiresAt - Date.now() - RENEW_WITHIN_MS;
     await new Promise((act) => setTimeout(act, wait));
     if (using.readyState !== WebSocket.OPEN) return;
-    dropAddress(apiUrl, connectionId);
-    const renewed = await directAddress(apiUrl, connectionId, direct);
-    const next = renewed && (await openBeside(using, renewed, connectionId, grid()));
-    if (!next) return;
+    let next: WebSocket | null = null;
+    // A refused renewal is asked for again while this connection still lives.
+    while (!next) {
+      dropAddress(apiUrl, connectionId);
+      const renewed = await directAddress(apiUrl, connectionId, direct);
+      next = renewed && (await openBeside(using, renewed, connectionId, grid()));
+      if (next) break;
+      if (using.readyState !== WebSocket.OPEN) return;
+      await new Promise((act) => setTimeout(act, RENEW_AGAIN_MS));
+      if (using.readyState !== WebSocket.OPEN) return;
+    }
     take(next);
     using.close();
     using = next;
@@ -148,6 +174,9 @@ async function openBeside(
   return null;
 }
 
+/** The wait after too many requests when the answer names none. */
+const BUSY_FOR_MS = 10_000;
+
 /** Creates a terminal over HTTP, for a browser or path without WebSockets. */
 export async function createHttpTerminal(
   apiUrl: string,
@@ -167,11 +196,21 @@ export async function createHttpTerminal(
     },
     credentials: 'include',
     body: JSON.stringify(grid),
+  }).catch(() => {
+    throw new NotAnswering(terminalRefusal(503));
   });
   if (!res.ok) {
     const refused = await res.json().catch(() => null);
-    if (refused?.code === 'HOST_AGENT_RESTARTING') throw new HostUpdating();
-    throw new Error(terminalRefusal(res.status));
+    if (refused?.code === 'HOST_AGENT_RESTARTING')
+      throw new NotAnswering('The sandbox is restarting. Try again in a minute.', 'updating');
+    const words = terminalRefusal(res.status, refused?.code);
+    if (res.status === 429) {
+      // Another origin's page may read the wait in the body, not in the header.
+      const seconds = Number(refused?.retryAfter ?? res.headers.get('Retry-After'));
+      throw new NotAnswering(words, 'busy', seconds > 0 ? seconds * 1000 : BUSY_FOR_MS);
+    }
+    if (res.status === 401 || res.status === 404) throw new NotAnswering(words, 'missing');
+    throw mayAnswerLater(res.status, refused?.code) ? new NotAnswering(words) : new Error(words);
   }
   const body = await res.json();
   const sessionId: string = body.data?.sessionId ?? body.sessionId;
@@ -197,7 +236,9 @@ export function initFrame({
 }
 
 type Frame =
-  | { type: 'ready'; restored: boolean }
+  /** `receipts`: the box confirms each input that carries a key. */
+  | { type: 'ready'; restored: boolean; receipts: boolean }
+  | { type: 'received'; key: string }
   | { type: 'output'; text: string }
   | { type: 'error' | 'broken'; message: string }
   /** `none`: token renewals and recording frames belong to the platform. */
@@ -214,10 +255,12 @@ export function readFrame(data: string | ArrayBuffer): Frame {
   }
   if (frame === null || typeof frame !== 'object' || Array.isArray(frame))
     return { type: 'output', text: data };
-  const { type, message, data: bytes, restored } = frame as Record<string, unknown>;
+  const { type, message, data: bytes, restored, receipts, idempotencyKey } = frame as Record<string, unknown>;
   switch (type) {
     case 'ready':
-      return { type, restored: restored === true };
+      return { type, restored: restored === true, receipts: receipts === true };
+    case 'received':
+      return { type, key: String(idempotencyKey) };
     case 'error':
       return { type, message: typeof message === 'string' ? message : 'Terminal WebSocket error' };
     case 'exit':

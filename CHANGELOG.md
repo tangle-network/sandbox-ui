@@ -1,3 +1,7 @@
+## 12.1.17
+
+- `CODE_THEME` registers the code colours itself, so an app that uses it always gets them. They were registered by loading the file, which an app's build may leave out. The release's package check refuses that, and it stopped 12.1.15.
+
 ## 12.1.16
 
 - `StartupScriptsPage` lists the scripts plainly, in the order they run. Each one says which new sandboxes run it, which secrets it reads and which of those are not saved, and has a switch, Edit and Delete. A change that fails says so on its row. No props changed.

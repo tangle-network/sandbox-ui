@@ -4,27 +4,31 @@ import * as React from "react"
 import { File, registerCustomCSSVariableTheme } from "@pierre/diffs"
 import { revealInScroller } from "../lib/reveal-in-scroller"
 
-const BRAND_THEME = "tangle-code"
-registerCustomCSSVariableTheme(BRAND_THEME, {
-  background: "var(--code-surface)",
-  foreground: "var(--code-text)",
-  "token-comment": "var(--code-token-comment)",
-  "token-keyword": "var(--code-token-keyword)",
-  "token-string": "var(--code-token-string)",
-  "token-string-expression": "var(--code-token-string)",
-  "token-function": "var(--code-token-function)",
-  "token-constant": "var(--code-token-number)",
-  "token-link": "var(--code-token-function)",
-  "token-parameter": "var(--code-text)",
-  "token-punctuation": "var(--code-text)",
-})
+function registerBrandTheme() {
+  const name = "tangle-code"
+  registerCustomCSSVariableTheme(name, {
+    background: "var(--code-surface)",
+    foreground: "var(--code-text)",
+    "token-comment": "var(--code-token-comment)",
+    "token-keyword": "var(--code-token-keyword)",
+    "token-string": "var(--code-token-string)",
+    "token-string-expression": "var(--code-token-string)",
+    "token-function": "var(--code-token-function)",
+    "token-constant": "var(--code-token-number)",
+    "token-link": "var(--code-token-function)",
+    "token-parameter": "var(--code-text)",
+    "token-punctuation": "var(--code-text)",
+  })
+  return { dark: name, light: name } as const
+}
 
 /**
  * The one code theme: CodeSurface and DiffView draw with Brand's code colors. It is named for both schemes
  * because the renderer locks a single theme name to dark. Set `data-code-scheme` on the surrounding element so
- * the colors follow the same scheme.
+ * the colors follow the same scheme. Its value comes from registering it, so a bundler that keeps the theme keeps
+ * its colors, and one that drops this file loses nothing in use.
  */
-export const CODE_THEME = { dark: BRAND_THEME, light: BRAND_THEME } as const
+export const CODE_THEME = registerBrandTheme()
 
 export const CODE_FONT_FAMILY = 'var(--font-mono, "Geist Mono", "JetBrains Mono", ui-monospace, monospace)'
 

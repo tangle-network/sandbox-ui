@@ -31,6 +31,9 @@
  * cell (a width, a hidden breakpoint, a wider gutter) still wins. */
 @import "@tangle-network/ui/styles/presentation.css" layer(components);
 
+/* The line icons that ui's tool rows, runs and file cards name. Without them each row has an empty square. */
+@import "@tangle-network/brand/styles/work-sprites.css" layer(components);
+
 /* Canonical font, radius and semantic-color utility registrations, imported as
  * DEFAULT theme values. A default registration still emits every Brand utility,
  * and it still outranks Tailwind's own defaults (it is declared later), but a

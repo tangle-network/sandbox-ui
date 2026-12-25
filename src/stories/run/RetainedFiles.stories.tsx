@@ -26,8 +26,10 @@ const refuse: typeof fetch = async () => Response.json({ reason: 'This run belon
 function Run({ fetcher }: { fetcher: typeof fetch }) {
   const [path, setPath] = useState('src/sumcheck/prover.rs')
   return (
-    <div className="flex h-[70vh] w-full flex-col overflow-hidden rounded-xl border border-border bg-card">
-      <RetainedFiles url="/run" fetcher={fetcher} live={false} entries={entries} path={path} onOpen={setPath} scope="workspace" complete />
+    <div className="h-[70vh] w-full overflow-hidden rounded-xl border border-border bg-card">
+      <div className="wr-root wr-inspector">
+        <RetainedFiles url="/run" fetcher={fetcher} live={false} entries={entries} path={path} onOpen={setPath} scope="workspace" complete />
+      </div>
     </div>
   )
 }

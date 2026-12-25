@@ -20,7 +20,7 @@ const pictures = {
   'dashboard-dashboardlayout--labeled-rail': async () => {},
   'workspace-sessionsidebar--quiet': async () => {},
   'run-traceworkspace--agent-drawer-open': (page) => expect(page.getByText('Submit result')).toBeVisible(),
-  'workbench-changespane--default': (page) => waitForDiffRender(page, 'RetryOptions'),
+  'workbench-changespane--many-files': (page) => waitForDiffRender(page, 'RetryOptions'),
   'workbench-embeddedappview--with-toolbar-actions': async (page) => {
     const preview = page.frameLocator('iframe')
     await expect(preview.getByRole('heading', { name: 'Local preview fixture' })).toBeVisible()

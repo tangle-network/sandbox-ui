@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Copy, Download, Maximize2, MoreHorizontal } from 'lucide-react'
 import { FileBrowser, FileError, fileReaders, likeliest, type FileEntry, type FileEvent, type FileReader, type FileSource, type FileTrouble, type FolderFile } from '@tangle-network/ui/files'
 import { Button, CopyButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@tangle-network/ui/primitives'
@@ -85,22 +85,30 @@ export function RetainedFiles({ url, fetcher = globalThis.fetch, live, entries, 
     }
   }, [url, fetcher])
 
+  // The host can stop serving the open file, so it is asked for again: with each new inventory, which every move of the
+  // agent brings, and each half minute while the run is watched. The browser itself reads a changed file again.
+  const check = useCallback(async () => {
+    const { open, failure } = now.current
+    if (!open) return
+    // The browser waits for someone to press "Try again". Here a file that can be read again comes back by itself.
+    await files.read(open, { from: 0, to: 0 }).then(() => { if (failure?.path === open) restart(count => count + 1) }, () => undefined)
+  }, [files])
   const told = useRef(entries)
   useEffect(() => {
-    const paths = new Set(entries.map(item => item.path))
-    const removed = told.current.filter(item => !paths.has(item.path)).map(item => item.path)
+    const before = told.current
+    if (before === entries) return
     told.current = entries
-    tell.current?.({ type: 'changed', entries: listed(entries), removed })
-  }, [entries])
+    const paths = new Set(entries.map(item => item.path))
+    tell.current?.({ type: 'changed', entries: listed(entries), removed: before.filter(item => !paths.has(item.path)).map(item => item.path) })
+    const { open, failure } = now.current
+    const hash = (all: readonly RetainedEntry[]) => all.find(item => item.path === open)?.sha256
+    if (failure?.path === open || hash(before) === hash(entries)) void check()
+  }, [entries, check])
   useEffect(() => {
     if (!live || !open) return
-    const check = setInterval(async () => {
-      const failed = now.current.failure?.path === open
-      // The browser waits for someone to press "Try again". A run that is watched comes back by itself.
-      await files.read(open, { from: 0, to: 0 }).then(() => { if (failed) restart(count => count + 1) }, () => undefined)
-    }, 30_000)
-    return () => clearInterval(check)
-  }, [files, live, open])
+    const timer = setInterval(check, 30_000)
+    return () => clearInterval(timer)
+  }, [check, live, open])
 
   const file = open === undefined ? undefined : read.get(open), name = file?.path.split('/').at(-1)
   const [href, setHref] = useState<string>()

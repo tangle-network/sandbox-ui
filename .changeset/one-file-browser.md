@@ -9,10 +9,11 @@ What people see:
 - The files an agent left behind, in `LiveRun`, are in the shared file browser: a search over names and text, a tab for each open file, and a reader for Markdown, JSON and tables beside the source. The open file stays in place while the agent works.
 - On a phone, Copy file, Download and Full screen are under one More button, so the file's name has room.
 - On a wide screen, long lines are no longer wrapped at first. The wrap button is in the file's bar, and the browser remembers the choice.
+- In `DiffView`, and in `CodeView` for files other than JSON, a line over 1,000 characters ends in a "…" button that shows the rest.
 
 What to change in an app:
 
-- Install `@tangle-network/ui` 12.0.51 or newer and `@tangle-network/brand` 1.31.37 or newer. ui 11 is no longer supported.
+- Install `@tangle-network/ui` 12.0.55 or newer and `@tangle-network/brand` 1.31.39 or newer. ui 11 is no longer supported.
 - `CodeView` draws one file and has no tree. Remove `paths`, `gitStatus`, `onFileSelect` and `showTree`, `showTree={false}` too. For several files, use `FileBrowser`.
 - `AgentWorkspace`, `SandboxArtifactPane` and `DirectoryPane` are gone, with their types. Use `FileBrowser`.
 - `SandboxWorkbench` loses `directory` and `layout.directoryPlacement`. Pass the files as `rail`.

@@ -5,7 +5,7 @@ import { FileDiff, getSingularPatch } from "@pierre/diffs"
 import { Button } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
 import { buildUnifiedPatch } from "./diff-utils"
-import { CODE_FONT_FAMILY, CODE_THEME, LONGEST_LINE, useHostThemeType } from "./syntax"
+import { CODE_FONT_FAMILY, CODE_THEME, useHostThemeType } from "./syntax"
 
 const DIFF_OPTIONS = {
   diffStyle: "unified",
@@ -14,7 +14,6 @@ const DIFF_OPTIONS = {
   hunkSeparators: "simple",
   expandUnchanged: false,
   theme: CODE_THEME,
-  tokenizeMaxLineLength: LONGEST_LINE,
   stickyHeader: true,
 } as const
 

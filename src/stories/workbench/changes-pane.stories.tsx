@@ -281,7 +281,7 @@ export const NoCommitsYet: Story = {
   args: {
     branch: null,
     ahead: 0,
-    files: FILES.filter((f) => f.status !== "deleted").map((f) => ({ ...f, status: "untracked" as const, deletions: 0 })),
+    files: FILES.filter((f) => f.status !== "deleted").map((f) => ({ ...f, status: "untracked" as const, additions: 0, deletions: 0 })),
     selectedPath: undefined,
   },
 }

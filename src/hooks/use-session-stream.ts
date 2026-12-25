@@ -49,6 +49,11 @@ export interface SendMessageOptions {
   /** A mode of the session's own agent for this turn, such as Codex's `persistent` (`harnessModesFor` in
    *  `@tangle-network/agent-interface`). A sidecar whose capabilities do not list it refuses the message. */
   harnessMode?: string;
+  /** What the agent may ask the person in this turn, in place of what the session was created with. */
+  interactions?: { question?: boolean; permission?: boolean; plan?: boolean };
+  /** The id of the question this message answers, once the turn that asked it is over. The sidecar takes one
+   *  answer to a question and refuses a later one. */
+  answers?: string;
 }
 
 /**
@@ -982,6 +987,8 @@ export function useSessionStream({
             ? { reasoningEffort: options.reasoningEffort }
             : {}),
           ...(options?.harnessMode ? { harnessMode: options.harnessMode } : {}),
+          ...(options?.interactions ? { interactions: options.interactions } : {}),
+          ...(options?.answers ? { answers: options.answers } : {}),
         }),
       });
       if (epoch !== sessionEpoch.current) return;

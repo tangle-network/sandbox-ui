@@ -1,7 +1,10 @@
+## 12.1.19
+
+- `ChangesPane` no longer says "+0 -0" for a file whose lines were not counted, such as one git does not track yet.
+
 ## 12.1.18
 
-- `ProviderIcon` takes a connector's logo from the one list in `@tangle-network/ui`, so it matches what other Tangle products draw. Kafka, the ad platforms (Google, LinkedIn, Meta, Microsoft, Pinterest, Reddit, Snapchat, TikTok, X and Amazon), webhooks and inbound email now have a logo. Microsoft 365, LinkedIn and Salesforce use the connector catalog's picture. Pictures from the catalog sit on a white chip, so dark ones show on a dark page.
-  - **When you upgrade:** use `@tangle-network/ui` 12.0.46 or later. UI 11 still works, and there a connector without a bundled logo only gets the catalog's default picture.
+- A message can say what the agent may ask the person: `SendMessageOptions` takes `interactions`, for that message only. It also takes `answers`, the id of a question whose turn is over, so the sidecar takes one answer to it and refuses a later one.
 
 ## 12.1.17
 

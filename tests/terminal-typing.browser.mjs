@@ -48,7 +48,7 @@ while True:
 
 await mkdir(output, { recursive: true })
 const root = await mkdtemp(resolve('node_modules/.terminal-typing-'))
-await writeFile(join(root, 'index.html'), '<!doctype html><style>body{margin:0;background:#111}#app{height:100vh}</style><div id="app"></div><script type="module" src="./page.jsx"></script>')
+await writeFile(join(root, 'index.html'), '<!doctype html><style>body{margin:0;background:#111}#app{height:100vh}.h-full{height:100%}.w-full{width:100%}</style><div id="app"></div><script type="module" src="./page.jsx"></script>')
 await writeFile(join(root, 'page.jsx'), `
 import { createRoot } from 'react-dom/client'
 import { Terminal } from '@xterm/xterm'
@@ -415,6 +415,19 @@ await promptIn('unused')
 await type('stty size')
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes(`\n${term.rows} ${term.cols}`))
+
+// Behind another tab a terminal has no size. Shown again, it still follows what
+// its program prints.
+await type('seq 200; sleep 2; seq 201 400')
+await page.keyboard.press('Enter')
+await settled(() => screenText().includes('\n200'))
+await page.evaluate(() => { document.getElementById('app').style.display = 'none' })
+await pause(300)
+await page.evaluate(() => { document.getElementById('app').style.display = '' })
+await settled(() => term.buffer.active.baseY > 300)
+await pause(300)
+assert.equal(await page.evaluate(() => term.buffer.active.baseY - term.buffer.active.viewportY), 0, 'it is at the end of its output')
+await settled(() => line() === 'box$')
 
 // A terminal on its own host skips the proxies; one whose host is gone does not wait.
 const promptAt = (id, path) => page.evaluate(async ([id, path]) => {

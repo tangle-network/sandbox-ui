@@ -2,7 +2,7 @@
 
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react"
 import { ArrowRight } from "lucide-react"
-import { Button, CodeBlock, CopyButton, SegmentedControl, Skeleton } from "@tangle-network/ui/primitives"
+import { Button, CodeBlock, CopyButton, LocalTime, SegmentedControl, Skeleton } from "@tangle-network/ui/primitives"
 import { Markdown } from "@tangle-network/ui/markdown"
 import { plainTextFromMarkdown } from "@tangle-network/ui/utils"
 import { cn } from "../lib/utils"
@@ -128,13 +128,10 @@ export function agentMessagesAt<M extends AgentMessage>(messages: readonly M[] |
 export const messageTotal = (rows: readonly AgentMessage[]) => rows.reduce((sum, row) => sum + (row.count ?? 1), 0)
 const messagesLabel = (count: number) => count.toLocaleString() + (count === 1 ? " message" : " messages")
 
-const FULL_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium", hourCycle: "h23", timeZone: "UTC" })
-/** When something was said, to the second in UTC, with its date on hover. */
+/** When something was said, on the reader's own clock, with its date, seconds and zone on hover. */
 export function MessageStamp({ at }: { at?: Time }) {
   const time = messageTime(at)
-  if (time == null) return <span>Time unavailable</span>
-  const iso = new Date(time).toISOString()
-  return <time dateTime={iso} title={FULL_TIME.format(time) + " UTC"} className="whitespace-nowrap tabular-nums">{iso.slice(11, 19)} UTC</time>
+  return time == null ? <span>Time unavailable</span> : <LocalTime at={time} className="whitespace-nowrap" />
 }
 
 const MATH = /\$[^\s$][^$]*\$/

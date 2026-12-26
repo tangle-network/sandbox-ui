@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { LocalTime } from '@tangle-network/ui/primitives'
 import { ExpandedToolDetail } from '@tangle-network/ui/run'
-import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
+import { formatSpanDuration } from '@tangle-network/ui/utils'
 import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { AgentConversationView, NewOutputPill, NOT_LOADED, RecordingStatus, useAgentConversation } from './agent-conversation'
 import { replyLabel, type AgentTranscriptEntry } from './agent-stream'
@@ -90,13 +91,13 @@ export function Conversation({ url, transport, silent, settled, call, onCall, on
       {entry?.responseStatus ? <div className="wr-call-body" key={call}>
         <header>
           <h3>{replyLabel(entry.responseStatus)}</h3>
-          <time dateTime={new Date(entry.at).toISOString()}>{formatUtcTime(new Date(entry.at))}</time>
+          <LocalTime at={entry.at} />
         </header>
         <ReplyDetail entry={entry} />
       </div> : entry && item?.kind === 'tool' && item.part ? <div className="wr-call-body" key={call}>
         <header>
           <h3 title={entry.name}>{item.call.label}</h3>
-          <time dateTime={new Date(entry.at).toISOString()}>{formatUtcTime(new Date(entry.at))}</time>
+          <LocalTime at={entry.at} />
           {entry.call.duration !== undefined && <span>{formatSpanDuration(entry.call.duration)}</span>}
         </header>
         {entry.call.status === 'running' && <p role="status">{conversation.ended ? 'Result not captured' : 'Waiting for the result…'}</p>}

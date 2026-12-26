@@ -4,19 +4,13 @@ import * as React from "react"
 import { GitBranch, RefreshCw } from "lucide-react"
 import { Button, Skeleton, Textarea } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
-import { DiffStatsBadge, GitStatusBadge, PanelHeader } from "./panel-header"
+import { DiffStatsBadge, FilePath, GitStatusBadge, PanelHeader } from "./panel-header"
 import { DiffView } from "./diff-view"
 import { buildUnifiedPatch, computeDiffStats } from "./diff-utils"
 import type { ChangedFile, ChangesPaneProps } from "./types"
 import { focusRing, focusRingInset } from "@tangle-network/ui/utils"
 
 const BORDER = "border-[var(--md3-outline-variant)]"
-
-function splitPath(path: string): { dir: string; base: string } {
-  const at = path.lastIndexOf("/")
-  if (at < 0) return { dir: "", base: path }
-  return { dir: path.slice(0, at + 1), base: path.slice(at + 1) }
-}
 
 /**
  * The contents a diff needs, or `null` while the consumer is still resolving
@@ -262,7 +256,6 @@ export function ChangesPane({
           >
             {files.map((file, index) => {
               const isSelected = index === selectedIndex
-              const { dir, base } = splitPath(file.path)
               // Roving tabindex: the selected row (or the first, before any
               // selection) is the list's single tab stop.
               const tabbable = isSelected || (selectedIndex < 0 && index === 0)
@@ -283,11 +276,7 @@ export function ChangesPane({
                     isSelected ? "bg-surface-container-high" : "hover:bg-surface-container",
                   )}
                 >
-                  {/* In a narrow pane the folder is cut before the name */}
-                  <span className="flex min-w-0 flex-1 font-mono" title={file.path}>
-                    {dir && <span className="truncate text-muted-foreground">{dir}</span>}
-                    <span className="max-w-full shrink-0 truncate text-foreground">{base}</span>
-                  </span>
+                  <FilePath path={file.path} className="flex-1" />
                   <GitStatusBadge status={file.status} />
                   <span className="flex w-[5.5rem] shrink-0 justify-end tabular-nums">
                     {/* git counts no lines in a file it does not track yet */}

@@ -17,11 +17,13 @@ const WAITS_FOR_MS = {
   missing: MISSING_FOR_MS,
 };
 
+/** Shown only until a terminal has opened once: a later drop says Reconnecting by itself. */
 const WAITING = {
-  silent: 'Reconnecting. The sandbox is not answering yet.',
+  silent: 'Connecting. The sandbox is not answering yet.',
   busy: 'Too much was opened at once. This terminal opens by itself in a moment.',
   updating: 'The sandbox’s host is updating. This terminal opens when it is back.',
-  missing: 'Reconnecting. The sandbox is not answering yet.',
+  // Soon over, so the view keeps its own words for connecting.
+  missing: null,
 };
 
 /** What a terminal that is still opening tells the person, until it opened or failed (`over`). */

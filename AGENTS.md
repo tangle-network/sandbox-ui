@@ -33,7 +33,7 @@ Keep generic event adaptation in that owner instead of duplicating it here.
 Read [package scripts](package.json) for local checks.
 For code or export changes, run `pnpm signoff` on Linux. This checks types, builds the package, tests a packed consumer, and opens every story.
 Use repository-relative paths and fictional accounts in examples. Keep machine-specific runbooks and scratch captures outside the public repository.
-When a change looks different, put a before and an after picture in the pull request. The [browser tests](tests/visual/README.md) compare no pictures.
+When a change looks different, put a before and an after picture in the pull request. The [browser tests](tests/visual/README.md) compare pictures of eight parts.
 
 Read [the release workflow](.github/workflows/release.yml) before releasing.
 A version change triggers the release; update the changelog with the consumer-visible behavior.

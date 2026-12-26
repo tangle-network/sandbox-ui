@@ -10,6 +10,7 @@ export default defineConfig({
   testDir: './tests/visual',
   fullyParallel: true,
   forbidOnly: true,
+  updateSnapshots: 'none',
   reporter: process.env.CI ? 'dot' : 'list',
   // Bound concurrency to keep Storybook responsive.
   workers: 4,
@@ -18,7 +19,7 @@ export default defineConfig({
   retries: 1,
   // Generous ceilings: a shared Linux host under load slows rendering.
   timeout: 60_000,
-  expect: { timeout: 30_000 },
+  expect: { timeout: 30_000, toHaveScreenshot: { animations: 'disabled', caret: 'hide' } },
   use: {
     ...devices['Desktop Chrome'],
     baseURL: `http://127.0.0.1:${storybookPort}`,

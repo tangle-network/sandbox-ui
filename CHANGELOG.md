@@ -1,7 +1,35 @@
-## 13.0.3
+## 13.0.7
 
 - `useSessionStream` connects again when its connection goes silent. A network that died without closing the connection left the chat waiting forever. Now the page says that it is reconnecting (`SESSION_STREAM_SILENT`) and then shows what the agent wrote meanwhile. The limit is three of the runtime's signs of life: 45 seconds, or 90 for a sandbox whose runtime is from before 4 December 2026. A quiet turn keeps its connection, and so does one to a server that sends no sign of life.
 - A lost connection comes back after a random wait. The first is between half a second and two seconds, and later ones grow up to 30 seconds. After an outage, the open chats no longer return in the same second.
+
+## 13.0.6
+
+- An integration card shows its connection state in full on a phone. A long name is shortened instead of the state.
+- The bar above an open file always shows the file's name. A long name keeps its start and its ending, and in a narrow pane the folder and the state make room for it. Screen readers still hear both.
+
+## 13.0.5
+
+- Times in a live run, its messages and its tool calls are on the reader's own clock, like the chat beside them. Point at one to see the date, seconds and zone. A page drawn on a server says UTC until it is live. A published record, `AgentRecord` and `RecordEpisodes`, stays in UTC.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.59, `@tangle-network/brand` 1.31.42 and `@tangle-network/charts` 4.0.77 or newer.
+- `AgentGraph`: on a small agent card, the model's logo fits its tile. It was drawn too large there and cut off at the edges.
+
+## 13.0.4
+
+- A line drawn ahead of the box no longer continues over a new prompt. It could when the line was longer than the terminal is wide.
+
+## 13.0.3
+
+- A terminal that has not opened yet says that it is connecting. It said Reconnecting while its sandbox did not answer or was not found, although it had never been connected. A terminal that was open and dropped still says Reconnecting.
+
+## 13.0.2
+
+- `NetworkWall` names its modes Open, Only these hosts and None. They were Open, Strict and Blocked.
+
+## 13.0.1
+
+- A new terminal opens within about a second when its host takes the connection and never answers, as a host does for some seconds while it updates. It used to wait for that host. If the first way in has not answered after half a second, `TerminalView` dials the other one beside it, uses whichever opens first and closes the other. There is still one shell, and nothing typed is sent twice.
+- What a terminal's old output asks the terminal (its cursor, its colors) is not answered into the command line after a reconnect, also when the old output arrives late.
 
 ## 13.0.0
 

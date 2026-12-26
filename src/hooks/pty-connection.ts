@@ -1,13 +1,15 @@
 import type { AgentInteractiveSessionControlClaim } from '@tangle-network/agent-interface';
 import {
   avoidHosts,
+  DIRECT_WITHIN_MS,
   type DirectTerminal,
   directAddress,
   dropAddress,
-  isDialed,
   knownAddress,
+  takeDialed,
   type TerminalAddress,
   terminalSocket,
+  type Way,
 } from '../terminal/dial';
 import { terminalRefusal } from './refusal-words';
 
@@ -45,28 +47,115 @@ const RENEW_WITHIN_MS = 5 * 60_000;
 const RENEW_AGAIN_MS = 10_000;
 const QUIET_MS = 200;
 
-/** Connects on the terminal's own host first, then through `apiUrl`. */
-export async function dialEitherWay({
-  apiUrl,
-  connectionId,
-  direct,
-  connect,
-  current,
-}: {
+/** A way in that is not open after this gets the other one beside it. */
+const BESIDE_AFTER_MS = 500;
+/** What the proxies between a browser and a box may take to open a connection. */
+const PROXIED_WITHIN_MS = 10_000;
+
+interface EitherWay {
   apiUrl: string;
   connectionId: string;
   direct: DirectTerminal | undefined;
-  connect: (address?: TerminalAddress) => Promise<boolean>;
-  current: () => boolean;
-}): Promise<boolean> {
-  // A connection dialed ahead already found its way in.
-  const address = isDialed(apiUrl, connectionId)
-    ? null
-    : await directAddress(apiUrl, connectionId, direct);
-  if (!current()) return false;
-  if (!address) return connect();
-  if (await connect(address)) return true;
-  if (!current()) return false;
+  token: string;
+  /** The size to start a shell at while the connection opens, when it may start one. */
+  grid: { cols: number; rows: number } | undefined;
+  /** The terminal no longer wants this connection. */
+  signal: AbortSignal;
+}
+
+/** Waits until a connection is open. One that fails, or is no longer wanted, is closed. */
+const opening = (way: Way, signal: AbortSignal) =>
+  new Promise<Way>((resolve, reject) => {
+    const { socket, host, since } = way;
+    const end = (act: () => void) => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', fail);
+      socket.onopen = socket.onclose = null;
+      act();
+    };
+    const fail = () => end(() => {
+      socket.close();
+      reject(new Error('The connection did not open'));
+    });
+    const within = host ? DIRECT_WITHIN_MS : PROXIED_WITHIN_MS;
+    const timer = setTimeout(fail, since + within - performance.now());
+    signal.addEventListener('abort', fail);
+    socket.onopen = () => end(() => resolve(way));
+    socket.onclose = fail;
+    if (signal.aborted) fail();
+    else if (socket.readyState === WebSocket.OPEN) socket.onopen?.(new Event('open'));
+  });
+
+/**
+ * The first of a terminal's two ways in that opens: its own host, or the proxies.
+ * They are dialed one after the other, half a second apart, or at once when the
+ * first fails. A host in the middle of an update takes a connection and never
+ * answers it. No first frame is sent before one is open, and both name the same
+ * terminal, so there is one shell whichever wins.
+ */
+async function firstOpen(either: EitherWay): Promise<Way | null> {
+  const { apiUrl, connectionId, direct, token, grid, signal } = either;
+  const ahead = takeDialed(apiUrl, connectionId);
+  if (ahead?.socket.readyState === WebSocket.OPEN) return ahead;
+  let won: Way | null = null;
+  let hostSilent = false;
+  const dial = (base: string, credential: string, host: boolean) => {
+    const socket = won ? null : terminalSocket(base, connectionId, credential, grid, !host && hostSilent);
+    if (!socket) throw new Error('No connection can be opened');
+    return opening({ socket, host, since: performance.now() }, signal);
+  };
+  let hostTried: Promise<Way> | undefined;
+  const onHost = async () => {
+    const address = await directAddress(apiUrl, connectionId, direct);
+    if (!address) throw new Error('This terminal has no address on a host');
+    hostTried = dial(address.apiUrl, address.token, true);
+    return hostTried;
+  };
+  const proxied = async () => dial(apiUrl, token, false);
+  const [first, other] = ahead
+    ? [opening(ahead, signal), ahead.host ? proxied : onHost]
+    : [direct ? onHost() : proxied(), direct ? proxied : undefined];
+  if (ahead?.host) hostTried = first;
+  const waited = ahead ? performance.now() - ahead.since : 0;
+  const early = await Promise.race([
+    first.then(() => 'open' as const, () => 'failed' as const),
+    new Promise<'late'>((act) => setTimeout(act, BESIDE_AFTER_MS - waited, 'late')),
+  ]);
+  if (early === 'open') return first;
+  if (signal.aborted) return null;
+  hostSilent = early === 'late' && hostTried !== undefined;
+  const ways = other ? [first, other()] : [first];
+  won = await Promise.any(ways).catch(() => null);
+  for (const way of ways)
+    way.then(
+      // Both opened: one is enough.
+      (late) => late !== won && late.socket.close(),
+      () => undefined,
+    );
+  if (won && !won.host)
+    // The host may only be slow. One that does not answer at all is left alone for a while.
+    hostTried?.catch(() => {
+      if (signal.aborted) return;
+      dropAddress(apiUrl, connectionId);
+      avoidHosts(apiUrl, connectionId);
+    });
+  return won;
+}
+
+/** Connects on the terminal's own host or through `apiUrl`, whichever opens first. */
+export async function dialEitherWay({
+  connect,
+  ...either
+}: EitherWay & { connect: (way?: Way) => Promise<boolean> }): Promise<boolean> {
+  const { apiUrl, connectionId, signal } = either;
+  const way = await firstOpen(either);
+  if (!way || signal.aborted) {
+    way?.socket.close();
+    return false;
+  }
+  if (await connect(way)) return true;
+  if (signal.aborted || !way.host) return false;
+  // The host opened the connection and did not open the terminal.
   dropAddress(apiUrl, connectionId);
   if (!(await connect())) return false;
   avoidHosts(apiUrl, connectionId);

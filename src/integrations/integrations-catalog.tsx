@@ -185,7 +185,8 @@ export function IntegrationsCatalog({
     compact && reserveConnectionContext && "w-full min-h-[136px]");
   const headerClass = cn("flex w-full min-w-0 gap-2", compact ? "flex-col items-center" : "items-start gap-3");
   // One fixed-height line for the status pill, so a skeleton tile measures the tile it becomes.
-  const statusClass = cn("flex h-6 w-full min-w-0 items-center", compact ? "justify-center" : "justify-start");
+  // In a tile it may use the tile's whole width: the state is read in full, and the name gives way.
+  const statusClass = cn("flex h-6 min-w-0 items-center", compact ? "-mx-3 self-stretch justify-center" : "w-full justify-start");
   const clearFilters = () => { onQueryChange(""); onCategoryFilterChange?.(""); };
 
   return (
@@ -268,7 +269,7 @@ export function IntegrationsCatalog({
           const status = integrationTileStatus(row, { connecting });
           const pill = (
             <div className={statusClass}>
-              <StatusPill tone={status.tone} size="sm" className="max-w-full" data-testid={`status-${row.providerId}`} data-tone={status.tone}>
+              <StatusPill tone={status.tone} size="sm" className={cn("max-w-full", compact && "px-1.5")} data-testid={`status-${row.providerId}`} data-tone={status.tone}>
                 <span className="truncate">{status.label}</span>
               </StatusPill>
             </div>

@@ -3,7 +3,8 @@
 // It checks that a key is drawn before the box answers, and that what stays on
 // screen is only what the box sent: passwords, corrections, full-screen programs.
 // Then it opens a terminal dialed ahead, one that was not and one on its own
-// host, and drops a connection in the middle of a line.
+// host, also when that host is slow or never answers, and drops a connection in
+// the middle of a line.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises'
@@ -48,7 +49,7 @@ while True:
 
 await mkdir(output, { recursive: true })
 const root = await mkdtemp(resolve('node_modules/.terminal-typing-'))
-await writeFile(join(root, 'index.html'), '<!doctype html><style>body{margin:0;background:#111}#app{height:100vh}.h-full{height:100%}.w-full{width:100%}</style><div id="app"></div><script type="module" src="./page.jsx"></script>')
+await writeFile(join(root, 'index.html'), '<!doctype html><style>body{margin:0;background:#111}#app{height:100vh}.h-full{height:100%}.w-full{width:100%}[role=status],[role=alert]{color:#bbb;font:13px sans-serif;text-align:center;padding-top:20px}</style><div id="app"></div><script type="module" src="./page.jsx"></script>')
 await writeFile(join(root, 'page.jsx'), `
 import { createRoot } from 'react-dom/client'
 import { Terminal } from '@xterm/xterm'
@@ -56,11 +57,16 @@ import { TerminalView, dialTerminal } from '${resolve('src/terminal/index.ts')}'
 const open = Terminal.prototype.open
 Terminal.prototype.open = function (box) { window.term = this; return open.call(this, box) }
 const Socket = window.WebSocket
+const clock = performance.now.bind(performance)
+let ahead = 0
+performance.now = () => clock() + ahead
+/** A host that did not answer is left alone for a minute: this is that minute. */
+window.aMinuteLater = () => { ahead += 61_000 }
 window.opened = []
 window.WebSocket = class extends Socket { constructor(...of) { super(...of); opened.push(this) } }
 const root = createRoot(document.getElementById('app'))
 const box = { apiUrl: location.origin, token: 'local' }
-const host = (path) => async () => ({ apiUrl: location.origin + path, token: 'local', expiresAt: Date.now() + (window.lasts ?? 900_000) })
+const host = (path) => async () => ({ apiUrl: new URLSearchParams(location.search).get('hosts') + path, token: 'local', expiresAt: Date.now() + (window.lasts ?? 900_000) })
 window.show = (id, path) => root.render(<TerminalView key={id} {...box} connectionId={id} isActive direct={path && host(path)} />)
 window.dial = (id, path) => dialTerminal({ ...box, connectionId: id, direct: path && host(path) })
 show('typing')
@@ -143,16 +149,21 @@ const server = createServer(async (req, res) => {
 // As the box does it: a shell starts on the upgrade that asks for one, or on the
 // first frame, which must be `init`; a later `init` changes nothing. The shell
 // outlives its connection, and the next one is sent all it ever wrote. `/host` is
-// the way in without the proxies, but not to a shell opened through them, and
-// nothing answers at `/gone`.
+// the way in without the proxies, but not to a shell opened through them. Nothing
+// is there at `/gone`, a host that is updating takes a connection at `/silent` and
+// never answers it, and one at `/slow` answers after the proxies do.
 const shells = []
 /** What the link adds at most to one answer, in ms. */
 let uneven = 0
 const connections = []
+/** The terminals whose page said that their host had not answered. */
+const silent = []
 const running = new Map()
 const startShell = (id, send, proxied = true) => {
   const shell = spawn('python3', ['-c', PTY], { stdio: ['pipe', 'pipe', 'inherit'] })
-  const mine = { shell, history: [], send, proxied, keys: new Set() }
+  // Everyone attached is sent what it writes.
+  const outs = new Set([send])
+  const mine = { shell, history: [], outs, send: (line) => outs.forEach((out) => out(line)), proxied, keys: new Set() }
   running.set(id, mine)
   let rest = ''
   shell.stdout.on('data', (data) => {
@@ -169,12 +180,14 @@ const sockets = new WebSocketServer({
   server,
   verifyClient: ({ req }, accept) => {
     const [, first] = req.url.split('/')
-    setTimeout(() => accept(first !== 'gone' && !updating && !httpOnly, 503), first === 'terminals' ? HANDSHAKE_MS : 0)
+    if (first === 'silent') return
+    setTimeout(() => accept(first !== 'gone' && !updating && !httpOnly, 503), first === 'terminals' ? HANDSHAKE_MS : first === 'slow' ? 1500 : 0)
   },
   handleProtocols: () => 'tangle.terminal.v1',
 }).on('connection', (socket, request) => {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost')
   connections.push(pathname)
+  if (searchParams.has('hostSilent')) silent.push(pathname)
   const id = pathname.split('/').at(-2)
   let mine
   // In order, as a connection delivers: two timers due together may swap.
@@ -193,7 +206,8 @@ const sockets = new WebSocketServer({
     later(() => socket.send(JSON.stringify({ type: 'ready', restored: Boolean(known), ...(older ? {} : { receipts: true }) })))
     if (!known) return void shells.push(pathname)
     known.history.forEach(send)
-    known.send = send
+    known.outs.add(send)
+    socket.on('close', () => known.outs.delete(send))
   }
   if (searchParams.has('defaultShell')) start()
   socket.on('message', (raw) => {
@@ -213,13 +227,16 @@ const sockets = new WebSocketServer({
   })
 })
 const drop = () => sockets.clients.forEach((socket) => socket.terminate())
-await new Promise((done) => server.listen(0, '127.0.0.1', done))
+// The hosts have an address of their own: a browser opens one WebSocket at a time
+// to each, so one that never answers would hold up the proxies here.
+const hosts = createServer().on('upgrade', (...of) => server.emit('upgrade', ...of))
+for (const one of [server, hosts]) await new Promise((done) => one.listen(0, '127.0.0.1', done))
 
 const browser = await chromium.launch()
 const context = await browser.newContext({ viewport: { width: 900, height: 480 }, recordVideo: { dir: output, size: { width: 900, height: 480 } } })
 const page = await context.newPage()
 page.on('pageerror', (error) => console.error(error))
-await page.goto(`http://127.0.0.1:${server.address().port}`)
+await page.goto(`http://127.0.0.1:${server.address().port}/?hosts=http://127.0.0.1:${hosts.address().port}`)
 await page.evaluate(() => {
   const layer = () => document.querySelector('.xterm-local-echo')
   window.line = () => term.buffer.active.getLine(term.buffer.active.baseY + term.buffer.active.cursorY)?.translateToString(true).trimEnd() ?? ''
@@ -413,6 +430,29 @@ assert.equal(await page.evaluate(() => drawn), '', 'a secret another viewer is a
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('[hunter4]'))
 
+// Nor does a line that wraps go on over a new prompt that ends under the column
+// typing stood at, whether its command comes key by key or whole.
+const send = (data) => running.get('typing').shell.stdin.write(`${JSON.stringify({ data })}\n`)
+for (const [prompt, whole] of [['Password', false], ['Passphrase', true], ['Password', true], ['Passphrase', false]]) {
+  await page.keyboard.type('b'.repeat(cols - 'box$ '.length + prompt.length + 2), { delay: 12 })
+  await pause(LINK_MS * 5)
+  const command = `\x15read -s -p '${prompt}: ' d; echo "[$d]"\r`
+  for (const part of whole ? [command] : command) {
+    send(part)
+    await pause(10)
+  }
+  await page.waitForFunction((asked) => line() === asked, `${prompt}:`)
+  await pause(LINK_MS * 4)
+  await page.evaluate(() => { drawn = '' })
+  await type('hunter5')
+  await pause(LINK_MS * 4)
+  assert.equal(await page.evaluate(() => drawn), '', 'a drawn-ahead line does not go on over a new prompt')
+  await page.keyboard.press('Enter')
+  await settled(() => line() === 'box$')
+  await page.keyboard.press('Control+l')
+  await pause(LINK_MS * 4)
+}
+
 // Nor when the words that ask for it asked for something else just before.
 await type(`read -p 'Token: ' a; read -s -p 'Token: ' b; echo "[$a $b]"`)
 await page.keyboard.press('Enter')
@@ -532,7 +572,10 @@ const promptAt = (id, path) => page.evaluate(async ([id, path]) => {
   const from = performance.now()
   window.term = undefined
   show(id, path)
-  while (!window.term || !line().startsWith('box$')) await new Promise(requestAnimationFrame)
+  while (!window.term || !line().startsWith('box$')) {
+    if (performance.now() - from > 20_000) throw new Error('no prompt in 20 s at ' + path)
+    await new Promise(requestAnimationFrame)
+  }
   return performance.now() - from
 }, [id, path])
 results.newTerminalPromptMs.onItsHost = await promptAt('near', '/host')
@@ -662,6 +705,37 @@ await settled(() => screenText().includes('\nlong lived') && line() === 'box$')
 await promptAt('cold', '/host')
 assert.deepEqual(connections.slice(-2), ['/host/terminals/cold/ws', '/terminals/cold/ws'])
 
+// A host that is slow loses to the proxies, and is used again for the next one.
+const once = async (id) => {
+  await type('echo $((40+2))-' + id)
+  await page.keyboard.press('Enter')
+  await settled(() => line() === 'box$')
+  await pause(1500)
+  assert.equal((await page.evaluate(() => screenText())).split(`\n42-${id}`).length, 2, 'typed and shown once')
+  assert.equal(shells.filter((path) => path.includes(`/${id}/`)).length, 1, 'one shell')
+  assert.equal([...sockets.clients].filter(({ readyState }) => readyState === 1).length, 1, 'one connection is left')
+}
+results.newTerminalPromptMs.hostSlow = await promptAt('slow', '/slow')
+await once('slow')
+assert.deepEqual(connections.slice(-2), ['/terminals/slow/ws', '/slow/terminals/slow/ws'])
+await promptAt('next', '/host')
+assert.equal(connections.at(-1), '/host/terminals/next/ws')
+
+// A host that takes the connection and never answers, dialed ahead and not. (25
+// December 2026: a new terminal waited 7 s for one, while its host was updating.)
+await page.evaluate(() => { dial('ahead-of-silence', '/silent') })
+await pause(300)
+results.newTerminalPromptMs.hostSilentAhead = await promptAt('ahead-of-silence', '/silent')
+await page.screenshot({ path: join(output, 'host-silent.png') })
+await once('ahead-of-silence')
+await page.evaluate(() => aMinuteLater())
+results.newTerminalPromptMs.hostSilent = await promptAt('silence', '/silent')
+await once('silence')
+for (const ms of [results.newTerminalPromptMs.hostSilentAhead, results.newTerminalPromptMs.hostSilent])
+  assert.ok(ms < 2500, `a prompt after ${ms} ms`)
+assert.deepEqual(silent, ['slow', 'ahead-of-silence', 'silence'].map((id) => `/terminals/${id}/ws`), 'each is counted once')
+await page.evaluate(() => aMinuteLater())
+
 results.newTerminalPromptMs.hostGone = await promptAt('far', '/gone')
 assert.deepEqual(connections.slice(-1), ['/terminals/far/ws'])
 
@@ -690,12 +764,12 @@ updating = true
 unreached = true
 creates = 0
 await page.evaluate(() => { window.term = undefined; show('unreached') })
-await says('Reconnecting')
+await says('Connecting. The sandbox is not answering yet.')
 await page.screenshot({ path: join(output, 'not-answering.png') })
 await page.keyboard.type('echo typed-$((40+2))')
 await page.keyboard.press('Enter')
 await pause(25_000)
-await says('Reconnecting')
+await says('Connecting. The sandbox is not answering yet.')
 updating = unreached = false
 await settled(() => window.term && screenText().includes('typed-42') && line() === 'box$')
 assert.equal((await page.evaluate(() => screenText())).split('typed-42').length, 2, 'typed once')
@@ -733,6 +807,10 @@ for (const [answer, words] of [
   refusal = answer
   creates = 0
   await page.evaluate((id) => { window.term = undefined; show(id) }, `final-${answer.status}`)
+  if (answer.status === 404) {
+    await pause(1500)
+    await says('Connecting to terminal…')
+  }
   await page.getByText(words).waitFor({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Retry connection' }).waitFor()
   await pause(4000)
@@ -761,6 +839,7 @@ await context.close()
 await browser.close()
 for (const { shell } of running.values()) shell.kill()
 server.close()
+hosts.close()
 server.closeAllConnections()
 for (const file of await readdir(output)) if (file.endsWith('.webm')) await rename(join(output, file), join(output, 'typing.webm'))
 console.log(JSON.stringify(results))

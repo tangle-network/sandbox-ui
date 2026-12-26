@@ -6,6 +6,7 @@ import { createParser } from 'eventsource-parser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionMessage, SessionPart, TextPart, ToolPart, ReasoningPart } from '@tangle-network/ui/types';
 import { useReconnect } from './use-reconnect';
+import { silenceWatch } from './session-stream-silence';
 import { encodeTextForWire } from './wire-encoding';
 
 // ---------------------------------------------------------------------------
@@ -386,6 +387,7 @@ export function useSessionStream({
 
   const abortRef = useRef<AbortController | null>(null);
   const reconnect = useReconnect(SESSION_STREAM_RECONNECT_DELAY_MS);
+  const [silence] = useState(silenceWatch);
   const activeAssistantMessageIdsRef = useRef<Set<string>>(new Set());
   const completedExecutionIdsRef = useRef<Set<string>>(new Set());
   const lastEventIdRef = useRef('');
@@ -538,6 +540,11 @@ export function useSessionStream({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    let silent = false;
+    silence.starting(apiUrl, () => {
+      silent = true;
+      controller.abort();
+    });
 
     try {
       const eventQuery = new URLSearchParams({ sessionId, [PART_TEXT]: PART_TEXT_SUFFIX });
@@ -566,6 +573,7 @@ export function useSessionStream({
 
       if (!res.ok) throw await responseError(res, 'Live response connection failed');
       if (controller.signal.aborted) return;
+      silence.heard();
       reconnect.opened();
       updateStatus({ connection: 'connected', error: null, errorCode: null });
 
@@ -587,7 +595,9 @@ export function useSessionStream({
       const partText = new PartTextCoder();
       let parserFailure: SessionStreamError | null = null;
       const parser = createParser({
+        onComment: silence.comment,
         onEvent(event) {
+          silence.event(event.event);
           if (event.id) lastEventIdRef.current = event.id;
           if (!event.data) return;
 
@@ -613,6 +623,7 @@ export function useSessionStream({
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        silence.heard();
         parser.feed(decoder.decode(value, { stream: true }));
         if (parserFailure) throw parserFailure;
       }
@@ -625,13 +636,19 @@ export function useSessionStream({
         'SESSION_STREAM_CLOSED',
         'The live response stream closed before the session ended. Reconnecting…',
       );
-    } catch (err) {
-      if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
+    } catch (cause) {
+      const err = silent
+        ? new SessionStreamError('SESSION_STREAM_SILENT', 'The live response stream went silent. Reconnecting…')
+        : cause;
+      if (err === cause && (controller.signal.aborted || (cause as Error).name === 'AbortError')) return;
       updateStatus({ connection: 'reconnecting', ...errorStatus(err, 'SSE connection error') });
 
       reconnect.after(() => void connectSSE());
+    } finally {
+      // A connection that replaced this one keeps its own watch.
+      if (abortRef.current === controller) silence.stop();
     }
-  }, [apiUrl, token, sessionId, enabled, reconnect]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apiUrl, token, sessionId, enabled, reconnect, silence]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Joins the turn the session was already running when this page opened.

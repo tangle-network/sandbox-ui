@@ -1,3 +1,8 @@
+## 13.0.7
+
+- `useSessionStream` connects again when its connection goes silent. A network that died without closing the connection left the chat waiting forever. Now the page says that it is reconnecting (`SESSION_STREAM_SILENT`) and then shows what the agent wrote meanwhile. The limit is three of the runtime's signs of life: 45 seconds, or 90 for a sandbox whose runtime is from before 4 December 2026. A quiet turn keeps its connection, and so does one to a server that sends no sign of life.
+- A lost connection comes back after a random wait. The first is between half a second and two seconds, and later ones grow up to 30 seconds. After an outage, the open chats no longer return in the same second.
+
 ## 13.0.6
 
 - An integration card shows its connection state in full on a phone. A long name is shortened instead of the state.

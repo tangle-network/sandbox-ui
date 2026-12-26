@@ -18,8 +18,8 @@ const GIT_STATUS_META: Record<RichFileTreeGitStatus, { label: string; tone: Stat
 export function GitStatusBadge({ status }: { status: RichFileTreeGitStatus }) {
   const meta = GIT_STATUS_META[status]
   return (
-    <StatusPill tone={meta.tone} title={meta.label} className="@max-[25rem]/artifact-tools:pointer-coarse:px-1">
-      <span className="@max-[28rem]/artifact-tools:sr-only">{meta.label}</span>
+    <StatusPill tone={meta.tone} title={meta.label}>
+      {meta.label}
     </StatusPill>
   )
 }
@@ -80,7 +80,8 @@ export function PanelHeader({ filename, path, gitStatus, stats, copyText, childr
         {base > 0 && <span className="truncate text-muted-foreground @max-[32rem]/artifact-tools:sr-only">{whole.slice(0, base)}</span>}
         <FileName name={whole.slice(base)} />
       </span>
-      {gitStatus && <GitStatusBadge status={gitStatus} />}
+      {/* In a narrow panel the name needs this room; a screen reader still hears the state. */}
+      {gitStatus && <span className="inline-flex shrink-0 @max-[28rem]/artifact-tools:sr-only"><GitStatusBadge status={gitStatus} /></span>}
       <div className="relative ml-auto flex shrink-0 items-center gap-3 @max-[28rem]/artifact-tools:gap-2">
         {stats && <DiffStatsBadge stats={stats} />}
         {children}

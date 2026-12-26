@@ -430,6 +430,29 @@ assert.equal(await page.evaluate(() => drawn), '', 'a secret another viewer is a
 await page.keyboard.press('Enter')
 await settled(() => screenText().includes('[hunter4]'))
 
+// Nor does a line that wraps go on over a new prompt that ends under the column
+// typing stood at, whether its command comes key by key or whole.
+const send = (data) => running.get('typing').shell.stdin.write(`${JSON.stringify({ data })}\n`)
+for (const [prompt, whole] of [['Password', false], ['Passphrase', true], ['Password', true], ['Passphrase', false]]) {
+  await page.keyboard.type('b'.repeat(cols - 'box$ '.length + prompt.length + 2), { delay: 12 })
+  await pause(LINK_MS * 5)
+  const command = `\x15read -s -p '${prompt}: ' d; echo "[$d]"\r`
+  for (const part of whole ? [command] : command) {
+    send(part)
+    await pause(10)
+  }
+  await page.waitForFunction((asked) => line() === asked, `${prompt}:`)
+  await pause(LINK_MS * 4)
+  await page.evaluate(() => { drawn = '' })
+  await type('hunter5')
+  await pause(LINK_MS * 4)
+  assert.equal(await page.evaluate(() => drawn), '', 'a drawn-ahead line does not go on over a new prompt')
+  await page.keyboard.press('Enter')
+  await settled(() => line() === 'box$')
+  await page.keyboard.press('Control+l')
+  await pause(LINK_MS * 4)
+}
+
 // Nor when the words that ask for it asked for something else just before.
 await type(`read -p 'Token: ' a; read -s -p 'Token: ' b; echo "[$a $b]"`)
 await page.keyboard.press('Enter')

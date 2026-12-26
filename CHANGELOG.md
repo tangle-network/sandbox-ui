@@ -1,3 +1,7 @@
+## 13.0.4
+
+- A line drawn ahead of the box no longer continues over a new prompt. It could when the line was longer than the terminal is wide.
+
 ## 13.0.3
 
 - A terminal that has not opened yet says that it is connecting. It said Reconnecting while its sandbox did not answer or was not found, although it had never been connected. A terminal that was open and dropped still says Reconnecting.

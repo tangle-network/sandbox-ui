@@ -34,14 +34,27 @@ export function DiffStatsBadge({ stats, className }: { stats: DiffStats; classNa
   )
 }
 
-/** A file's name; too long for its place, it loses its middle and keeps its ending: "agent-ru….ts". */
-export function FileName({ name }: { name: string }) {
+/** Whole letters only: a part of one would read as a gap or as another letter. */
+const wholeLettersBeside = (letters: number) => ({ maxWidth: `round(down, calc(100% - ${letters}ch + 0.5px), 1ch)` })
+
+/** A path in mono type. The folder gives way first; then the name loses its middle and keeps its ending: "agent-ru….ts". */
+export function FilePath({ path, title = path, className, folderClassName }: {
+  path: string
+  title?: string
+  className?: string
+  folderClassName?: string
+}) {
+  const base = path.lastIndexOf("/") + 1
+  const name = path.slice(base)
   const dot = name.lastIndexOf(".")
-  const end = dot > 0 ? dot : name.length
+  const ending = dot > 0 ? name.slice(dot) : ""
   return (
-    <span className="flex min-w-0 max-w-full shrink-0">
-      <span className="truncate">{name.slice(0, end)}</span>
-      <span className="shrink-0">{name.slice(end)}</span>
+    <span title={title} className={cn("flex min-w-0 font-mono text-xs text-foreground", className)}>
+      {base > 0 && <span className={cn("truncate text-muted-foreground", folderClassName)} style={wholeLettersBeside(name.length)}>{path.slice(0, base)}</span>}
+      <span className="flex max-w-full shrink-0">
+        <span className="truncate" style={wholeLettersBeside(ending.length)}>{name.slice(0, name.length - ending.length)}</span>
+        {ending}
+      </span>
     </span>
   )
 }
@@ -67,8 +80,6 @@ export interface PanelHeaderProps {
  * horizontal rhythm), retoned to the sandbox-ui surface ladder.
  */
 export function PanelHeader({ filename, path, gitStatus, stats, copyText, children, className }: PanelHeaderProps) {
-  const whole = path?.endsWith(`/${filename}`) ? path : filename
-  const base = whole.lastIndexOf("/") + 1
   return (
     <div
       className={cn(
@@ -76,10 +87,7 @@ export function PanelHeader({ filename, path, gitStatus, stats, copyText, childr
         className,
       )}
     >
-      <span title={path ?? filename} className="flex min-w-0 font-mono text-xs text-foreground">
-        {base > 0 && <span className="truncate text-muted-foreground @max-[32rem]/artifact-tools:sr-only">{whole.slice(0, base)}</span>}
-        <FileName name={whole.slice(base)} />
-      </span>
+      <FilePath path={path?.endsWith(`/${filename}`) ? path : filename} title={path} folderClassName="@max-[32rem]/artifact-tools:sr-only" />
       {/* In a narrow panel the name needs this room; a screen reader still hears the state. */}
       {gitStatus && <span className="inline-flex shrink-0 @max-[28rem]/artifact-tools:sr-only"><GitStatusBadge status={gitStatus} /></span>}
       <div className="relative ml-auto flex shrink-0 items-center gap-3 @max-[28rem]/artifact-tools:gap-2">

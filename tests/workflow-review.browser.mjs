@@ -310,7 +310,7 @@ test('a narrow agent preview returns to the other files, even after a read fails
     })
     await page.goto(new URL('/?deferred#run=deferred&step=' + publication.id + '&tab=Result', page.url()).href)
     await page.getByText(note, { exact: true }).waitFor()
-    await page.locator('.wr-step-heading').getByText('Not run').waitFor()
+    await page.locator('.wr-step-heading').getByText('Skipped').waitFor()
     assert.equal(await page.locator('.wr-inspector').getByText('Passed', { exact: true }).count(), 0)
   } finally { await host.close() }
 })

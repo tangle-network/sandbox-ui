@@ -36,7 +36,7 @@ function Summary({ step }: { step: Step }) {
     const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
     return <>{same ? step.suites[0].count.toLocaleString() + ' tests' : step.suites.length + ' suites'}</>
   }
-  if (step.active) return <>{step.statusLabel}</>
+  if (step.active || step.status === 'not-started') return <>{step.statusLabel}</>
   if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
   const model = step.worker.materialization?.model
   if (step.check || step.worker.runtime === 'graph-check') return <>Check</>

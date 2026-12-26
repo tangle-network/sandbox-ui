@@ -1,7 +1,6 @@
-## 13.0.4
+## 13.0.3
 
-- A run and its steps are named with the same words, signs and colors everywhere: Running, Waiting, Needs you, Done, Failed, Stopped. `LiveRun` said Cancelled and Queued. `WorkflowTable`, `describeWorkflowRun` and `workflowRunWord` said Cancelled, Finished and Waiting to start.
-- In `LiveRun`, a step that has not begun reads Waiting, in the graph too, where it read Needs you. The sign beside a step is read aloud with that step's own words instead of Unknown.
+- A terminal that has not opened yet says that it is connecting. It said Reconnecting while its sandbox did not answer or was not found, although it had never been connected. A terminal that was open and dropped still says Reconnecting.
 
 ## 13.0.2
 

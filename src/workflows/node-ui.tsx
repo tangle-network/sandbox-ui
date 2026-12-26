@@ -75,7 +75,7 @@ export function kindAccent(tone: WfNodeTone, kind: string | undefined): string {
  *  `--border` vanished on dark. */
 
 /** Workflow waiting means human approval; peer waiting remains neutral in agent views. */
-const workflowStatus = (status: WfNodeStatus) => status === "waiting" ? "needs-you" : status === "skipped" ? "stopped" : status;
+const workflowStatus = (status: WfNodeStatus) => status === "waiting" ? "needs-you" : status === "queued" ? "not-started" : status;
 const workflowMeta = (status: WfNodeStatus) => statusMeta(workflowStatus(status));
 const workflowStatuses: WfNodeStatus[] = ["queued", "running", "waiting", "succeeded", "failed", "skipped"];
 export const STATUS_RUNNING = `var(${statusMeta("running").token})`;

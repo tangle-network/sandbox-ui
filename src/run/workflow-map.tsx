@@ -9,8 +9,9 @@ function statusOf(step: Step): WfNodeStatus | undefined {
     case 'done': return 'succeeded'
     case 'failed': return 'failed'
     case 'running': return 'running'
-    // On the graph, "waiting" is a step that waits for a person.
-    case 'waiting': return 'queued'
+    case 'not-started': return 'queued'
+    case 'skipped': return 'skipped'
+    // On the graph, "waiting" is a step that waits for a person. Any other wait is named under the title.
     case 'needs-you': return 'waiting'
     default: return undefined
   }

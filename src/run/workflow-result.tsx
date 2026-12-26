@@ -115,7 +115,7 @@ export function StepResult({ step, children }: { step: Step; children?: ReactNod
     {!value && output !== undefined && <PlainText text={typeof output === 'string' ? output : JSON.stringify(output, null, 2)} label="Output" />}
     {!rich && !reason && !step.skipped && output === undefined && (check?.tail
       ? <PlainText text={check.tail} label="Output" />
-      : <p>{step.active ? 'Waiting for the step to report its result.' : worker.verdict || (check?.pass === true ? 'Check passed.' : 'No result was recorded.')}</p>)}
+      : <p>{step.status === 'not-started' ? 'This step has not started.' : step.active ? 'Waiting for the step to report its result.' : worker.verdict || (check?.pass === true ? 'Check passed.' : 'No result was recorded.')}</p>)}
     {step.status === 'failed' && output !== undefined && check?.tail && <PlainText text={check.tail} label="Failure output" />}
   </div>
 }

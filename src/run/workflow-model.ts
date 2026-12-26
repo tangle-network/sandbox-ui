@@ -1,4 +1,4 @@
-import { isOpen, runStatus } from '@tangle-network/ui/run/status-meta'
+import { isOpen, runStatus, statusMeta } from '@tangle-network/ui/run/status-meta'
 import { parsePatch } from 'diff'
 import type { Snapshot } from './wire'
 
@@ -76,7 +76,8 @@ export function duration(start?: string, end?: string, liveAt?: number) {
 
 export function stepStatus(worker: Worker, check?: Check) {
   if (check?.pass === false || (typeof check?.exitCode === 'number' && check.exitCode !== 0)) return 'failed'
-  return runStatus(worker.status)
+  // "Waiting" is for work held up by a time or an event; a step still to come holds nothing up.
+  return worker.status === 'queued' || worker.status === 'pending' ? 'not-started' : runStatus(worker.status)
 }
 
 /** An edge is a recorded delivery between two attempts. Who started them is independent of that path. */
@@ -95,19 +96,18 @@ export function workflowSteps(run: Supervisor & RunEvidence) {
     const worker = workers.get(id)
     if (!worker) return []
     const check = checks.get(id), route = routes.get(id)
-    // A workflow can expire before its last worker records a final event.
-    const open = isOpen(worker.status)
-    const unfinished = open && !!run.completedAt && !isOpen(run.status)
     const status = stepStatus(worker, check)
+    // A workflow can expire before its last worker records a final event.
+    const open = status !== 'not-started' && isOpen(worker.status)
+    const unfinished = open && !!run.completedAt && !isOpen(run.status)
     const value = fields(check?.json)
     // A successful script can hand its work to another step without running the check.
     const skipped = status === 'done' && value?.ran === false
     const sources = (route?.sources ?? []).filter(source => workers.has(source) && source !== id)
     return [{
       id, worker, check, sources, label,
-      status: skipped || (unfinished && status !== 'failed') ? 'unknown' as const : status,
-      statusLabel: status === 'failed' ? 'Failed' : unfinished ? 'No final result'
-        : skipped ? 'Not run' : workflowLabel(worker.status),
+      status: skipped ? 'skipped' as const : unfinished && status !== 'failed' ? 'unknown' as const : status,
+      statusLabel: unfinished && status !== 'failed' ? 'No final result' : statusMeta(skipped ? 'skipped' : status).label,
       active: open && !unfinished, unfinished, skipped,
       files: check?.outputs?.files ?? [], value, patch: patchSummary(value), suites: suites(value), changes: changes(value),
       delegatedBy: !route && worker.parent && workers.has(worker.parent) && worker.parent !== id ? worker.parent : undefined,

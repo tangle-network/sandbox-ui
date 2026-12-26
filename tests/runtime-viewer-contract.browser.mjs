@@ -160,10 +160,10 @@ test('installed Runtime view preserves failure and unknown lifecycle evidence ac
       assert.equal(await page.getByTitle('Tokens not reported', { exact: true }).count(), 0)
       runtimeOutcome = { kind: 'no-winner', reason: 'no-result-selected' }
       await page.reload()
-      await page.locator('[data-run-outcome="no-winner"]').getByText('No winner: no-result-selected', { exact: true }).waitFor()
+      await page.locator('[data-run-outcome="no-winner"]').getByText('Stopped: no-result-selected', { exact: true }).waitFor()
       const rootNode = page.getByRole('button', { name: /^root,/ })
       await rootNode.waitFor()
-      assert.match(await rootNode.getAttribute('aria-label'), /Stopped.*No winner: no-result-selected/)
+      assert.match(await rootNode.getAttribute('aria-label'), /Stopped.*Stopped: no-result-selected/)
       assert.doesNotMatch(await rootNode.getAttribute('aria-label'), /Done/)
       assert.equal(await page.locator('[data-recorded-route]').count(), 0, 'An old no-winner result does not manufacture retrospective stop or code evidence')
       runtimeOutcome = { kind: 'failed', reason: 'Recorded provider refusal: native capture unavailable' }

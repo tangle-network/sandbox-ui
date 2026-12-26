@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@tangle-network/ui/primitives"
 import { Skeleton } from "@tangle-network/ui/primitives"
+import { statusMeta } from "@tangle-network/ui/run/status-meta"
 import { Check, ChevronRight as ChevronRightIcon, LogOut as LogOutIcon, Monitor, Moon as MoonIcon, MoreHorizontal, PanelLeft, Settings as SettingsIcon, Sun as SunIcon } from "lucide-react"
 import {
   SIDEBAR_PANEL_WIDTH,
@@ -422,7 +423,6 @@ export interface RailExpandableProps {
   className?: string
   style?: React.CSSProperties
 }
-const STATUS_TEXT = { attention: "Needs you", running: "Running" } as const
 
 /** The row's state in a 16px column, so titles align whether or not a row has one. */
 function StatusGlyph({ status }: { status?: RailExpandableSubItem["status"] }) {
@@ -553,7 +553,7 @@ export function RailExpandable({
           >
             {item.label}
           </span>
-          {item.status && <span className="sr-only">, {STATUS_TEXT[item.status]}</span>}
+          {item.status && <span className="sr-only">, {statusMeta(item.status === "attention" ? "needs-you" : item.status).label}</span>}
           {group && item.unread && !item.status && <span className="sr-only">, new result</span>}
           {item.detail && (
             <span className="block text-sm font-normal tabular-nums text-muted-foreground [overflow-wrap:anywhere]">{item.detail}</span>

@@ -84,7 +84,7 @@ describe("WorkflowTable", () => {
   it("draws one bar per real run, oldest first, and links each to its run", () => {
     render(table());
     const chart = within(row("release-notes")).getByRole("img", {
-      name: "Last 2 runs: 1 failed, 1 finished",
+      name: "Last 2 runs: 1 failed, 1 done",
     });
     expect(
       [...chart.querySelectorAll("a")].map((bar) => bar.getAttribute("href")),
@@ -92,7 +92,7 @@ describe("WorkflowTable", () => {
     // A platform that sends the last run alone still gets its one bar.
     expect(
       within(row("nightly-check")).getByRole("img", {
-        name: "Last run: finished",
+        name: "Last run: done",
       }),
     ).toBeVisible();
     expect(row("nightly-check")).toHaveTextContent(

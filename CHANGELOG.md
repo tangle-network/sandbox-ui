@@ -1,3 +1,10 @@
+## 13.0.8
+
+- A run and its steps have the same word, sign and color in every view: Not started, Running, Waiting, Needs you, Done, Failed, Stopped and Skipped. `LiveRun` said Cancelled and Queued; `WorkflowTable`, `describeWorkflowRun` and `workflowRunWord` said Finished, Cancelled and Waiting to start.
+- In the graph of `LiveRun`, a step that has not begun reads Not started instead of Needs you. A step the run passed over reads Skipped instead of Not run. "Waiting" stays for work held up by a time, an event or a person.
+- The sign beside a step is read aloud with the step's own word. It was read as Unknown for a skipped step and for one without a final result.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.62 and `@tangle-network/brand` 1.31.43 or newer. A test that looks for "Finished" or "Cancelled" on a workflow run needs "Done" and "Stopped".
+
 ## 13.0.7
 
 - `useSessionStream` connects again when its connection goes silent. A network that died without closing the connection left the chat waiting forever. Now the page says that it is reconnecting (`SESSION_STREAM_SILENT`) and then shows what the agent wrote meanwhile. The limit is three of the runtime's signs of life: 45 seconds, or 90 for a sandbox whose runtime is from before 4 December 2026. A quiet turn keeps its connection, and so does one to a server that sends no sign of life.

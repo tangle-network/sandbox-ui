@@ -1,4 +1,4 @@
-import { isOpen, runStatus } from '@tangle-network/ui/run/status-meta'
+import { isOpen, runStatus, statusMeta } from '@tangle-network/ui/run/status-meta'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { FlowSpan, FlowTrace } from '@tangle-network/charts'
 import { TraceWorkspace } from './trace-workspace'
@@ -56,6 +56,12 @@ export function LiveRun(props: LiveRunProps) {
   return <LiveRunView key={scope.current.revision} {...props} />
 }
 
+/** The trace draws only what has begun, so charts has no state for work that never ran. */
+const traceStatus = (status: string): FlowSpan['status'] => {
+  const state = runStatus(status)
+  return state === 'not-started' || state === 'skipped' ? 'idle' : state
+}
+
 function LiveRunView({ api, transport, workflowTitle, linkSteps = false, heading }: LiveRunProps) {
   const [snapshots, setSnapshots] = useState<WorkflowSnapshot[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -99,7 +105,7 @@ function LiveRunView({ api, transport, workflowTitle, linkSteps = false, heading
   const activity = useMemo(() => new Map(run?.workers.map(worker => [worker.id, liveActivity(worker.liveTail)])), [run])
   const detail = useCallback((id: string) => { const receipt = receiptIndex.get(id)?.materialization; return [(receipt?.model?.status === 'known' ? receipt.model.id : undefined), receipt?.backend].filter(Boolean).join(' · ') || undefined }, [receiptIndex])
   const outcome = run?.outcome
-  const outcomeText = outcome ? outcome.kind === 'winner' ? 'Winner' : `${outcome.kind === 'no-winner' ? 'No winner' : 'Failed'}: ${outcome.reason}` : undefined
+  const outcomeText = outcome && statusMeta(outcome.kind).label + (outcome.kind === 'winner' ? '' : ': ' + outcome.reason)
   const startedAt = run ? Math.min(...[run.startedAt, ...run.workers.map((worker) => worker.startedAt)].flatMap((value) => value && Number.isFinite(Date.parse(value)) ? [Date.parse(value)] : [])) : undefined
   const trace = useMemo((): FlowTrace => {
     const at = active?.snapshot.generatedAt ?? Date.now()
@@ -111,9 +117,9 @@ function LiveRunView({ api, transport, workflowTitle, linkSteps = false, heading
       const costUsd = cost(worker.spend, worker.metered)
       const events = activity.get(worker.id) ?? []
       const marks = events.flatMap(event => event.at !== undefined && event.at >= first + start && event.at <= end ? [{ at: event.at - first, label: event.label }] : [])
-      return [{ id: worker.id, parentId: worker.parent && worker.parent !== worker.id ? worker.parent : run!.id, name: worker.label, kind: 'pipeline', marks, startMs: start, endMs: Math.max(start, end - first), status: runStatus(worker.status), ...(costUsd !== undefined ? { costUsd } : {}), ...(worker.lastActivityAt !== undefined ? { activityAt: [worker.lastActivityAt - first], medianEventGapMs: worker.medianEventGapMs } : {}), ...(detail(worker.id) ? { detail: detail(worker.id) } : {}), ...(runStatus(worker.status) === 'failed' && worker.reason ? { facts: [{ label: 'Failure', value: worker.reason }] } : {}) }]
+      return [{ id: worker.id, parentId: worker.parent && worker.parent !== worker.id ? worker.parent : run!.id, name: worker.label, kind: 'pipeline', marks, startMs: start, endMs: Math.max(start, end - first), status: traceStatus(worker.status), ...(costUsd !== undefined ? { costUsd } : {}), ...(worker.lastActivityAt !== undefined ? { activityAt: [worker.lastActivityAt - first], medianEventGapMs: worker.medianEventGapMs } : {}), ...(detail(worker.id) ? { detail: detail(worker.id) } : {}), ...(runStatus(worker.status) === 'failed' && worker.reason ? { facts: [{ label: 'Failure', value: worker.reason }] } : {}) }]
     })
-    if (run?.startedAt && run.status !== 'unobserved' && !spans.some((span) => span.id === run.id)) spans.unshift({ id: run.id, name: 'root', kind: 'pipeline', detail: detail(run.id), startMs: Math.max(0, Date.parse(run.startedAt) - first), endMs: Math.max(0, Date.parse(run.completedAt ?? new Date(at).toISOString()) - first), status: runStatus(run.status), facts: [...(runStatus(run.status) === 'failed' && run.reason ? [{ label: 'Failure', value: run.reason }] : []), ...(run.totals?.usdKnown === false && cost(run.driverSpend) === undefined ? [{ label: 'Cost', value: 'Unreported' }] : [])], ...(run.lastActivityAt !== undefined ? { activityAt: [run.lastActivityAt - first], medianEventGapMs: run.medianEventGapMs } : {}), ...(cost(run.driverSpend) !== undefined ? { costUsd: cost(run.driverSpend) } : {}) })
+    if (run?.startedAt && run.status !== 'unobserved' && !spans.some((span) => span.id === run.id)) spans.unshift({ id: run.id, name: 'root', kind: 'pipeline', detail: detail(run.id), startMs: Math.max(0, Date.parse(run.startedAt) - first), endMs: Math.max(0, Date.parse(run.completedAt ?? new Date(at).toISOString()) - first), status: traceStatus(run.status), facts: [...(runStatus(run.status) === 'failed' && run.reason ? [{ label: 'Failure', value: run.reason }] : []), ...(run.totals?.usdKnown === false && cost(run.driverSpend) === undefined ? [{ label: 'Cost', value: 'Unreported' }] : [])], ...(run.lastActivityAt !== undefined ? { activityAt: [run.lastActivityAt - first], medianEventGapMs: run.medianEventGapMs } : {}), ...(cost(run.driverSpend) !== undefined ? { costUsd: cost(run.driverSpend) } : {}) })
     const totals = run?.totals
     return { spans, ...(totals?.usdKnown === true && typeof totals.usd === 'number' && Number.isFinite(totals.usd) && totals.usd >= 0 ? { costUsd: totals.usd } : {}), totalMs: Math.max(0, ...spans.map((span) => span.endMs)), ...(totals?.tokensKnown !== false && typeof totals?.tokensInput === 'number' && Number.isFinite(totals.tokensInput) && totals.tokensInput >= 0 ? { promptTokens: totals.tokensInput } : {}), ...(totals?.tokensKnown !== false && typeof totals?.tokensOutput === 'number' && Number.isFinite(totals.tokensOutput) && totals.tokensOutput >= 0 ? { completionTokens: totals.tokensOutput } : {}), errors: spans.filter((span) => span.status === 'failed').length }
   }, [active?.snapshot, run, activity, detail, startedAt])

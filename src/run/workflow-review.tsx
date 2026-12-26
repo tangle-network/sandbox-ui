@@ -12,7 +12,7 @@ import { Clamped } from './clamped-text'
 import { Conversation } from './workflow-conversation'
 import { useLiveInspection } from './live-inspection'
 import type { LiveRunTransport } from './live'
-import { duration, workflowLabel, workflowSteps, type RunEvidence, type Step, type Supervisor, type WorkflowSnapshot } from './workflow-model'
+import { duration, workflowSteps, type RunEvidence, type Step, type Supervisor, type WorkflowSnapshot } from './workflow-model'
 import type { StepLocation } from './workflow-location'
 import { ConnectedFiles, FileChoices, StepFiles } from './workflow-files'
 import { RawResult, StepResult } from './workflow-result'
@@ -32,6 +32,8 @@ function RunTime({ at }: { at: string }) {
   </time>
 }
 
+const colorOf = (status: string) => `var(${statusMeta(status).token})`
+
 const said = (reason?: string) => reason && (sayEnding(reason) ?? reason)
 
 function Summary({ step }: { step: Step }) {
@@ -41,7 +43,7 @@ function Summary({ step }: { step: Step }) {
     const same = step.suites.every(s => s.inventory === step.suites[0].inventory && s.count === step.suites[0].count)
     return <>{same ? step.suites[0].count.toLocaleString() + ' tests' : step.suites.length + ' suites'}</>
   }
-  if (step.active) return <>{step.statusLabel}</>
+  if (step.active || step.status === 'not-started') return <>{step.statusLabel}</>
   if (step.files.length) return <>{step.files.length} {step.files.length === 1 ? 'file' : 'files'}</>
   const model = step.worker.materialization?.model
   if (step.check || step.worker.runtime === 'graph-check') return <>Check</>
@@ -73,7 +75,7 @@ function Navigation({ steps, selected, choose, now }: Navigation) {
         return <li key={step.id}>
           {connected && <span className="wr-link" aria-hidden="true"><ArrowDown /></span>}
           <button type="button" data-step={step.id} aria-current={selected === step ? 'step' : undefined} onClick={() => choose(step.id)}>
-            <span className="wr-point" data-status={step.status}><RunStatusIcon status={step.status} /></span>
+            <span className="wr-point" data-status={step.status} style={{ color: colorOf(step.status) }}><RunStatusIcon status={step.status} aria-label={step.statusLabel} /></span>
             <span className="wr-step-name">{step.label}</span>
             {step.status === 'failed' && <span className="sr-only">Failed</span>}
             <span className="wr-time">{elapsed(took)}</span>
@@ -86,7 +88,7 @@ function Navigation({ steps, selected, choose, now }: Navigation) {
     </nav>
     <nav className="wr-compact" aria-label="Choose step">
       <button type="button" aria-label="Previous step" disabled={index <= 0} onClick={() => choose(steps[index - 1].id)}><ChevronLeft /></button>
-      <label><RunStatusIcon status={selected.status} />
+      <label><RunStatusIcon status={selected.status} aria-label={selected.statusLabel} />
         <span>{index + 1} of {steps.length} · {selected.label}
           {(selected.unfinished || selected.skipped) && <small>{selected.statusLabel}</small>}
         </span><ChevronDown />
@@ -125,7 +127,7 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
     <header className="wr-step-header">
       <div className="wr-step-heading">
         <h2>{step.label}</h2>
-        {(step.skipped || step.status !== runStatus(run.status)) && <span className="wr-status" data-status={step.status}><RunStatusIcon status={step.status} />
+        {(step.skipped || step.status !== runStatus(run.status)) && <span className="wr-status" data-status={step.status} style={{ color: colorOf(step.status) }}><RunStatusIcon status={step.status} aria-hidden />
           {step.status === 'done' && check?.pass === true ? 'Passed' : step.statusLabel}
         </span>}
       </div>
@@ -164,11 +166,6 @@ function Inspector({ selected: step, choose, steps, api, run, rootIndex, transpo
   </section>
 }
 
-const colors = {
-  done: 'var(--chart-series-1)', running: 'var(--accent-text)', failed: 'var(--surface-danger-text)',
-  waiting: `var(${statusMeta('waiting').token})`, 'needs-you': `var(${statusMeta('needs-you').token})`, unknown: 'var(--wr-muted)',
-}
-
 function timeline(run: Supervisor, steps: Step[], now: number) {
   return steps.flatMap(({ id, label, worker, status, statusLabel, active }) => {
     const start = duration(run.startedAt, worker.startedAt)
@@ -180,6 +177,7 @@ function timeline(run: Supervisor, steps: Step[], now: number) {
 
 function Timing({ lanes, choose }: { lanes: ReturnType<typeof timeline>; choose: Navigation['choose'] }) {
   if (!lanes.length) return null
+  const colors = Object.fromEntries(lanes.flatMap(lane => lane.spans.map(({ state }) => [state, colorOf(state)])))
   return <section className="wr-timing" aria-label="Timeline">
     <div className="wr-title"><h3>Timeline</h3></div>
     {/* Between two rows at either width, so a longer chart shows part of the next one. */}
@@ -285,7 +283,6 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
   const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
   const status = runStatus(run.status)
   const outcome = run.outcome?.kind
-  const statusLabel = run.status === 'no-winner' ? 'No result selected' : workflowLabel(run.status)
   const stopped = outcome === 'no-winner' || outcome === 'failed'
   const lanes = timeline(run, steps, now)
   const notes = partialHistory ? 'Partial history'
@@ -336,10 +333,11 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
       <div>
         {heading && <h1>{title || 'Workflow run'}</h1>}
         <div className="wr-meta">
-          {heading && <span role="status" className="wr-status" data-status={status} data-run-outcome={stopped ? outcome : undefined}>
-            <RunStatusIcon status={status} />{statusLabel}
+          {heading && <span role="status" className="wr-status" data-status={status} data-run-outcome={stopped ? outcome : undefined} style={{ color: colorOf(status) }}>
+            <RunStatusIcon status={status} aria-hidden />{statusMeta(status).label}
           </span>}
-          {heading && run.outcome?.kind === 'winner' && <span data-run-outcome="winner">Result selected</span>}
+          {heading && outcome === 'winner' && <span data-run-outcome="winner">Result selected</span>}
+          {heading && (outcome === 'no-winner' || run.status === 'no-winner') && <span>No result selected</span>}
           {notes && <span role="status" className="wr-notes-link" data-partial={!!partialHistory}>
             {partialHistory && <TriangleAlert aria-hidden="true" />}
             {selected ? <button type="button" aria-expanded={details} onClick={details ? closeDetails : () => show('details')}>

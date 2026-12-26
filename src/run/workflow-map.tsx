@@ -9,9 +9,11 @@ function statusOf(step: Step): WfNodeStatus | undefined {
     case 'done': return 'succeeded'
     case 'failed': return 'failed'
     case 'running': return 'running'
-    case 'waiting':
+    case 'not-started': return 'queued'
+    case 'skipped': return 'skipped'
+    // On the graph, "waiting" is a step that waits for a person. Any other wait is named under the title.
     case 'needs-you': return 'waiting'
-    default: return step.worker.status === 'queued' ? 'queued' : undefined
+    default: return undefined
   }
 }
 
@@ -25,7 +27,7 @@ function outcome(step: Step) {
       : step.suites.length + ' test suites'
   }
   if (step.files.length) return step.files.length === 1 ? step.files[0].path : step.files.length + ' retained files'
-  if (step.check?.pass !== undefined) return step.check.pass ? 'Check passed' : 'Check failed'
+  if (step.check?.pass !== undefined && !step.skipped) return step.check.pass ? 'Check passed' : 'Check failed'
 }
 
 export default function RunMap({ steps, selected, choose, now }: {

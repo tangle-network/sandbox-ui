@@ -4,7 +4,7 @@ import * as React from "react"
 import { GitBranch, RefreshCw } from "lucide-react"
 import { Button, Skeleton, Textarea } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
-import { DiffStatsBadge, GitStatusBadge, PanelHeader } from "./panel-header"
+import { DiffStatsBadge, FileName, GitStatusBadge, PanelHeader } from "./panel-header"
 import { DiffView } from "./diff-view"
 import { buildUnifiedPatch, computeDiffStats } from "./diff-utils"
 import type { ChangedFile, ChangesPaneProps } from "./types"
@@ -284,9 +284,9 @@ export function ChangesPane({
                   )}
                 >
                   {/* In a narrow pane the folder is cut before the name */}
-                  <span className="flex min-w-0 flex-1 font-mono" title={file.path}>
+                  <span className="flex min-w-0 flex-1 font-mono text-foreground" title={file.path}>
                     {dir && <span className="truncate text-muted-foreground">{dir}</span>}
-                    <span className="max-w-full shrink-0 truncate text-foreground">{base}</span>
+                    <FileName name={base} />
                   </span>
                   <GitStatusBadge status={file.status} />
                   <span className="flex w-[5.5rem] shrink-0 justify-end tabular-nums">

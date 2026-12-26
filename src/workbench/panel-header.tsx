@@ -19,7 +19,7 @@ export function GitStatusBadge({ status }: { status: RichFileTreeGitStatus }) {
   const meta = GIT_STATUS_META[status]
   return (
     <StatusPill tone={meta.tone} title={meta.label} className="@max-[25rem]/artifact-tools:pointer-coarse:px-1">
-      <span className="@max-[22rem]/artifact-tools:sr-only">{meta.label}</span>
+      <span className="@max-[28rem]/artifact-tools:sr-only">{meta.label}</span>
     </StatusPill>
   )
 }
@@ -30,6 +30,18 @@ export function DiffStatsBadge({ stats, className }: { stats: DiffStats; classNa
     <span className={cn("inline-flex items-center gap-1.5 font-mono text-xs", className)}>
       <span className="text-[var(--code-success)]">+{stats.added}</span>
       <span className="text-[var(--code-error)]">-{stats.removed}</span>
+    </span>
+  )
+}
+
+/** A file's name; too long for its place, it loses its middle and keeps its ending: "agent-ru….ts". */
+export function FileName({ name }: { name: string }) {
+  const dot = name.lastIndexOf(".")
+  const end = dot > 0 ? dot : name.length
+  return (
+    <span className="flex min-w-0 max-w-full shrink-0">
+      <span className="truncate">{name.slice(0, end)}</span>
+      <span className="shrink-0">{name.slice(end)}</span>
     </span>
   )
 }
@@ -55,20 +67,21 @@ export interface PanelHeaderProps {
  * horizontal rhythm), retoned to the sandbox-ui surface ladder.
  */
 export function PanelHeader({ filename, path, gitStatus, stats, copyText, children, className }: PanelHeaderProps) {
+  const whole = path?.endsWith(`/${filename}`) ? path : filename
+  const base = whole.lastIndexOf("/") + 1
   return (
     <div
       className={cn(
-        "flex min-h-10 items-center gap-2 border-b border-[var(--md3-outline-variant)] bg-surface-container-low px-3 py-0.5 pointer-coarse:min-h-12 pointer-coarse:py-0",
+        "@container/artifact-tools flex min-h-10 items-center gap-2 border-b border-[var(--md3-outline-variant)] bg-surface-container-low px-3 py-0.5 pointer-coarse:min-h-12 pointer-coarse:py-0",
         className,
       )}
     >
-      <span dir="rtl" title={path ?? filename} className="min-w-0 truncate text-left font-mono text-xs text-foreground">
-        <bdi>{path && path.endsWith(`/${filename}`) && (
-          <span className="sr-only text-muted-foreground @min-[32rem]/artifact-tools:not-sr-only">{path.slice(0, -filename.length)}</span>
-        )}{filename}</bdi>
+      <span title={path ?? filename} className="flex min-w-0 font-mono text-xs text-foreground">
+        {base > 0 && <span className="truncate text-muted-foreground @max-[32rem]/artifact-tools:sr-only">{whole.slice(0, base)}</span>}
+        <FileName name={whole.slice(base)} />
       </span>
       {gitStatus && <GitStatusBadge status={gitStatus} />}
-      <div className="relative ml-auto flex shrink-0 items-center gap-3">
+      <div className="relative ml-auto flex shrink-0 items-center gap-3 @max-[28rem]/artifact-tools:gap-2">
         {stats && <DiffStatsBadge stats={stats} />}
         {children}
         {copyText != null && (

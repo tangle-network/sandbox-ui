@@ -80,11 +80,11 @@ export function localEcho(term: Terminal, box: HTMLElement): IDisposable & { typ
     Array.from({ length: Math.ceil(col / term.cols) }, (_, at) =>
       term.buffer.active.getLine(row + at)?.translateToString(false, 0, Math.min(term.cols, col - at * term.cols)),
     ).join("");
-  /** The box's cursor on the line being typed, or on its own line when it left that one. */
+  /** The box's cursor on the line it stands on, from the row that line starts on. Only
+   *  a row the terminal wrapped goes on the last: elsewhere it is another prompt. */
   const onLine = () => {
     const at = cursor();
-    const col = (at.row - origin.row) * term.cols + at.col;
-    if (at.row === origin.row || col === origin.col) return { ...at, row: origin.row, col };
+    if (at.row === origin.row) return at;
     let { row } = at;
     while (term.buffer.active.getLine(row)?.isWrapped) row -= 1;
     return { ...at, row, col: (at.row - row) * term.cols + at.col };

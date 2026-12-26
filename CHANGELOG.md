@@ -1,3 +1,8 @@
+## 13.0.6
+
+- An integration card shows its connection state in full on a phone. A long name is shortened instead of the state.
+- The bar above an open file always shows the file's name. A long name keeps its start and its ending, and in a narrow pane the folder and the state make room for it. Screen readers still hear both.
+
 ## 13.0.5
 
 - Times in a live run, its messages and its tool calls are on the reader's own clock, like the chat beside them. Point at one to see the date, seconds and zone. A page drawn on a server says UTC until it is live. A published record, `AgentRecord` and `RecordEpisodes`, stays in UTC.

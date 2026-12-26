@@ -741,12 +741,12 @@ updating = true
 unreached = true
 creates = 0
 await page.evaluate(() => { window.term = undefined; show('unreached') })
-await says('Reconnecting')
+await says('Connecting. The sandbox is not answering yet.')
 await page.screenshot({ path: join(output, 'not-answering.png') })
 await page.keyboard.type('echo typed-$((40+2))')
 await page.keyboard.press('Enter')
 await pause(25_000)
-await says('Reconnecting')
+await says('Connecting. The sandbox is not answering yet.')
 updating = unreached = false
 await settled(() => window.term && screenText().includes('typed-42') && line() === 'box$')
 assert.equal((await page.evaluate(() => screenText())).split('typed-42').length, 2, 'typed once')
@@ -784,6 +784,10 @@ for (const [answer, words] of [
   refusal = answer
   creates = 0
   await page.evaluate((id) => { window.term = undefined; show(id) }, `final-${answer.status}`)
+  if (answer.status === 404) {
+    await pause(1500)
+    await says('Connecting to terminal…')
+  }
   await page.getByText(words).waitFor({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Retry connection' }).waitFor()
   await pause(4000)

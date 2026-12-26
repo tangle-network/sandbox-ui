@@ -1,3 +1,7 @@
+## 13.0.3
+
+- A terminal that has not opened yet says that it is connecting. It said Reconnecting while its sandbox did not answer or was not found, although it had never been connected. A terminal that was open and dropped still says Reconnecting.
+
 ## 13.0.2
 
 - `NetworkWall` names its modes Open, Only these hosts and None. They were Open, Strict and Blocked.

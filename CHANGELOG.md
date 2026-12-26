@@ -1,3 +1,9 @@
+## 13.0.5
+
+- Times in a live run, its messages and its tool calls are on the reader's own clock, like the chat beside them. Point at one to see the date, seconds and zone. A page drawn on a server says UTC until it is live. A published record, `AgentRecord` and `RecordEpisodes`, stays in UTC.
+  - **When you upgrade:** use `@tangle-network/ui` 12.0.59, `@tangle-network/brand` 1.31.42 and `@tangle-network/charts` 4.0.77 or newer.
+- `AgentGraph`: on a small agent card, the model's logo fits its tile. It was drawn too large there and cut off at the edges.
+
 ## 13.0.4
 
 - A line drawn ahead of the box no longer continues over a new prompt. It could when the line was longer than the terminal is wide.

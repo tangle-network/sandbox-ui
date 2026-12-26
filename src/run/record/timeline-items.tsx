@@ -1,8 +1,8 @@
-import { formatUtcTime as utcTime } from '@tangle-network/charts'
 import { toolLabel } from '@tangle-network/charts/react/agent-graph/presentation'
 import { createContext, useContext, type ReactNode } from 'react'
 import { CircleDashed } from 'lucide-react'
 import { AgentTimelineStep, type AgentTimelineItem } from '@tangle-network/ui/chat/agent-timeline'
+import { LocalTime } from '@tangle-network/ui/primitives'
 import { InlineThinkingItem } from '@tangle-network/ui/run/inline-thinking-item'
 import { RunRowShell, type ToolCallType } from '@tangle-network/ui/run'
 import type { ToolPart } from '@tangle-network/ui/types'
@@ -203,6 +203,6 @@ function foldTools(items: AgentTimelineItem[], streaming: boolean): AgentTimelin
 function idleItem(id: string, events: readonly { id: string; at?: string; text: string }[]): AgentTimelineItem {
   return {
     id, kind: 'fold', summary: `${events.length} idle turns · ${events[0]!.text}`,
-    items: events.map((event) => ({ id: event.id, kind: 'custom', content: <div className="ar-idle-event" data-message={event.id}>{event.at && <time dateTime={event.at}>{utcTime(event.at)}</time>}<AgentTimelineStep item={{ id: event.id, kind: 'message', role: 'assistant', content: event.text }} /></div> })),
+    items: events.map((event) => ({ id: event.id, kind: 'custom', content: <div className="ar-idle-event" data-message={event.id}>{event.at && <LocalTime at={event.at} />}<AgentTimelineStep item={{ id: event.id, kind: 'message', role: 'assistant', content: event.text }} /></div> })),
   }
 }

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { GraphErrorBoundary, retryImport } from '@tangle-network/charts/react/agent-graph/presentation'
 import { Gantt } from '@tangle-network/charts/react'
+import { useLocalTime } from '@tangle-network/ui/hooks'
 import { isOpen, RunStatusIcon, runStatus, statusMeta } from '@tangle-network/ui/run'
 import { Markdown } from '@tangle-network/ui/markdown'
-import { formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
+import { formatFullTime, formatSpanDuration, formatUtcTime } from '@tangle-network/ui/utils'
 import { ArrowDown, ArrowUpLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileText, ListTree, TriangleAlert, Workflow, X } from 'lucide-react'
 import { shortModel } from '../workflows/naming'
 import { sayEnding } from '../workflows/words'
@@ -22,8 +23,14 @@ type Host = { api: string; transport?: LiveRunTransport; rootIndex: number; run:
 type Destination = { location: StepLocation; navigate: (next: StepLocation) => void }
 type ReviewProps = Host & Destination & { title?: string; heading?: boolean; now: number; controls?: ReactNode; notice?: ReactNode }
 const elapsed = (ms?: number) => ms === undefined ? null : formatSpanDuration(ms)
-const date = (value?: string) => value && Number.isFinite(Date.parse(value))
-  ? formatUtcTime(value, true) : undefined
+const DAY = { month: 'short', day: 'numeric', year: 'numeric' } as const
+/** The day and time a run started or ended, on the reader's own clock once the page is live. */
+function RunTime({ at }: { at: string }) {
+  const local = useLocalTime(), known = Number.isFinite(Date.parse(at))
+  return <time dateTime={at} title={known && local ? formatFullTime(at) : undefined}>
+    {!known ? at : local ? local(at, DAY) : formatUtcTime(at, true)}
+  </time>
+}
 
 const said = (reason?: string) => reason && (sayEnding(reason) ?? reason)
 
@@ -247,8 +254,8 @@ function RunDetails({ run, partialHistory, rootIndex, api, transport, steps, cho
         </section>}
         <dl className="wr-facts">
           <div><dt>Run ID</dt><dd><code>{run.id}</code></dd></div>
-          {run.startedAt && <div><dt>Started</dt><dd><time dateTime={run.startedAt}>{date(run.startedAt) ?? run.startedAt}</time></dd></div>}
-          {run.completedAt && <div><dt>Finished</dt><dd><time dateTime={run.completedAt}>{date(run.completedAt) ?? run.completedAt}</time></dd></div>}
+          {run.startedAt && <div><dt>Started</dt><dd><RunTime at={run.startedAt} /></dd></div>}
+          {run.completedAt && <div><dt>Finished</dt><dd><RunTime at={run.completedAt} /></dd></div>}
           {run.totals && <div><dt>Cost</dt><dd>{run.totals.usdKnown && run.totals.usd !== undefined ? '$' + run.totals.usd : 'Unreported'}</dd></div>}
           {run.totals?.tokensKnown && <><div><dt>Input tokens</dt><dd>{run.totals.tokensInput?.toLocaleString()}</dd></div>
             <div><dt>Output tokens</dt><dd>{run.totals.tokensOutput?.toLocaleString()}</dd></div></>}
@@ -276,7 +283,6 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
   const choose = (step: string) => inspect(step === picked ? location : { step })
   const show = (mode: StepLocation['mode']) => navigate({ ...location, step: selected?.id, mode })
   const total = duration(run.startedAt, run.completedAt, isOpen(run.status) ? now : undefined)
-  const started = date(run.startedAt)
   const status = runStatus(run.status)
   const outcome = run.outcome?.kind
   const statusLabel = run.status === 'no-winner' ? 'No result selected' : workflowLabel(run.status)
@@ -343,7 +349,7 @@ export function WorkflowReview({ title, heading = true, now, controls, notice, l
           {!details && selected && lanes.length ? <button type="button" className="wr-timeline-link"
             onClick={() => show('details')}><Clock3 />Timeline{total !== undefined && <> · {elapsed(total)}</>}</button>
             : total !== undefined && <span><Clock3 />{elapsed(total)}</span>}
-          {heading && started && <time dateTime={run.startedAt}>{started}</time>}
+          {heading && run.startedAt && <RunTime at={run.startedAt} />}
         </div>
       </div>
       <div className="wr-actions">{controls}{selected && <>

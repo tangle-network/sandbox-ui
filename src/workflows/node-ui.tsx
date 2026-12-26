@@ -478,14 +478,12 @@ export function NodeMark({
           className="rounded-[3px]"
         />
       ) : brand ? (
-        // One lab's own model draws ONE mark (28px at `md`) and fills the tile. A
-        // HOSTED model draws two — host behind, lab in front — and that stack is
-        // 36px wide, which would push the lab chip past the border of an expanded
-        // card's 34px tile. So the stacked pair steps down unless the tile can hold
-        // it; the single mark never has to.
+        // One lab's own model draws one mark, 28px wide at `md`. A hosted model draws
+        // two, host behind and lab in front, 36px wide. A tile cuts off what it cannot
+        // hold, so each uses the small size until the tile has room for the larger one.
         <ModelBrandStack
           identity={brand}
-          size={brand.combined || tile >= 38 ? "md" : "sm"}
+          size={tile >= (brand.combined ? 30 : 38) ? "md" : "sm"}
         />
       ) : (
         <Icon size={mark} strokeWidth={1.75} style={{ color: accent }} />

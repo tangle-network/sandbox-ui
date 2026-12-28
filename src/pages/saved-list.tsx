@@ -81,6 +81,7 @@ export function DeleteDialog({ open, onOpenChange, name, kind, consequence, onDe
   name: string
   /** What it is, for the button: "Delete secret". */
   kind: string
+  /** What deleting it does. A blank line in it starts a new paragraph. */
   consequence: string
   onDelete: () => Promise<void>
 }) {
@@ -107,7 +108,7 @@ export function DeleteDialog({ open, onOpenChange, name, kind, consequence, onDe
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="leading-snug [overflow-wrap:anywhere]">Delete {name}?</DialogTitle>
-          <DialogDescription>{consequence}</DialogDescription>
+          <DialogDescription className="whitespace-pre-line">{consequence}</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-sm text-[var(--surface-danger-text)]">{error}</p>}
         <DialogFooter className="gap-2 sm:space-x-0">

@@ -1,3 +1,7 @@
+## 13.0.9
+
+- `SecretsPage`: a blank line in `deleteConsequence` starts a new paragraph in the delete dialog. Two warnings no longer run together in one block.
+
 ## 13.0.8
 
 - A run and its steps have the same word, sign and color in every view: Not started, Running, Waiting, Needs you, Done, Failed, Stopped and Skipped. `LiveRun` said Cancelled and Queued; `WorkflowTable`, `describeWorkflowRun` and `workflowRunWord` said Finished, Cancelled and Waiting to start.

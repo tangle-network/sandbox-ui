@@ -81,3 +81,59 @@ test('shows two warnings about deleting as two paragraphs', async ({ page, baseU
   ])
   await page.screenshot({ path: testInfo.outputPath('delete-warnings.png') })
 })
+
+for (const [theme, viewport] of [['light', { width: 1440, height: 900 }], ['dark', { width: 390, height: 844 }]]) {
+  test(`says who gets a name saved again, and keeps it from them on request ${viewport.width}`, async ({ page, baseURL }, testInfo) => {
+    await openStory(page, 'pages-secretspage--earlier-names', theme, viewport, baseURL)
+    const asked = page.getByRole('list', { name: 'Asked for' }).getByRole('listitem')
+    const dialog = page.getByRole('dialog', { name: 'New secret' })
+    const name = dialog.getByRole('textbox', { name: 'Name' })
+    const onlyNew = dialog.getByRole('checkbox', { name: 'Only for new sandboxes' })
+    const save = async () => {
+      await dialog.getByLabel('Value', { exact: true }).fill('sk_test_1')
+      await dialog.getByRole('button', { name: 'Create secret' }).click()
+      await expect(dialog).toBeHidden()
+    }
+
+    await page.getByRole('button', { name: 'New secret' }).click()
+    await name.fill('STRIPE_API')
+    await expect(onlyNew).toHaveCount(0)
+    await name.fill('STRIPE_API_KEY')
+    await expect(dialog.getByRole('status')).toHaveText('3 sandboxes used this name before, for api.stripe.com. They get the new value.')
+    await page.screenshot({ path: testInfo.outputPath('used-before.png') })
+    await save()
+    await expect(asked).toHaveText(['STRIPE_API_KEY: update'])
+
+    await page.getByRole('button', { name: 'New secret' }).click()
+    await name.fill('MAPS_KEY')
+    await expect(dialog.getByRole('status')).toHaveText('1 sandbox used this name before, for maps.example.com, tiles.example.com and 2 more. It gets the new value.')
+    await dialog.getByRole('button', { name: '2 more' }).press('Enter')
+    await onlyNew.press('Space')
+    await expect(dialog.getByRole('status')).toHaveText(
+      "1 sandbox used this name before, for maps.example.com, tiles.example.com, routes.example.com and places.example.com. It doesn't get the new value.",
+    )
+    await page.screenshot({ path: testInfo.outputPath('only-new.png') })
+    await save()
+    await expect(asked).toHaveText(['STRIPE_API_KEY: update', 'MAPS_KEY: only new'])
+  })
+}
+
+test('an import names each name that sandboxes used before, and asks once', async ({ page, baseURL }, testInfo) => {
+  await openStory(page, 'pages-secretspage--earlier-names', 'light', { width: 390, height: 844 }, baseURL)
+  await page.getByRole('button', { name: 'Import .env' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import a .env file' })
+  await dialog.getByRole('textbox', { name: 'File contents' }).fill('STRIPE_API_KEY=1\nNEW_KEY=2\nMAPS_KEY=3')
+  await expect(dialog.getByRole('status').getByRole('paragraph')).toHaveText([
+    '3 sandboxes used STRIPE_API_KEY before, for api.stripe.com. They get the new value.',
+    '1 sandbox used MAPS_KEY before, for maps.example.com, tiles.example.com and 2 more. It gets the new value.',
+  ])
+  await expect(dialog.getByRole('checkbox', { name: 'Only for new sandboxes' })).toHaveCount(1)
+  await page.screenshot({ path: testInfo.outputPath('import-used-before.png') })
+  await dialog.getByRole('button', { name: 'Import 3 secrets' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('list', { name: 'Asked for' }).getByRole('listitem')).toHaveText([
+    'STRIPE_API_KEY: update',
+    'NEW_KEY: only new',
+    'MAPS_KEY: update',
+  ])
+})

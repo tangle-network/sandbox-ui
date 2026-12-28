@@ -1,3 +1,4 @@
+import * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { SecretsPage, type Secret, type SecretsApiClient } from '../../pages/secrets-page'
 
@@ -37,4 +38,31 @@ export const DeleteWarnings: Story = {
     />
   ),
 }
+/** Names of deleted secrets that sandboxes still have, and what the page asks for when one is saved again. */
+function EarlierNamesPage() {
+  const [asked, setAsked] = React.useState<string[]>([])
+  const [apiClient] = React.useState<SecretsApiClient>(() => {
+    const client = makeApiClient()
+    return {
+      ...client,
+      async createSecret(name, value, options) {
+        await client.createSecret(name, value)
+        setAsked((all) => [...all, `${name}: ${options?.earlierSandboxes ?? 'only new'}`])
+      },
+      async earlierSandboxes() {
+        return [
+          { name: 'STRIPE_API_KEY', sandboxes: 3, hosts: ['api.stripe.com'] },
+          { name: 'MAPS_KEY', sandboxes: 1, hosts: ['maps.example.com', 'tiles.example.com', 'routes.example.com', 'places.example.com'] },
+        ]
+      },
+    }
+  })
+  return (
+    <>
+      <SecretsPage apiClient={apiClient} className="p-6" />
+      <ul aria-label="Asked for" className="p-6 font-mono text-sm">{asked.map((each) => <li key={each}>{each}</li>)}</ul>
+    </>
+  )
+}
+export const EarlierNames: Story = { render: () => <EarlierNamesPage /> }
 export const Empty: Story ={ render: () => <SecretsPage apiClient={makeApiClient([])} className="p-6" /> }

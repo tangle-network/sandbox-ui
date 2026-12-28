@@ -1,6 +1,6 @@
 ## 13.1.0
 
-- `SecretsPage` can say, before a secret is saved, that sandboxes used its name until an earlier secret was deleted, and for which addresses. "Only for new sandboxes" keeps the new value from them. Pass `earlierSandboxes` in `apiClient` to turn it on; `createSecret` then gets `{ earlierSandboxes: "update" }` when those sandboxes should have the value. The import of a .env file asks once for all its names.
+- `SecretsPage` can say, before a secret is saved, that sandboxes used its name until an earlier secret was deleted, and for which addresses. "Only for new sandboxes" keeps the new value from them. Pass `earlierSandboxes` in `apiClient` to turn it on; `createSecret` then gets `{ earlierSandboxes: "update" }` when those sandboxes should have the value. The import of a .env file asks once for all its names. `EarlierSandboxesChoice` is the same question for a form of your own.
 
 ## 13.0.9
 

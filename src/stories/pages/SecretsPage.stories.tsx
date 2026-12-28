@@ -28,4 +28,13 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const ManageSecrets: Story = { render: () => <SecretsPage apiClient={makeApiClient()} className="p-6" teamSecretsHint={{ onNavigate: () => {} }} /> }
-export const Empty: Story = { render: () => <SecretsPage apiClient={makeApiClient([])} className="p-6" /> }
+export const DeleteWarnings: Story = {
+  render: () => (
+    <SecretsPage
+      apiClient={makeApiClient()}
+      className="p-6"
+      deleteConsequence={'If this key leaked, revoke it at its provider: a running sandbox can keep a copy.\n\nA stopped sandbox that uses it may not start again.'}
+    />
+  ),
+}
+export const Empty: Story ={ render: () => <SecretsPage apiClient={makeApiClient([])} className="p-6" /> }

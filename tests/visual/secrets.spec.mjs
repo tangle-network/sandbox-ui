@@ -69,3 +69,15 @@ test('replaces the value of a name that is already saved, and keeps a pasted val
   await dialog.getByRole('button', { name: 'Replace value' }).click()
   await expect(dialog).toBeHidden()
 })
+
+test('shows two warnings about deleting as two paragraphs', async ({ page, baseURL }, testInfo) => {
+  await openStory(page, 'pages-secretspage--delete-warnings', 'light', { width: 390, height: 844 }, baseURL)
+  await page.getByRole('button', { name: 'Delete OPENAI_API_KEY' }).click()
+  const warnings = page.getByRole('dialog').getByText('If this key leaked')
+  await expect(warnings).toBeVisible()
+  expect((await warnings.innerText()).split('\n\n')).toEqual([
+    'If this key leaked, revoke it at its provider: a running sandbox can keep a copy.',
+    'A stopped sandbox that uses it may not start again.',
+  ])
+  await page.screenshot({ path: testInfo.outputPath('delete-warnings.png') })
+})

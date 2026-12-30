@@ -54,7 +54,7 @@ export function SecretDialog({
   const [shown, setShown] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState<string>()
-  const [onlyNew, setOnlyNew] = React.useState(false)
+  const [include, setInclude] = React.useState(false)
   const name = replacing ?? typed
   const exists = saved.has(name)
   const usedBefore = exists ? [] : earlier.filter((each) => each.name === name)
@@ -65,7 +65,7 @@ export function SecretDialog({
     setValue("")
     setShown(false)
     setError(undefined)
-    setOnlyNew(false)
+    setInclude(false)
   }
 
   const change = (next: boolean) => {
@@ -80,7 +80,7 @@ export function SecretDialog({
     setSaving(true)
     setError(undefined)
     try {
-      await save(name, value, usedBefore.length > 0 && !onlyNew)
+      await save(name, value, usedBefore.length > 0 && include)
       reset()
       onOpenChange(false)
     } catch (failure) {
@@ -158,7 +158,7 @@ export function SecretDialog({
               </Button>
             </div>
           </Field>
-          <EarlierSandboxesChoice earlier={usedBefore} onlyNew={onlyNew} onOnlyNewChange={setOnlyNew} disabled={saving} />
+          <EarlierSandboxesChoice earlier={usedBefore} include={include} onIncludeChange={setInclude} disabled={saving} />
           <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={() => change(false)} disabled={saving}>Cancel</Button>
             <Button type="submit" disabled={!name || !value.trim() || saving || (exists && !canReplace)}>
@@ -181,7 +181,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, ear
   // What this dialog has saved, by name: an edited value is saved again.
   const [done, setDone] = React.useState<Record<string, string>>({})
   const [failed, setFailed] = React.useState<Record<string, string>>({})
-  const [onlyNew, setOnlyNew] = React.useState(false)
+  const [include, setInclude] = React.useState(false)
 
   const { rows, problems } = React.useMemo(() => parseEnvText(text), [text])
   const isDone = (row: { key: string; value: string }) => done[row.key] === row.value
@@ -199,7 +199,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, ear
     if (saving) return
     edit("")
     setDone({})
-    setOnlyNew(false)
+    setInclude(false)
     onOpenChange(false)
   }
 
@@ -226,7 +226,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, ear
     // One at a time, so a refusal names the secret it belongs to.
     for (const row of pending) {
       try {
-        await save(row.key, row.value, !onlyNew && usedBefore.some(({ name }) => name === row.key))
+        await save(row.key, row.value, include && usedBefore.some(({ name }) => name === row.key))
         setDone((current) => ({ ...current, [row.key]: row.value }))
       } catch (failure) {
         left++
@@ -239,7 +239,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, ear
     if (left || problems.length) return
     setText("")
     setDone({})
-    setOnlyNew(false)
+    setInclude(false)
     onOpenChange(false)
   }
 
@@ -304,7 +304,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, ear
               })}
             </ul>
           )}
-          <EarlierSandboxesChoice earlier={usedBefore} onlyNew={onlyNew} onOnlyNewChange={setOnlyNew} disabled={saving} />
+          <EarlierSandboxesChoice earlier={usedBefore} include={include} onIncludeChange={setInclude} disabled={saving} />
           <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={close} disabled={saving}>{Object.keys(done).length ? "Done" : "Cancel"}</Button>
             <Button type="submit" disabled={saving || !pending.length}>

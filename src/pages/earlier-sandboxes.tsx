@@ -40,15 +40,16 @@ function Addresses({ hosts }: { hosts: string[] }) {
 }
 
 /**
- * Says which sandboxes used the names about to be saved, and lets their owner
- * keep the new values from them. The sentence always says what saving does.
+ * Says which sandboxes used the names about to be saved. They get the new values
+ * only when their owner says so. The sentence always says what saving does.
  */
 export function EarlierSandboxesChoice({
-  earlier, onlyNew, onOnlyNewChange, disabled,
+  earlier, include, onIncludeChange, disabled,
 }: {
   earlier: EarlierSandboxes[]
-  onlyNew: boolean
-  onOnlyNewChange: (onlyNew: boolean) => void
+  /** Whether those sandboxes get the new values too. */
+  include: boolean
+  onIncludeChange: (include: boolean) => void
   disabled?: boolean
 }) {
   if (!earlier.length) return null
@@ -61,14 +62,14 @@ export function EarlierSandboxesChoice({
           return (
             <p key={name}>
               {one ? "1 sandbox" : `${sandboxes} sandboxes`} used {many ? <span className="font-mono">{name}</span> : "this name"} before, for <Addresses hosts={hosts} />.{" "}
-              {one ? "It" : "They"} {onlyNew ? (one ? "doesn't get" : "don't get") : one ? "gets" : "get"} the new value.
+              {one ? "It" : "They"} {include ? (one ? "gets" : "get") : one ? "doesn't get" : "don't get"} the new value.
             </p>
           )
         })}
       </div>
       <label className="flex min-h-9 items-center gap-3">
-        <Checkbox checked={onlyNew} disabled={disabled} onCheckedChange={(checked) => onOnlyNewChange(checked === true)} />
-        Only for new sandboxes
+        <Checkbox checked={include} disabled={disabled} onCheckedChange={(checked) => onIncludeChange(checked === true)} />
+        Also give it to earlier sandboxes
       </label>
     </div>
   )

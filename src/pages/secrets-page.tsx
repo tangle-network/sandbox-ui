@@ -28,8 +28,8 @@ export interface SecretsApiClient {
   updateSecret?: (name: string, value: string) => Promise<void>
   /**
    * Names of deleted secrets that sandboxes still have. When provided, saving
-   * such a name again says so before the press and asks whether those sandboxes
-   * get the new value. When it fails, only new sandboxes get it.
+   * such a name again says so before the press and offers to give those sandboxes
+   * the new value too. Unless that is chosen, only new sandboxes get it.
    */
   earlierSandboxes?: () => Promise<EarlierSandboxes[]>
 }

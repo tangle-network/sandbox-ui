@@ -1,3 +1,9 @@
+## 13.0.11
+
+- **13.0.10: don't use `earlierSandboxes`, use 13.0.11.** In 13.0.10 a tick for one name could also give another name's value to earlier sandboxes, and a secret could be saved before the page knew who had used its name.
+- `SecretsPage`: "Also give it to earlier sandboxes" holds only for what was shown when it was ticked. Any change of a name, a value or the sandboxes takes the tick back, and so does closing the dialog.
+- A new name can't be saved until `earlierSandboxes` has answered. If it fails, the dialog says why and only new sandboxes get the value.
+
 ## 13.0.10
 
 - `SecretsPage` can say, before a secret is saved, that sandboxes used its name until an earlier secret was deleted, and for which addresses. They get the new value only when "Also give it to earlier sandboxes" is ticked. Pass `earlierSandboxes` in `apiClient` to turn it on; `createSecret` then gets `{ earlierSandboxes: "update" }` when those sandboxes should have the value. The import of a .env file asks once for all its names. `EarlierSandboxesChoice` is the same question for a form of your own.

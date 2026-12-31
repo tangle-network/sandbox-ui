@@ -1,3 +1,8 @@
+## 13.0.12
+
+- `ProviderIcon` and `IntegrationsCatalog` draw a logo you supply as `iconUrl` on the same white plate as the catalog's own pictures. GitHub, Mailchimp, Zendesk and Intercom were almost invisible on a dark page. The logo is one sixth smaller to leave a margin.
+  - **When you upgrade:** supply the logo made for a light page. A white logo with no ground of its own no longer shows.
+
 ## 13.0.11
 
 - **13.0.10: don't use `earlierSandboxes`, use 13.0.11.** In 13.0.10 a tick for one name could also give another name's value to earlier sandboxes, and a secret could be saved before the page knew who had used its name.

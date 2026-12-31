@@ -9,6 +9,7 @@ export {
   type SecretsApiClient,
   type Secret,
 } from "./secrets-page";
+export { EarlierSandboxesChoice, type EarlierSandboxes } from "./earlier-sandboxes";
 export {
   StartupScriptsPage,
   type StartupScriptsPageProps,

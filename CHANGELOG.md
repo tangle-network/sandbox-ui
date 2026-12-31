@@ -1,3 +1,7 @@
+## 13.0.10
+
+- `SecretsPage` can say, before a secret is saved, that sandboxes used its name until an earlier secret was deleted, and for which addresses. They get the new value only when "Also give it to earlier sandboxes" is ticked. Pass `earlierSandboxes` in `apiClient` to turn it on; `createSecret` then gets `{ earlierSandboxes: "update" }` when those sandboxes should have the value. The import of a .env file asks once for all its names. `EarlierSandboxesChoice` is the same question for a form of your own.
+
 ## 13.0.9
 
 - `SecretsPage`: a blank line in `deleteConsequence` starts a new paragraph in the delete dialog. Two warnings no longer run together in one block.

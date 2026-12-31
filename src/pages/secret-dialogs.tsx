@@ -14,6 +14,7 @@ import {
   Input,
   Textarea,
 } from "@tangle-network/ui/primitives"
+import { type EarlierSandboxes, EarlierSandboxesChoice } from "./earlier-sandboxes"
 import { parseEnvText } from "./env-importer"
 
 /** A pathological file must not lock up the page. */
@@ -26,8 +27,10 @@ interface SecretDialogProps {
   saved: ReadonlySet<string>
   /** Whether `save` may overwrite a saved name. */
   canReplace: boolean
-  /** Creates the secret, or replaces its value when the name is saved. */
-  save: (name: string, value: string) => Promise<void>
+  /** Names of deleted secrets that sandboxes still have. */
+  earlier: EarlierSandboxes[]
+  /** Creates the secret, or replaces its value when the name is saved. `toEarlier` gives it to those sandboxes too. */
+  save: (name: string, value: string, toEarlier: boolean) => Promise<void>
   /** Reads the saved names again, also after a refusal: it can mean that they changed. */
   refresh: () => Promise<void>
 }
@@ -39,7 +42,7 @@ const hidden = { WebkitTextSecurity: "disc" } as React.CSSProperties
 
 /** Saves one secret. A name that is already saved gets its value replaced. */
 export function SecretDialog({
-  open, onOpenChange, saved, canReplace, save, refresh, replacing, description,
+  open, onOpenChange, saved, canReplace, earlier, save, refresh, replacing, description,
 }: SecretDialogProps & {
   /** The saved name whose value to replace; its name cannot change. */
   replacing?: string
@@ -51,8 +54,10 @@ export function SecretDialog({
   const [shown, setShown] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState<string>()
+  const [include, setInclude] = React.useState(false)
   const name = replacing ?? typed
   const exists = saved.has(name)
+  const usedBefore = exists ? [] : earlier.filter((each) => each.name === name)
   const replaces = exists && canReplace
 
   const reset = () => {
@@ -60,6 +65,7 @@ export function SecretDialog({
     setValue("")
     setShown(false)
     setError(undefined)
+    setInclude(false)
   }
 
   const change = (next: boolean) => {
@@ -74,7 +80,7 @@ export function SecretDialog({
     setSaving(true)
     setError(undefined)
     try {
-      await save(name, value)
+      await save(name, value, usedBefore.length > 0 && include)
       reset()
       onOpenChange(false)
     } catch (failure) {
@@ -152,6 +158,7 @@ export function SecretDialog({
               </Button>
             </div>
           </Field>
+          <EarlierSandboxesChoice earlier={usedBefore} include={include} onIncludeChange={setInclude} disabled={saving} />
           <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={() => change(false)} disabled={saving}>Cancel</Button>
             <Button type="submit" disabled={!name || !value.trim() || saving || (exists && !canReplace)}>
@@ -165,7 +172,7 @@ export function SecretDialog({
 }
 
 /** Saves the secrets in a pasted `.env` file and names each line it leaves out. */
-export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, save, refresh }: SecretDialogProps) {
+export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, earlier, save, refresh }: SecretDialogProps) {
   const id = React.useId()
   const file = React.useRef<HTMLInputElement>(null)
   const [text, setText] = React.useState("")
@@ -174,10 +181,12 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, sav
   // What this dialog has saved, by name: an edited value is saved again.
   const [done, setDone] = React.useState<Record<string, string>>({})
   const [failed, setFailed] = React.useState<Record<string, string>>({})
+  const [include, setInclude] = React.useState(false)
 
   const { rows, problems } = React.useMemo(() => parseEnvText(text), [text])
   const isDone = (row: { key: string; value: string }) => done[row.key] === row.value
   const pending = rows.filter((row) => !isDone(row) && (canReplace || !saved.has(row.key)))
+  const usedBefore = earlier.filter(({ name }) => !saved.has(name) && pending.some((row) => row.key === name))
   const lines = [...rows, ...problems].sort((a, b) => a.lineNumber - b.lineNumber)
 
   const edit = (next: string) => {
@@ -190,6 +199,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, sav
     if (saving) return
     edit("")
     setDone({})
+    setInclude(false)
     onOpenChange(false)
   }
 
@@ -216,7 +226,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, sav
     // One at a time, so a refusal names the secret it belongs to.
     for (const row of pending) {
       try {
-        await save(row.key, row.value)
+        await save(row.key, row.value, include && usedBefore.some(({ name }) => name === row.key))
         setDone((current) => ({ ...current, [row.key]: row.value }))
       } catch (failure) {
         left++
@@ -229,6 +239,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, sav
     if (left || problems.length) return
     setText("")
     setDone({})
+    setInclude(false)
     onOpenChange(false)
   }
 
@@ -293,6 +304,7 @@ export function ImportSecretsDialog({ open, onOpenChange, saved, canReplace, sav
               })}
             </ul>
           )}
+          <EarlierSandboxesChoice earlier={usedBefore} include={include} onIncludeChange={setInclude} disabled={saving} />
           <DialogFooter className="gap-2 sm:space-x-0">
             <Button type="button" variant="outline" onClick={close} disabled={saving}>{Object.keys(done).length ? "Done" : "Cancel"}</Button>
             <Button type="submit" disabled={saving || !pending.length}>

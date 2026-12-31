@@ -6,6 +6,7 @@ import { cn } from "../lib/utils"
 import { DashboardPageHeader } from "../dashboard/page-layout"
 import { Button } from "@tangle-network/ui/primitives"
 import { DeleteDialog, SavedList, SavedRow } from "./saved-list"
+import type { EarlierSandboxes } from "./earlier-sandboxes"
 import { ImportSecretsDialog, SecretDialog } from "./secret-dialogs"
 import { ShellHeader } from "../workspace/shell-header"
 
@@ -17,13 +18,20 @@ export interface Secret {
 
 export interface SecretsApiClient {
   listSecrets: () => Promise<Secret[]>
-  createSecret: (name: string, value: string) => Promise<void>
+  /** With `earlierSandboxes: "update"`, sandboxes that used the name until its secret was deleted get the value too. */
+  createSecret: (name: string, value: string, options?: { earlierSandboxes?: "update" }) => Promise<void>
   deleteSecret: (name: string) => Promise<void>
   /**
    * Replace the value of an existing secret. When provided, each row offers
    * Replace value; omit it when the backend cannot overwrite a saved value.
    */
   updateSecret?: (name: string, value: string) => Promise<void>
+  /**
+   * Names of deleted secrets that sandboxes still have. When provided, saving
+   * such a name again says so before the press and offers to give those sandboxes
+   * the new value too. Unless that is chosen, only new sandboxes get it.
+   */
+  earlierSandboxes?: () => Promise<EarlierSandboxes[]>
 }
 
 const DEFAULT_DESCRIPTION = "Manage environment variables for your sandboxes."
@@ -106,6 +114,21 @@ export function SecretsPage({
     loadSecrets()
   }, [loadSecrets])
 
+  const [earlier, setEarlier] = React.useState<EarlierSandboxes[]>([])
+  const adding = isCreateOpen || isImportOpen
+  React.useEffect(() => {
+    if (!adding) return
+    let open = true
+    const show = (names: EarlierSandboxes[]) => {
+      if (open) setEarlier(names)
+    }
+    apiRef.current.earlierSandboxes?.().then(show, () => show([]))
+    return () => {
+      open = false
+      setEarlier([])
+    }
+  }, [adding])
+
   const saved = React.useMemo(() => new Set(secrets.map((secret) => secret.name)), [secrets])
 
   const openSecret = (replacing?: string) => {
@@ -113,10 +136,10 @@ export function SecretsPage({
     setIsCreateOpen(true)
   }
 
-  const save = async (name: string, value: string) => {
+  const save = async (name: string, value: string, toEarlier: boolean) => {
     const { createSecret, updateSecret } = apiRef.current
     if (saved.has(name) && updateSecret) await updateSecret(name, value)
-    else await createSecret(name, value)
+    else await createSecret(name, value, toEarlier ? { earlierSandboxes: "update" } : undefined)
   }
 
   const askToDelete = (name: string) => {
@@ -167,6 +190,7 @@ export function SecretsPage({
         description={createDescription}
         saved={saved}
         canReplace={canReplace}
+        earlier={earlier}
         save={save}
         refresh={() => loadSecrets(false)}
       />
@@ -175,6 +199,7 @@ export function SecretsPage({
         onOpenChange={setIsImportOpen}
         saved={saved}
         canReplace={canReplace}
+        earlier={earlier}
         save={save}
         refresh={() => loadSecrets(false)}
       />

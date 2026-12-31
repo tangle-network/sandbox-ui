@@ -89,8 +89,8 @@ for (const [theme, viewport] of [['light', { width: 1440, height: 900 }], ['dark
     const dialog = page.getByRole('dialog', { name: 'New secret' })
     const name = dialog.getByRole('textbox', { name: 'Name' })
     const include = dialog.getByRole('checkbox', { name: 'Also give it to earlier sandboxes' })
+    const value = dialog.getByLabel('Value', { exact: true })
     const save = async () => {
-      await dialog.getByLabel('Value', { exact: true }).fill('sk_test_1')
       await dialog.getByRole('button', { name: 'Create secret' }).click()
       await expect(dialog).toBeHidden()
     }
@@ -102,6 +102,7 @@ for (const [theme, viewport] of [['light', { width: 1440, height: 900 }], ['dark
     await expect(dialog.getByRole('status')).toHaveText("3 sandboxes used this name before, for api.stripe.com. They don't get the new value.")
     await expect(include).not.toBeChecked()
     await page.screenshot({ path: testInfo.outputPath('used-before.png') })
+    await value.fill('sk_test_1')
     await save()
     await expect(asked).toHaveText(['STRIPE_API_KEY: only new'])
 
@@ -109,6 +110,7 @@ for (const [theme, viewport] of [['light', { width: 1440, height: 900 }], ['dark
     await name.fill('MAPS_KEY')
     await expect(dialog.getByRole('status')).toHaveText("1 sandbox used this name before, for maps.example.com, tiles.example.com and 2 more. It doesn't get the new value.")
     await dialog.getByRole('button', { name: '2 more' }).press('Enter')
+    await value.fill('sk_test_1')
     await include.press('Space')
     await expect(dialog.getByRole('status')).toHaveText(
       '1 sandbox used this name before, for maps.example.com, tiles.example.com, routes.example.com and places.example.com. It gets the new value.',

@@ -7,7 +7,7 @@ import { DashboardPageHeader } from "../dashboard/page-layout"
 import { Button } from "@tangle-network/ui/primitives"
 import { DeleteDialog, SavedList, SavedRow } from "./saved-list"
 import type { EarlierSandboxes } from "./earlier-sandboxes"
-import { ImportSecretsDialog, SecretDialog } from "./secret-dialogs"
+import { type EarlierLook, ImportSecretsDialog, SecretDialog } from "./secret-dialogs"
 import { ShellHeader } from "../workspace/shell-header"
 
 export interface Secret {
@@ -30,9 +30,13 @@ export interface SecretsApiClient {
    * Names of deleted secrets that sandboxes still have. When provided, saving
    * such a name again says so before the press and offers to give those sandboxes
    * the new value too. Unless that is chosen, only new sandboxes get it.
+   * A new name can't be saved until this settles. If it is refused, the page says
+   * why and only new sandboxes get the value.
    */
   earlierSandboxes?: () => Promise<EarlierSandboxes[]>
 }
+
+const NOBODY_EARLIER: EarlierLook = { names: [] }
 
 const DEFAULT_DESCRIPTION = "Manage environment variables for your sandboxes."
 const DEFAULT_CREATE_DESCRIPTION = "Secrets are automatically exposed as environment variables across all your new sandboxes."
@@ -114,20 +118,25 @@ export function SecretsPage({
     loadSecrets()
   }, [loadSecrets])
 
-  const [earlier, setEarlier] = React.useState<EarlierSandboxes[]>([])
+  const [look, setLook] = React.useState<EarlierLook>({})
+  const asks = apiClient.earlierSandboxes !== undefined
+  const earlier = asks ? look : NOBODY_EARLIER
   const adding = isCreateOpen || isImportOpen
   React.useEffect(() => {
     if (!adding) return
     let open = true
-    const show = (names: EarlierSandboxes[]) => {
-      if (open) setEarlier(names)
+    const show = (found: EarlierLook) => {
+      if (open) setLook(found)
     }
-    apiRef.current.earlierSandboxes?.().then(show, () => show([]))
+    apiRef.current.earlierSandboxes?.().then(
+      (names) => show({ names }),
+      (err) => show({ failed: err instanceof Error && err.message ? err.message : "The check failed." }),
+    )
     return () => {
       open = false
-      setEarlier([])
+      setLook({})
     }
-  }, [adding])
+  }, [adding, asks])
 
   const saved = React.useMemo(() => new Set(secrets.map((secret) => secret.name)), [secrets])
 

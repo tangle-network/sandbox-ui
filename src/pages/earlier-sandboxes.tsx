@@ -47,7 +47,7 @@ export function EarlierSandboxesChoice({
   earlier, include, onIncludeChange, disabled,
 }: {
   earlier: EarlierSandboxes[]
-  /** Whether those sandboxes get the new values too. */
+  /** Whether those sandboxes get the new values too. Take it back when `earlier`, a name or a value changes: it was given for what was shown. */
   include: boolean
   onIncludeChange: (include: boolean) => void
   disabled?: boolean

@@ -63,7 +63,6 @@
 }
 
 .ctw-bar {
-  container: ctw / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -77,7 +76,7 @@
     transform: translateY(6px);
   }
 }
-.ctw-bar:not([data-room="0"]):has(> .ctw-stopped) {
+.ctw-bar[data-wide]:has(> .ctw-stopped) {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 14px;
@@ -100,10 +99,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.ctw-bar:not([data-room="0"]) .ctw-stopped {
+.ctw-bar[data-wide] .ctw-stopped {
   padding: 0 0 0 8px;
 }
-.ctw-bar:not([data-room="0"]) .ctw-stopped p {
+.ctw-bar[data-wide] .ctw-stopped p {
   display: grid;
   max-width: 220px;
 }
@@ -122,7 +121,7 @@
   min-width: 0;
 }
 .ctw-main {
-  position: relative;
+  container: ctw-main / inline-size;
   flex: 1;
   display: flex;
   align-items: center;
@@ -264,6 +263,16 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   line-height: 18px;
   white-space: nowrap;
 }
+.ctw-next > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctw-next small {
+  color: var(--chat-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
 .ctw-without {
   padding: 0 14px;
 }
@@ -284,32 +293,10 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 :is(.ctw-next, .ctw-more, .ctw-verb, .ctw-chip):active {
   background: var(--state-pressed);
 }
-@container ctw (max-width: 400px) {
+/* The arrow leaves before the words do. */
+@container ctw-main (max-width: 310px) {
   .ctw-go {
     display: none;
-  }
-}
-/* A time with AM or PM needs the arrow's place. */
-@container ctw (min-width: 600px) and (max-width: 760px) {
-  .ctw-main:has([data-long]) .ctw-go {
-    display: none;
-  }
-}
-/* Out of sight, still read aloud. */
-@container ctw (max-width: 400px) or ((min-width: 600px) and (max-width: 690px)) {
-  .ctw-word[data-long] {
-    position: absolute;
-    width: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-@container ctw (max-width: 330px) {
-  .ctw-word {
-    position: absolute;
-    width: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 
@@ -378,6 +365,9 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 }
 .ctw-sheet .ctw-row {
   min-height: 56px;
+}
+.ctw-menu .ctw-row:is(:hover, [data-highlighted]) {
+  background: var(--chat-menu-hover);
 }
 .ctw-sheet .ctw-row:not([aria-disabled="true"]):active {
   background: var(--state-pressed);

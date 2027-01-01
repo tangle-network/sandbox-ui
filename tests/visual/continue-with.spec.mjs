@@ -19,14 +19,17 @@ for (const theme of ['light', 'dark']) {
       test('stands on the message box and continues after one press', async ({ page, baseURL }, info) => {
         await openStory(page, id('at-its-limit'), theme, viewport, baseURL)
         const control = page.getByRole('region', { name: 'Continue' })
-        const main = control.getByRole('button', { name: 'Continue with Kimi Code Moonshot Answered' })
+        const main = control.getByRole('button', { name: 'Continue with Kimi Code Moonshot · Plan Answered' })
         const message = page.getByPlaceholder('Message')
         await expect(control).toContainText('GLM at its limit')
         await expect(control.locator('time').first()).toContainText(/^Back at /)
-        await expect(page.getByRole('status')).toHaveText('GLM at its limit. Continue with Kimi Code, Moonshot?')
+        await expect(page.getByRole('status')).toHaveText('GLM at its limit. Continue with Kimi Code, Moonshot, Plan?')
         for (const name of ['MiniMax', 'Mistral']) {
           await expect(control.getByRole('button', { name: `Continue with ${name}` })).toHaveCount(beside.includes(name) ? 1 : 0)
         }
+
+        // Who pays is said before every press.
+        if (size === 'desktop') await expect(control.getByRole('button', { name: 'Continue with Mistral' })).toContainText('Key')
 
         // One outline, the message box directly under the control and as wide as it.
         const shape = await box(page.locator('.ctw'))
@@ -69,19 +72,25 @@ for (const theme of ['light', 'dark']) {
         const control = page.getByRole('region', { name: 'Continue' })
         await control.getByRole('button', { name: /^Continue with Kimi Code/ }).focus()
         await page.keyboard.press('Enter')
-        const next = control.getByRole('button', { name: /^Continue with MiniMax MiniMax Not used yet/ })
+        const next = control.getByRole('button', { name: /^Continue with MiniMax MiniMax · Plan Not used yet/ })
         await expect(control).toContainText('Kimi Code at its limit')
         await expect(next).toBeFocused()
         await expect(page.getByText('Continued with')).toHaveCount(0)
+        // A balance is not one press away without its amount.
+        await expect(control.getByRole('button', { name: 'Continue with DeepSeek' })).toHaveCount(0)
         await control.getByRole('button', { name: 'More ways to continue' }).click()
         const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
         await expect(list.nth(-2)).toContainText('Kimi Code')
         await expect(list.nth(-2)).toHaveAttribute('aria-disabled', 'true')
         await expect(list.last()).toHaveText('Connect a plan')
+        // The closed list gives the keyboard back to its button. Until then it hides the control from this test.
         await page.keyboard.press('Escape')
+        await expect(list).toHaveCount(0)
+        await expect(control.getByRole('button', { name: 'More ways to continue' })).toBeFocused()
         await next.focus()
         await page.keyboard.press('Enter')
         // A keyboard that was on the control goes on in the message box.
+        await expect(page.getByText('Continued with')).toHaveCount(1)
         await expect(control).toHaveCount(0)
         await expect(page.getByPlaceholder('Message')).toBeFocused()
       })
@@ -96,6 +105,11 @@ for (const theme of ['light', 'dark']) {
         for (const [index, name] of listed.entries()) await expect(list.nth(index)).toContainText(name)
         await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('$184')
         await expect(list.first()).toBeFocused()
+        // The row the keyboard is on looks different from the others.
+        if (size === 'desktop') {
+          const fill = (row) => row.evaluate((node) => getComputedStyle(node).backgroundColor)
+          expect(await fill(list.first())).not.toBe(await fill(list.last()))
+        }
 
         // A used-up row can be read, not chosen.
         const used = list.filter({ hasText: 'GLM' })
@@ -138,7 +152,7 @@ for (const theme of ['light', 'dark']) {
         await expect(page.locator('output')).toHaveText('fork mistral')
         await expect(list).toHaveCount(0)
 
-        for (const name of ['narrow-column', 'in-a-card']) {
+        for (const name of ['at-its-limit', 'narrow-column', 'in-a-card']) {
           await openStory(page, id(name), theme, viewport, baseURL)
           const title = page.getByRole('region', { name: 'Continue' }).locator('.ctw-main .ctw-who > b')
           await expect(title).toBeVisible()

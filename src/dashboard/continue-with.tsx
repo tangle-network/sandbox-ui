@@ -111,19 +111,18 @@ function Plate({ mark }: { mark: string }) {
   return <span className="ctw-plate" aria-hidden><HarnessLogo type={mark} size={24} /></span>;
 }
 
-function RowState({ row, words }: { row: ContinueRow; words?: boolean }) {
+/** `bare` stands where nothing else says that the balance pays. */
+function RowState({ row, bare }: { row: ContinueRow; bare?: boolean }) {
   const { state } = row;
   const at = useMoment(state.is === "answered" ? state.at : state.is === "limit" ? state.until : undefined);
-  // The check says it alone beside a weekday, or beside AM and PM on a narrow button.
-  const length = at?.text.length ?? 0;
   if (row.pays === "balance" && usable(row)) {
     return <span className="ctw-state">
-      <TangleKnot size={17} label="" />{row.usd != null ? <><span className="sr-only">Balance</span>{" "}<b>{dollars(row.usd)}</b></> : words && "Balance"}
+      <TangleKnot size={17} label="" />{row.usd != null ? <><span className="sr-only">Balance</span>{" "}<b>{dollars(row.usd)}</b></> : bare && "Balance"}
     </span>;
   }
   if (state.is === "answered") {
     return <span className="ctw-state" data-is="answered">
-      <Check aria-hidden /><span className={words && length <= 8 ? "ctw-word" : "sr-only"} data-long={length > 5 || undefined}>Answered</span>{" "}{at && <time dateTime={state.at}>{at.text}</time>}
+      <Check aria-hidden /><span className="sr-only">Answered</span>{" "}{at && <time dateTime={state.at}>{at.text}</time>}
     </span>;
   }
   if (state.is === "untried") return <span className="ctw-state">Not used yet</span>;
@@ -194,30 +193,40 @@ function PlanList({ trigger, label, icon, rows, onPick, onConnect, side, after }
   </DropdownMenu>;
 }
 
-/** How many of the next plans stand beside the button. A phone or a narrow column has room for none. */
-function useRoom(bar: React.RefObject<HTMLElement | null>) {
-  const [room, setRoom] = React.useState(0);
+/** The width of the bar, 0 until the browser has measured it. */
+function useWidth(bar: React.RefObject<HTMLElement | null>) {
+  const [width, setWidth] = React.useState(0);
   useBeforePaint(() => {
     const node = bar.current;
     if (!node) return;
-    const measure = () => setRoom(node.clientWidth >= 660 ? 2 : node.clientWidth >= 600 ? 1 : 0);
+    const measure = () => setWidth(node.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
   }, [bar]);
-  return room;
+  return width;
 }
 
 function ContinueBar({ control }: { control: ContinueControl }) {
   const { rows, stopped, files, busy, onContinue, onConnect, onAddFiles, onWithoutFiles } = control;
   const bar = React.useRef<HTMLElement>(null);
-  const room = useRoom(bar);
+  const width = useWidth(bar);
   const mainButton = React.useRef<HTMLButtonElement>(null);
   const back = useMoment(stopped?.because === "limit" ? stopped.until : undefined);
   const main = rows.find(row => row.id === busy) ?? rows.find(usable);
   const missing = !busy && files?.length ? files : undefined;
-  const tiles = busy || missing ? [] : rows.filter(row => row !== main && usable(row)).slice(0, room);
+  // The next plans stand beside the button where there is room: none on a phone or in a narrow column, and one fewer
+  // for as long as the button's own words don't fit. A balance is pressed only where its amount is shown.
+  const wide = width >= 600;
+  const shape = `${width} ${main?.id} ${stopped?.name} ${back?.text}`;
+  const [fewer, setFewer] = React.useState({ shape: "", by: 0 });
+  const by = fewer.shape === shape ? fewer.by : 0;
+  const tiles = busy || missing || !wide ? [] : rows.filter(row => row !== main && usable(row) && row.pays !== "balance").slice(0, 2 - by);
+  useBeforePaint(() => {
+    const words = mainButton.current?.querySelector("b");
+    if (tiles.length && words && words.scrollWidth > words.clientWidth) setFewer({ shape, by: 3 - tiles.length });
+  });
   const rest = rows.filter(row => row !== main && !tiles.includes(row));
   const press = cn("ctw-press", focusRing);
 
@@ -243,7 +252,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
       <Plate mark={main.mark} />
       <span className="ctw-who">
         <b>{busy ? "Continuing" : "Continue"} with {main.name}</b>{" "}
-        <small><span>{main.company}</span>{" "}<RowState row={main} words /></small>
+        <small><span>{main.company}{main.pays === "balance" ? "" : ` · ${payNames[main.pays]}`}</span>{" "}<RowState row={main} bare /></small>
       </span>
       {busy ? <span className="ctw-dots" aria-hidden><i /><i /><i /></span> : <ArrowRight className="ctw-go" aria-hidden />}
     </button>;
@@ -254,7 +263,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
     </button>;
   }
 
-  return <section className="ctw-bar" ref={bar} data-room={room} aria-label="Continue" aria-busy={busy ? true : undefined}>
+  return <section className="ctw-bar" ref={bar} data-wide={wide || undefined} aria-label="Continue" aria-busy={busy ? true : undefined}>
     {stopped && <div className="ctw-stopped">
       <span aria-hidden><HarnessLogo type={stopped.mark} size={24} /></span>
       <p>
@@ -264,8 +273,8 @@ function ContinueBar({ control }: { control: ContinueControl }) {
     </div>}
     <div className="ctw-picks">
       {first}
-      {tiles.map(row => <button key={row.id} type="button" className={cn("ctw-next", press)} aria-label={`Continue with ${row.name}, ${row.company}`}
-        onClick={() => onContinue(row.id)}><Plate mark={row.mark} />{row.name}</button>)}
+      {tiles.map(row => <button key={row.id} type="button" className={cn("ctw-next", press)} aria-label={`Continue with ${row.name}, ${row.company}, ${payNames[row.pays]}`}
+        onClick={() => onContinue(row.id)}><Plate mark={row.mark} /><span>{row.name}{row.pays === "key" && <small> · Key</small>}</span></button>)}
       {missing && onWithoutFiles && <button type="button" className={cn("ctw-next ctw-without", press)} onClick={onWithoutFiles}>
         Without {missing.length === 1 ? "it" : "them"}
       </button>}
@@ -280,7 +289,7 @@ function spoken({ rows, stopped, files, busy }: ContinueControl) {
   const main = rows.find(row => row.id === busy) ?? rows.find(usable);
   if (busy && main) return `Continuing with ${main.name}`;
   const why = stopped && `${stopped.name} ${stopped.because === "limit" ? "at its limit" : "stopped"}.`;
-  const next = files?.length ? `${files.join(", ")} can’t go along.` : main && `Continue with ${main.name}, ${main.company}?`;
+  const next = files?.length ? `${files.join(", ")} can’t go along.` : main && `Continue with ${main.name}, ${main.company}, ${payNames[main.pays]}?`;
   return [why, next].filter(Boolean).join(" ");
 }
 

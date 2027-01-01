@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
-import type { SandboxStatus } from "./sandbox-card"
-import { SANDBOX_STATUS, SandboxStatusPill, sandboxStatus } from "./sandbox-status"
+import { SANDBOX_STATUS, SandboxStatusPill, sandboxStatus, type SandboxStatus } from "./sandbox-status"
 
 const ALL: SandboxStatus[] = ["running", "hibernating", "provisioning", "stopped", "failed", "archived", "creating", "expired"]
 

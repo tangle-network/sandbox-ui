@@ -46,5 +46,3 @@ export {
   partMapAtom,
   updatePart,
 } from "@tangle-network/ui/stores";
-
-export * from "./session-store";

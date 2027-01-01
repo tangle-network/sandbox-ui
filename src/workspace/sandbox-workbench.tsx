@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Bot,
   Boxes,
   FileCode2,
   FileText,
@@ -13,9 +12,7 @@ import { EmptyState } from "@tangle-network/ui/primitives";
 import { ChatContainer, type ChatContainerProps } from "@tangle-network/ui/chat";
 import type { FileTabData } from "@tangle-network/ui/files";
 import type { OpenUIAction, OpenUIComponentNode } from "@tangle-network/ui/openui";
-import { ArtifactPane } from "@tangle-network/ui/primitives";
 import { WorkspaceArtifactView } from "./workspace-artifact-view";
-import { RuntimePane, type RuntimePaneProps } from "./runtime-pane";
 import { WorkspaceLayout, type WorkspaceLayoutProps } from "./workspace-layout";
 import { ShellHeader } from "./shell-header";
 import { focusRing, focusRingInset } from "@tangle-network/ui/utils";
@@ -117,7 +114,6 @@ export interface SandboxWorkbenchLayoutOptions
     | "theme"
   > {
   artifactPlacement?: SandboxWorkbenchPlacement;
-  runtimePlacement?: SandboxWorkbenchPlacement;
 }
 
 export interface SandboxWorkbenchProps {
@@ -148,7 +144,6 @@ export interface SandboxWorkbenchProps {
   activeArtifactId?: string;
   onArtifactChange?: (artifactId: string) => void;
   onArtifactClose?: (artifactId: string) => void;
-  runtime?: RuntimePaneProps;
   layout?: SandboxWorkbenchLayoutOptions;
   /**
    * Shown in the artifact region while no artifact is selected. When given,
@@ -272,7 +267,7 @@ function ArtifactTabs({
 
 
 interface WorkbenchRegionSection {
-  key: "rail" | "artifacts" | "runtime";
+  key: "rail" | "artifacts";
   content: ReactNode;
 }
 
@@ -295,13 +290,6 @@ function regionHeader(
           Artifacts
         </div>
       );
-    case "runtime":
-      return (
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <Bot className="h-3.5 w-3.5" />
-          Runtime
-        </div>
-      );
     default:
       return fallback;
   }
@@ -309,18 +297,12 @@ function regionHeader(
 
 function renderRegion(
   sections: WorkbenchRegionSection[],
-  region: SandboxWorkbenchRegion,
 ) {
   if (sections.length === 0) return undefined;
   if (sections.length === 1) return sections[0]?.content;
 
   return (
-    <div
-      className={cn(
-        "flex min-h-0 h-full gap-3 p-3",
-        region === "bottom" ? "flex-col" : "flex-col",
-      )}
-    >
+    <div className="flex min-h-0 h-full flex-col gap-3 p-3">
       {sections.map((section) => (
         <div key={section.key} className="min-h-0 flex-1 overflow-hidden">
           {section.content}
@@ -332,8 +314,8 @@ function renderRegion(
 
 /**
  * SandboxWorkbench — high-level composition that turns sandbox-ui primitives
- * into a complete session surface: agent timeline, artifacts and runtime in
- * one reusable shell.
+ * into a complete session surface: agent timeline and artifacts in one
+ * reusable shell.
  */
 export function SandboxWorkbench({
   title,
@@ -347,7 +329,6 @@ export function SandboxWorkbench({
   activeArtifactId,
   onArtifactChange,
   onArtifactClose,
-  runtime,
   layout,
   emptyArtifactState,
   className,
@@ -470,7 +451,6 @@ export function SandboxWorkbench({
   ) : null;
 
   const artifactPlacement = layout?.artifactPlacement ?? (artifactPanel ? "right" : "hidden");
-  const runtimePlacement = layout?.runtimePlacement ?? (runtime ? "bottom" : "hidden");
 
   const regionSections: Record<SandboxWorkbenchRegion, WorkbenchRegionSection[]> = {
     left: [],
@@ -489,16 +469,9 @@ export function SandboxWorkbench({
     });
   }
 
-  if (runtime && runtimePlacement !== "hidden") {
-    regionSections[runtimePlacement].push({
-      key: "runtime",
-      content: <RuntimePane {...runtime} className="h-full" />,
-    });
-  }
-
-  const left = renderRegion(regionSections.left, "left");
-  const right = renderRegion(regionSections.right, "right");
-  const bottom = renderRegion(regionSections.bottom, "bottom");
+  const left = renderRegion(regionSections.left);
+  const right = renderRegion(regionSections.right);
+  const bottom = renderRegion(regionSections.bottom);
   const railOnly = regionSections.left.length === 1 && regionSections.left[0]?.key === "rail";
 
   const genericPanelsHeader = (

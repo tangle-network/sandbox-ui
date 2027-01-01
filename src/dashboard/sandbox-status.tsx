@@ -1,10 +1,11 @@
 import { StatusPill, type StatusPillProps, type StatusTone } from "@tangle-network/ui/primitives"
-import type { SandboxStatus } from "./sandbox-card"
+
+export type SandboxStatus = "running" | "hibernating" | "provisioning" | "stopped" | "failed" | "archived" | "creating" | "expired"
 
 /**
  * The one mapping from a sandbox's lifecycle state to a status tone and label.
- * Cards, tables and products read it here, so a state cannot be green in one
- * place and grey in another.
+ * Products read it here, so a state cannot be green in one place and grey in
+ * another.
  *
  * A lifecycle state is domain meaning, so it lives in sandbox-ui; the tones and
  * the pill are ui's `StatusPill`. Running is up and healthy (success). Creating

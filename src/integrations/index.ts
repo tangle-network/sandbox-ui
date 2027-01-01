@@ -9,9 +9,7 @@ export {
 export { IntegrationConnectionDetail } from "./connection-detail";
 export {
   ApiKeyConnectDialog,
-  ApiKeyConnectDialog as ApiKeyConnectModal,
   OAuthConnectionParameterDialog,
-  OAuthConnectionParameterDialog as OAuthConnectionParameterModal,
 } from "./connection-dialogs";
 export {
   useIntegrations,

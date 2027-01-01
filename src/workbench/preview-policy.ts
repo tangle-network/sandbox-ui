@@ -24,10 +24,10 @@ export function previewAccessLabel(access: PreviewAccess | undefined): string {
   return access.state === "public" ? "Public URL" : "Authentication required"
 }
 
-/** The product supplies the initial URL and any additional approved origins. */
-export function safePreviewUrl(value: string, base?: string, allowedOrigins?: readonly string[]): string {
+/** The product supplies the URL and, independently of it, the origins it approves. */
+export function safePreviewUrl(value: string, allowedOrigins?: readonly string[]): string {
   let url: URL
-  try { url = base ? new URL(value, base) : new URL(value) }
+  try { url = new URL(value) }
   catch { throw new Error("Enter a valid preview URL.") }
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
   if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {

@@ -25,7 +25,7 @@ export default defineConfig({
     deviceScaleFactor: 1,
     locale: 'en-US',
     timezoneId: 'UTC',
-    // Playwright's blocker throws inside the PreviewView frame without allow-same-origin.
+    // Playwright's blocker throws inside the EmbeddedAppView frame without allow-same-origin.
     serviceWorkers: 'allow',
     trace: 'retain-on-failure',
   },

@@ -22,7 +22,7 @@ Every header row in the shell is a `ShellHeader` (`@tangle-network/sandbox-ui/wo
 
 - Content fills the row; nothing changes its height. The height is set inline after `style`, so a consumer class or style cannot move the divider.
 - `inset` is for a pane raised inside `--shell-inset-gutter`. Its header is shorter by the gutter and the surface's 1px border, so the divider still lands on the shared line. Before this change, the inset header was 48px inside an 8px gutter, which put its divider at 57px against the rail's 56px.
-- `as="header"` renders a landmark. `WorkspacePaneHeader` remains as a deprecated alias.
+- `as="header"` renders a landmark.
 - `tests/visual/shell-header-alignment.spec.mjs` measures the rail divider against the inset center and right headers and a flat page header at desktop (≤0.5px) and phone widths, in both themes. Brand's `tangle-drift` `header_height_literal` keeps products from re-setting header heights.
 
 ## Stylesheet entries

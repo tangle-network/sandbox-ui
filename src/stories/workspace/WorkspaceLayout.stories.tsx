@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 import { WorkspaceLayout } from '../../workspace/workspace-layout'
 import { SessionSidebar, type SessionSidebarItem } from '../../workspace/session-sidebar'
-import { StatusBar } from '../../workspace/status-bar'
 import { StatusBanner } from '../../workspace/status-banner'
 
 const meta: Meta<typeof WorkspaceLayout> = {
@@ -280,11 +279,6 @@ export const WithStatusBanner: Story = {
           <div className="flex-1">
             <Pane label="Chat area — waiting for runtime" />
           </div>
-          <StatusBar
-            status="provisioning"
-            modelLabel="claude-sonnet-4-5"
-            credits={48320}
-          />
         </div>
       }
       centerHeader={

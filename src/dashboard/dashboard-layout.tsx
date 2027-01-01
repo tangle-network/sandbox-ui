@@ -5,7 +5,6 @@ import { Plus, Bell, Users, ExternalLink, Menu, X } from "lucide-react"
 import { focusRing } from "@tangle-network/ui/utils"
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
-import { MOTION_CONTROL } from "../lib/motion"
 import { useBrandThemeSync } from "./use-brand-theme-sync"
 import { Logo } from "../primitives"
 import {
@@ -85,8 +84,6 @@ export interface DashboardLayoutProps {
   activeTopNavHref?: string
   /** Workspace controls below the sidebar brand. The mobile drawer is never collapsed. */
   sidebarLeading?: React.ReactNode | ((state: { collapsed: boolean }) => React.ReactNode)
-  /** @deprecated Use sidebarLeading. Relocated into the sidebar; collapsed rails open a Workspace menu. */
-  topBarLeading?: React.ReactNode
   // biome-ignore lint/suspicious/noExplicitAny: Support various router Link components
   LinkComponent?: React.ComponentType<any>
   /**
@@ -95,16 +92,6 @@ export interface DashboardLayoutProps {
    * authenticated user back out to the public marketing homepage.
    */
   logoHref?: string
-  /**
-   * @deprecated No longer wired. The redesigned {@link RailHeader} renders the
-   * brand mark plus a dedicated panel-toggle button; the logo is no longer the
-   * collapse control. Kept for back-compat; has no effect.
-   */
-  onLogoClick?: () => void
-  /**
-   * @deprecated No longer wired (see {@link onLogoClick}). Has no effect.
-   */
-  logoAriaLabel?: string
   /**
    * Let the icon rail expand to a labeled rail. When true, the rail logo
    * toggles between icon-only and labeled instead of navigating.
@@ -131,8 +118,6 @@ export interface DashboardLayoutProps {
   appearance?: AppearanceController
   /** Keep notification access available even when data is still loading. Defaults to true. */
   notificationsEnabled?: boolean
-  /** @deprecated The desktop top bar is always removed; controls live in the sidebar. */
-  collapseEmptyTopBar?: boolean
   /** Notification data for the bell dropdown */
   notifications?: {
     items: { id: string; title: string; message: string; read: boolean; createdAt: string }[]
@@ -207,18 +192,16 @@ function SidebarNotifications({ data, showLabels, mobile }: {
   </DropdownMenu>
 }
 
-function SidebarLeading({ content, legacy, collapsed }: {
+function SidebarLeading({ content, collapsed }: {
   content: DashboardLayoutProps["sidebarLeading"]
-  legacy: React.ReactNode
   collapsed: boolean
 }) {
   if (typeof content === "function") return content({ collapsed })
-  const node = content ?? legacy
-  if (!node) return null
-  if (!collapsed) return node
+  if (!content) return null
+  if (!collapsed) return content
   return <DropdownMenu modal={false}>
     <RailButton icon={Users} label="Workspace" asChild><DropdownMenuTrigger /></RailButton>
-    <DropdownMenuContent aria-label="Workspace" side="right" align="start" sideOffset={12} collisionPadding={12} className="w-64 max-w-[calc(100vw-24px)] p-3">{node}</DropdownMenuContent>
+    <DropdownMenuContent aria-label="Workspace" side="right" align="start" sideOffset={12} collisionPadding={12} className="w-64 max-w-[calc(100vw-24px)] p-3">{content}</DropdownMenuContent>
   </DropdownMenu>
 }
 
@@ -248,7 +231,6 @@ function DashboardLayoutInner({
   contentClassName,
   topNavLinks,
   activeTopNavHref,
-  topBarLeading,
   sidebarLeading,
   LinkComponent = DefaultLink,
   logoHref = "/",
@@ -326,8 +308,8 @@ function DashboardLayoutInner({
             LinkComponent={Link}
           />
 
-          {(sidebarLeading != null || topBarLeading != null || onNewSandbox) && <div className={cn("flex shrink-0 flex-col gap-2 pt-3", showLabels ? "px-2" : "items-center px-1")}>
-            {(sidebarLeading != null || topBarLeading != null) && <SidebarLeading content={sidebarLeading} legacy={topBarLeading} collapsed={!showLabels} />}
+          {(sidebarLeading != null || onNewSandbox) && <div className={cn("flex shrink-0 flex-col gap-2 pt-3", showLabels ? "px-2" : "items-center px-1")}>
+            {sidebarLeading != null && <SidebarLeading content={sidebarLeading} collapsed={!showLabels} />}
             {onNewSandbox && <RailButton icon={Plus} label="New sandbox" variant="primary" showLabel={showLabels} className="min-h-11" onClick={() => { if (mobile) setMobileMenuOpen(false); onNewSandbox() }} />}
           </div>}
 
@@ -447,7 +429,6 @@ function DashboardLayoutInner({
       Link,
       onNewSandbox,
       sidebarLeading,
-      topBarLeading,
       topNavLinks,
       activeTopNavHref,
       notificationsEnabled,

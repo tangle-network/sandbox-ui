@@ -49,8 +49,6 @@ export function presentationConsumerSpecs(manifest) {
     `@tangle-network/ui@${manifest.devDependencies["@tangle-network/ui"]}`,
     `@tangle-network/brand@${peerFloor(manifest.peerDependencies["@tangle-network/brand"])}`,
     `tailwindcss@${peerFloor(manifest.devDependencies.tailwindcss)}`,
-    `@types/react@${manifest.devDependencies["@types/react"]}`,
-    `@types/react-dom@${manifest.devDependencies["@types/react-dom"]}`,
   ];
 }
 

@@ -162,6 +162,36 @@ for (const theme of ['light', 'dark']) {
         await expect(control.getByRole('button', { name: /^Continue with/ })).toHaveCount(0)
       })
 
+      test('says what goes along, to whom, and what pays only once', async ({ page, baseURL }, info) => {
+        // Every word is inside the page, its own line and the button around it. `hidden` cuts without a scrollbar.
+        const whole = async (words, around) => {
+          const [inner, outer] = [await box(words), await box(around)]
+          expect(inner.left).toBeGreaterThanOrEqual(outer.left - 1)
+          expect(inner.right).toBeLessThanOrEqual(outer.right + 1)
+          expect(inner.bottom).toBeLessThanOrEqual(outer.bottom + 1)
+          expect(await words.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 || getComputedStyle(node).display === 'inline')).toBe(true)
+        }
+        await openStory(page, id('only-this-question'), theme, viewport, baseURL)
+        const bar = page.getByRole('region', { name: 'Continue' })
+        const main = bar.getByRole('button', { name: 'Continue with DeepSeek DeepSeek through OpenRouter Balance $184 Only this question' })
+        for (const words of ['DeepSeek through OpenRouter', '$184', 'Only this question']) await whole(main.getByText(words, { exact: true }), main.locator('small'))
+        await whole(main.locator('small'), main)
+        await expect(main).toHaveAccessibleDescription('Goes along: 4 messages · The stopped answer · 3 steps · 3 results · tides.csv')
+        await expect(page.getByRole('status')).toContainText('DeepSeek through OpenRouter, Balance $184? Only this question. Goes along: 4 messages, The stopped answer')
+        for (const words of ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv']) await whole(bar.getByText(words, { exact: true }), bar)
+        await page.screenshot({ path: info.outputPath(`once-${theme}-${size}.png`) })
+
+        await openStory(page, id('says-what-goes-along'), theme, viewport, baseURL)
+        const plan = bar.getByRole('button', { name: /^Continue with Kimi Code Moonshot through OpenRouter · Plan/ })
+        await whole(plan.getByText('Moonshot through OpenRouter · Plan', { exact: true }), plan.locator('small'))
+        await expect(plan).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
+        await page.screenshot({ path: info.outputPath(`along-${theme}-${size}.png`) })
+        await bar.getByRole('button', { name: 'More ways to continue' }).click()
+        const row = (size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')).filter({ hasText: 'DeepSeek' })
+        for (const words of ['DeepSeek through OpenRouter · Balance', '$184', 'Only this question']) await whole(row.getByText(words, { exact: true }), row)
+        await page.screenshot({ path: info.outputPath(`along-list-${theme}-${size}.png`) })
+      })
+
       test('forks from a message, and fits a narrow column and a card', async ({ page, baseURL }) => {
         await openStory(page, id('under-a-message'), theme, viewport, baseURL)
         await page.getByRole('button', { name: 'Fork', exact: true }).click()

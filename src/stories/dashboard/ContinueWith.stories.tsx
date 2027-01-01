@@ -28,11 +28,16 @@ interface DemoProps {
   leaves?: Record<string, string[]>
   /** The only row that isn't at its limit, or none. */
   left?: string
+  /** Who receives the conversation, where it isn't the plan's own company. */
+  through?: Record<string, string>
+  /** The balance pays for one question only. */
+  once?: boolean
+  along?: string[]
   width?: number
 }
 
 /** A chat that goes on by itself once a plan was pressed: about half a second of waiting, then the first words. */
-function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: DemoProps) {
+function Demo({ fails = [], files: missing, leaves = {}, left, through = {}, once, along, width = 720 }: DemoProps) {
   const [order, setOrder] = React.useState<ContinueRow[]>(() => left === undefined ? rows
     : [...rows.filter((row) => row.id === left), ...rows.filter((row) => row.id !== left).map((row) => ({ ...row, state: { is: 'limit' as const } }))])
   const [stopped, setStopped] = React.useState<ContinueControl['stopped']>({ mark: 'zai', name: 'GLM', because: 'limit', until: '2026-09-23T16:00:00Z' })
@@ -68,7 +73,8 @@ function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: De
         </div>
       </div>
       <ContinueWith control={answer ? null : {
-        rows: order.map((row) => ({ ...row, leaves: leaves[row.id] })), stopped, files, busy,
+        rows: order.map((row) => ({ ...row, company: through[row.id] ?? row.company, once: once && row.pays === 'balance', leaves: leaves[row.id] })),
+        stopped, files, along, busy,
         onContinue: (id) => { setPresses((count) => count + 1); setBusy(id) },
         onConnect: () => {},
         onAddFiles: () => setFiles(undefined),
@@ -98,6 +104,20 @@ export const LeavesFilesBehind: Story = {
   args: { leaves: { kimi: ['tide-clock-drawings-second-version-with-measurements.pdf'], mistral: ['tide-clock-drawings-second-version-with-measurements.pdf'], deepseek: ['plan.pdf', 'bell.wav', 'tides.csv'] } },
 }
 export const OnlyTheBalance: Story = { args: { left: 'deepseek' } }
+/** What is sent, to whom, and that the balance pays for one question, with names as long as they get. */
+export const OnlyThisQuestion: Story = {
+  args: {
+    left: 'deepseek', once: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    through: { deepseek: 'DeepSeek through OpenRouter', glm: 'Z.ai through OpenRouter' },
+  },
+}
+export const SaysWhatGoesAlong: Story = {
+  args: {
+    once: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    through: { kimi: 'Moonshot through OpenRouter', deepseek: 'DeepSeek through OpenRouter' },
+    leaves: { kimi: ['bell.wav'], mistral: ['bell.wav'] },
+  },
+}
 export const NothingLeft: Story = { args: { left: 'none' } }
 /** A conversation beside other panes. */
 export const NarrowColumn: Story = { args: { width: 340 } }

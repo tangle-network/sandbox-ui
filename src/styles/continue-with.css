@@ -158,21 +158,39 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   color: var(--chat-muted);
   font-size: 15px;
 }
+/* Who receives the conversation and who pays is never cut. A long company takes a second line. */
+.ctw-row .ctw-who > small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ctw-row .ctw-who > .ctw-once {
+  color: inherit;
+}
 .ctw-main .ctw-who > b {
   font-weight: 600;
 }
-/* A state that doesn't fit beside the company leaves as a whole, not cut in two. */
+/* A time that doesn't fit beside the company leaves as a whole: it gives its own line no height. Money takes a line. */
 .ctw-main:not(.ctw-still) .ctw-who > small {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0 8px;
-  height: 20px;
   color: color-mix(in srgb, var(--chat-page) 74%, var(--chat-ink));
 }
 .ctw-main .ctw-who > small > span:first-child:not(.ctw-state) {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ctw-main .ctw-who > small:not(:has(.ctw-once)) > .ctw-state:not([data-is="money"]) {
+  height: 20px;
+  margin-bottom: -20px;
+}
+.ctw-once {
+  white-space: nowrap;
+}
+.ctw-main .ctw-once {
+  color: var(--chat-page);
 }
 .ctw-state {
   display: inline-flex;
@@ -188,7 +206,7 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 .ctw-row .ctw-state {
   margin-inline-start: auto;
 }
-.ctw-row .ctw-state:not([data-is]) {
+.ctw-row .ctw-state:is(:not([data-is]), [data-is="money"]) {
   color: var(--chat-muted);
 }
 .ctw-row .ctw-state b {
@@ -323,9 +341,19 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 .ctw-leaves > span {
   flex: none;
 }
-.ctw-bar > .ctw-leaves {
+.ctw-bar > :is(.ctw-leaves, .ctw-along) {
   grid-column: -2;
   padding: 0 12px 2px;
+}
+/* A label stays in one piece and takes its dot with it. Only one longer than the line breaks. */
+.ctw-along {
+  min-width: 0;
+  color: var(--chat-muted);
+}
+.ctw-along > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 /* A line of its own under the name, as wide as the row. */
 .ctw-row > .ctw-leaves {

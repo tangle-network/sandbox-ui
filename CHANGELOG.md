@@ -1,3 +1,8 @@
+## Unreleased
+
+- `ContinueWith` wraps a message box. When a plan is used up or stops, it stands on that box in one outline and continues the conversation with another plan, key or balance. It names the company that receives the conversation and says whether a plan, a key or the balance pays, and does nothing until it is pressed. Files that would stay behind in the computer (`leaves`) are named before the press.
+- `ContinueMenu` forks or continues a conversation from one message. `ContinuedLine` marks where another plan took over, and opens to what came along.
+
 ## 13.0.11
 
 - **13.0.10: don't use `earlierSandboxes`, use 13.0.11.** In 13.0.10 a tick for one name could also give another name's value to earlier sandboxes, and a secret could be saved before the page knew who had used its name.

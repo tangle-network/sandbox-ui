@@ -163,7 +163,7 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.ctw-row .ctw-who > .ctw-once {
+.ctw-row .ctw-who > .ctw-for {
   color: inherit;
 }
 .ctw-main .ctw-who > b {
@@ -182,14 +182,14 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.ctw-main .ctw-who > small:not(:has(.ctw-once)) > .ctw-state:not([data-is="money"]) {
+.ctw-main .ctw-who > small:not(:has(.ctw-for)) > .ctw-state:not([data-is="money"]) {
   height: 20px;
   margin-bottom: -20px;
 }
-.ctw-once {
+.ctw-for {
   white-space: nowrap;
 }
-.ctw-main .ctw-once {
+.ctw-main .ctw-for {
   color: var(--chat-page);
 }
 .ctw-state {

@@ -32,12 +32,14 @@ interface DemoProps {
   through?: Record<string, string>
   /** The balance row says "Only this question". */
   once?: boolean
+  /** The key's row says "Also later messages". */
+  stays?: boolean
   along?: string[]
   width?: number
 }
 
 /** A chat that goes on by itself once a plan was pressed: about half a second of waiting, then the first words. */
-function Demo({ fails = [], files: missing, leaves = {}, left, through = {}, once, along, width = 720 }: DemoProps) {
+function Demo({ fails = [], files: missing, leaves = {}, left, through = {}, once, stays, along, width = 720 }: DemoProps) {
   const [order, setOrder] = React.useState<ContinueRow[]>(() => left === undefined ? rows
     : [...rows.filter((row) => row.id === left), ...rows.filter((row) => row.id !== left).map((row) => ({ ...row, state: { is: 'limit' as const } }))])
   const [stopped, setStopped] = React.useState<ContinueControl['stopped']>({ mark: 'zai', name: 'GLM', because: 'limit', until: '2026-09-23T16:00:00Z' })
@@ -73,7 +75,7 @@ function Demo({ fails = [], files: missing, leaves = {}, left, through = {}, onc
         </div>
       </div>
       <ContinueWith control={answer ? null : {
-        rows: order.map((row) => ({ ...row, company: through[row.id] ?? row.company, listOnly: row.id in through, once: once && row.pays === 'balance', leaves: leaves[row.id] })),
+        rows: order.map((row) => ({ ...row, company: through[row.id] ?? row.company, listOnly: row.id in through, once: once && row.pays === 'balance', stays: stays && row.pays === 'key', leaves: leaves[row.id] })),
         stopped, files, along, busy,
         onContinue: (id) => { setPresses((count) => count + 1); setBusy(id) },
         onConnect: () => {},
@@ -111,9 +113,15 @@ export const OnlyThisQuestion: Story = {
     through: { deepseek: 'DeepSeek through Example Router', glm: 'Z.ai through Example Router' },
   },
 }
+export const AlsoLaterMessages: Story = {
+  args: {
+    left: 'mistral', stays: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    through: { mistral: 'Mistral AI through Example Router' },
+  },
+}
 export const SaysWhatGoesAlong: Story = {
   args: {
-    once: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    once: true, stays: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
     through: { kimi: 'Moonshot through Example Router', mistral: 'Mistral AI through Example Router', deepseek: 'DeepSeek through Example Router' },
     leaves: { kimi: ['bell.wav'], mistral: ['bell.wav'] },
   },

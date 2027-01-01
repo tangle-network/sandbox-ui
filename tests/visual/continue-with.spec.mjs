@@ -162,7 +162,7 @@ for (const theme of ['light', 'dark']) {
         await expect(control.getByRole('button', { name: /^Continue with/ })).toHaveCount(0)
       })
 
-      test('says what goes along, to whom, and what pays only once', async ({ page, baseURL }, info) => {
+      test('says what goes along, to whom, and what a press pays for', async ({ page, baseURL }, info) => {
         // Every word is inside the page, its own line and the button around it. `hidden` cuts without a scrollbar.
         const whole = async (words, around) => {
           const [inner, outer] = [await box(words), await box(around)]
@@ -181,6 +181,13 @@ for (const theme of ['light', 'dark']) {
         for (const words of ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv']) await whole(bar.getByText(words, { exact: true }), bar)
         await page.screenshot({ path: info.outputPath(`once-${theme}-${size}.png`) })
 
+        await openStory(page, id('also-later-messages'), theme, viewport, baseURL)
+        const key = bar.getByRole('button', { name: /^Continue with Mistral Mistral AI through Example Router · Key .*Also later messages$/ })
+        for (const words of ['Mistral AI through Example Router · Key', 'Also later messages']) await whole(key.getByText(words, { exact: true }), key.locator('small'))
+        await whole(key.locator('small'), key)
+        await expect(page.getByRole('status')).toContainText('Mistral AI through Example Router, Key? Also later messages. Goes along:')
+        await page.screenshot({ path: info.outputPath(`stays-${theme}-${size}.png`) })
+
         await openStory(page, id('says-what-goes-along'), theme, viewport, baseURL)
         const plan = bar.getByRole('button', { name: /^Continue with Kimi Code Moonshot through Example Router · Plan/ })
         await whole(plan.getByText('Moonshot through Example Router · Plan', { exact: true }), plan.locator('small'))
@@ -192,7 +199,8 @@ for (const theme of ['light', 'dark']) {
         const list = page.getByRole(size === 'mobile' ? 'dialog' : 'menu')
         const rows = list.getByRole(size === 'mobile' ? 'button' : 'menuitem')
         const row = rows.filter({ hasText: 'DeepSeek' })
-        await expect(rows.filter({ hasText: 'Mistral AI through Example Router · Key' })).toBeVisible()
+        const keyRow = rows.filter({ hasText: 'Mistral' })
+        for (const words of ['Mistral AI through Example Router · Key', 'Also later messages']) await whole(keyRow.getByText(words, { exact: true }), keyRow)
         // The sheet covers the line under the button, so it has the line itself. Beside a menu that line stays in view.
         const line = list.getByText('Goes along:')
         await expect(line).toHaveCount(size === 'mobile' ? 1 : 0)

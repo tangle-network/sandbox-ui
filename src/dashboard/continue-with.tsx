@@ -33,6 +33,8 @@ export interface ContinueRow {
   usd?: number | null;
   /** Shows "Only this question" with the row. */
   once?: boolean;
+  /** Shows "Also later messages" with the row. Not together with `once`. */
+  stays?: boolean;
   /** Never one of the small buttons beside the main one, which have room for the name only. Set it where the name alone doesn't say who receives the conversation. */
   listOnly?: boolean;
   /** Files in the computer that stay behind with this row. Names only. Leave it out when none do. */
@@ -89,7 +91,8 @@ export interface ContinuedLineProps {
 }
 
 const payNames = { plan: "Plan", key: "Key", balance: "Balance" } as const;
-const onceWords = "Only this question";
+/** What a press pays for, where that has to be said. */
+const paysFor = (row: ContinueRow) => row.once ? "Only this question" : row.stays ? "Also later messages" : undefined;
 /** Nothing goes on by itself with a row that is used up or stopped. */
 const usable = (row: ContinueRow) => row.state.is !== "limit" && row.state.is !== "stopped";
 const dollars = (usd: number) =>
@@ -188,7 +191,7 @@ function PlanList({ trigger, label, icon, rows, onPick, onConnect, along, side, 
     const files = left(row);
     return <>
       <Plate mark={row.mark} />
-      <span className="ctw-who"><b>{row.name}</b>{" "}<small>{row.company} · {payNames[row.pays]}</small>{row.once && <>{" "}<small className="ctw-once">{onceWords}</small></>}</span>{" "}
+      <span className="ctw-who"><b>{row.name}</b>{" "}<small>{row.company} · {payNames[row.pays]}</small>{paysFor(row) && <>{" "}<small className="ctw-for">{paysFor(row)}</small></>}</span>{" "}
       <RowState row={row} />
       {files && <>{" "}<small className="ctw-leaves"><Leaves files={files} /></small></>}
     </>;
@@ -260,13 +263,13 @@ function ContinueBar({ control }: { control: ContinueControl }) {
   const about = [goes && goesId, behind && behindId].filter(Boolean).join(" ") || undefined;
   // The next plans stand beside the button where there is room: none on a phone or in a narrow column, and one fewer
   // for as long as the button's own words don't fit. A balance is pressed only where its amount is shown, and a plan
-  // that pays once, or leaves other files behind than the button, only where the list says so.
+  // with more to say, or that leaves other files behind than the button, only where the list says so.
   const wide = width >= 600;
   const shape = `${width} ${main?.id} ${stopped?.name} ${back?.text}`;
   const [fewer, setFewer] = React.useState({ shape: "", by: 0 });
   const by = fewer.shape === shape ? fewer.by : 0;
   const tiles = busy || missing || !wide ? [] : rows
-    .filter(row => row !== main && usable(row) && row.pays !== "balance" && !row.once && !row.listOnly && sameLeft(row, main)).slice(0, 2 - by);
+    .filter(row => row !== main && usable(row) && row.pays !== "balance" && !paysFor(row) && !row.listOnly && sameLeft(row, main)).slice(0, 2 - by);
   useBeforePaint(() => {
     const words = mainButton.current?.querySelector("b");
     if (tiles.length && words && words.scrollWidth > words.clientWidth) setFewer({ shape, by: 3 - tiles.length });
@@ -296,7 +299,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
       <Plate mark={main.mark} />
       <span className="ctw-who">
         <b>{busy ? "Continuing" : "Continue"} with {main.name}</b>{" "}
-        <small><span>{main.company}{main.pays === "balance" ? "" : ` · ${payNames[main.pays]}`}</span>{" "}<RowState row={main} bare />{main.once && <>{" "}<span className="ctw-once">{onceWords}</span></>}</small>
+        <small><span>{main.company}{main.pays === "balance" ? "" : ` · ${payNames[main.pays]}`}</span>{" "}<RowState row={main} bare />{paysFor(main) && <>{" "}<span className="ctw-for">{paysFor(main)}</span></>}</small>
       </span>
       {busy ? <span className="ctw-dots" aria-hidden><i /><i /><i /></span> : <ArrowRight className="ctw-go" aria-hidden />}
     </button>;
@@ -337,7 +340,7 @@ function spoken(control: ContinueControl) {
   if (busy && main) return `Continuing with ${main.name}`;
   const why = stopped && `${stopped.name} ${stopped.because === "limit" ? "at its limit" : "stopped"}.`;
   const next = files?.length ? `${files.join(", ")} can’t go along.` : main
-    && `Continue with ${main.name}, ${main.company}, ${payNames[main.pays]}${main.once && main.usd != null ? ` ${dollars(main.usd)}` : ""}?${main.once ? ` ${onceWords}.` : ""}`;
+    && `Continue with ${main.name}, ${main.company}, ${payNames[main.pays]}${main.once && main.usd != null ? ` ${dollars(main.usd)}` : ""}?${paysFor(main) ? ` ${paysFor(main)}.` : ""}`;
   const goes = goesAlong(control);
   const behind = files?.length ? undefined : left(main);
   return [why, next, goes && `Goes along: ${goes.join(", ")}.`, behind && `${leftWords(behind).join(" ")}.`].filter(Boolean).join(" ");

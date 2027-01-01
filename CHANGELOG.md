@@ -1,3 +1,8 @@
+## 13.0.12
+
+- `@types/react` and `@types/react-dom` are optional peers. A consumer that does not install those type packages can still install `@tangle-network/sandbox-ui`.
+- Release qualification installs the embedded-app consumer with its own npm cache, so a damaged runner cache no longer fails the optional `@xyflow/react` peer check.
+
 ## 13.0.11
 
 - **13.0.10: don't use `earlierSandboxes`, use 13.0.11.** In 13.0.10 a tick for one name could also give another name's value to earlier sandboxes, and a secret could be saved before the page knew who had used its name.

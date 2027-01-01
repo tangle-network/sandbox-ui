@@ -163,6 +163,7 @@
     "tests/visual/content-share.mjs"
   ],
   "scripts": {
+    "prepare": "sh scripts/enable-githooks.sh",
     "build": "tsdown",
     "dev": "tsdown --watch",
     "typecheck": "tsc --noEmit",
@@ -287,6 +288,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.4",
     "@drewstone/agent-record": "file:vendor/drewstone-agent-record-4.0.9.tgz",
     "@fontsource/geist": "5.3.0",
     "@fontsource/geist-mono": "5.3.0",

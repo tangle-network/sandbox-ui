@@ -8,13 +8,16 @@ What to change in an app:
 
 | If you use | Use instead |
 | --- | --- |
-| `PreviewView` | `EmbeddedAppView`. It has no address bar. |
-| `StatusBar` | `StatusBanner` for the connection, `SandboxStatusPill` for the sandbox |
+| `PreviewView` | `EmbeddedAppView`. It has no address bar, no `onNavigate` and no `onCheckReadiness`; pass `readiness` from your service. |
+| `StatusBar` | `StatusBanner` for the connection, `SandboxStatusPill` for the sandbox. Its credits and context badges have no replacement: draw your own. |
 | `RuntimePane`, and `runtime` or `layout.runtimePlacement` of `SandboxWorkbench` | `TerminalPanel` for lines of output, `TerminalView` for a live terminal. Pass the pane in `artifacts`. |
 | `SandboxCard`, `NewSandboxCard`, `SandboxTable`, `ResourceMeter`, `ResourceSnapshot`, `canAdminSandbox`, `TeamRole` | your own list, with `SandboxStatusPill` for the state |
 | `GitPanel`, `PortsList`, `ProcessList`, `SystemLogsViewer` | your own pane. `GitStatusData`, `GitCommitData`, `ProcessInfo` and `McpServer` are still exported. |
 | `ArtifactAgentDock` | the chat of `@tangle-network/agent-app`, or `ChatContainer` |
-| `BillingPage`, `PricingPage`, `UsageSummary`, `formatPrice` | `BillingDashboard` and `UsageChart` |
+| `BillingPage`, `UsageSummary` | `BillingDashboard` and `UsageChart` |
+| `PricingPage`, `formatPrice` | your own plan list |
+| `ProductVariant` from `./pages` | the same type from `./dashboard` |
+| the CSS class `sandbox-table` | your own table styles |
 | `ActivityFeed`, `TemplateCard`, `PromoBanner` | your own markup; `Card` from `@tangle-network/ui/primitives` is the surface |
 | `useSandboxMetrics` | your own request. `SystemMetricsSnapshot`, `SandboxMetricsSample`, `SandboxLatencyMetrics` and `LatencyPercentiles` are still exported. |
 | `useSidecarAuth`, `sessionAtom`, `connectSession`, `disconnectSession` | your own sign-in. Pass its token to `TerminalView` and `useSessionStream`. |
@@ -23,6 +26,8 @@ What to change in an app:
 | `onLogoClick`, `logoAriaLabel`, `collapseEmptyTopBar` of `DashboardLayout`; `showThemeToggle`, `railCollapseToggle` of `SidebarLayout`; `prompt` of `TerminalView` | remove them; they did nothing |
 
 Their types are gone with them.
+
+`@tangle-network/charts` 5 is accepted beside 4: this package uses nothing that 5.0.0 removed.
 
 `@types/react` and `@types/react-dom` are named as optional peers, so props keep their types with an installer that links only what a package names.
 

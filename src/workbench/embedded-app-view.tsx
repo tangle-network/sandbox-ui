@@ -74,28 +74,31 @@ export function EmbeddedAppView({ app, allowedOrigins, readiness, access, toolba
 
   if (previewUrl) {
     return (
-      <section aria-label={`${app.name} app`} className={cn("flex h-full w-full min-h-0 min-w-0 flex-col bg-surface-container", className)}>
-        <ShellHeader className="min-w-0 gap-1 overflow-x-auto px-2">
-          <h2 className="min-w-11 flex-1 truncate text-sm font-medium text-foreground" title={app.name}>{app.name}</h2>
-          {toolbarActions && <div className="flex shrink-0 items-center gap-1">{toolbarActions}</div>}
-          <div className="flex shrink-0 items-center">
-            <Button type="button" variant="ghost" size="icon-sm" onClick={() => setReloads((count) => count + 1)} aria-label={`Reload ${app.name}`}>
-              <RotateCw aria-hidden="true" className="size-4" />
-            </Button>
-            <Button asChild type="button" variant="ghost" size="icon-sm">
-              <a href={previewUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${app.name} in new tab`}>
-                <ExternalLink aria-hidden="true" className="size-4" />
-              </a>
-            </Button>
-          </div>
-        </ShellHeader>
-        {(readiness || access) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-3 py-2 text-xs text-muted-foreground">
-          <span>{previewAccessLabel(access)}</span>
-          <span role="status">{previewReadinessLabel(readiness)}</span>
-          {readiness && "checkedAt" in readiness && <time dateTime={readiness.checkedAt}>Checked {readiness.checkedAt}</time>}
-          {access && "expiresAt" in access && access.expiresAt && <time dateTime={access.expiresAt}>Expires {access.expiresAt}</time>}
-        </div>}
-        <PreviewFrame key={`${app.id}:${previewUrl}:${reloads}`} url={previewUrl} title={app.name} />
+      <section aria-label={`${app.name} app`} className={cn("h-full w-full min-h-0 min-w-0", className)}>
+        {/* Another app starts with its own header: no menu or dialog of the last one stays open. */}
+        <div key={app.id} className="flex h-full min-h-0 min-w-0 flex-col bg-surface-container">
+          <ShellHeader className="min-w-0 gap-1 overflow-x-auto px-2">
+            <h2 className="min-w-11 flex-1 truncate text-sm font-medium text-foreground" title={app.name}>{app.name}</h2>
+            {toolbarActions && <div className="flex shrink-0 items-center gap-1">{toolbarActions}</div>}
+            <div className="flex shrink-0 items-center">
+              <Button type="button" variant="ghost" size="icon-sm" onClick={() => setReloads((count) => count + 1)} aria-label={`Reload ${app.name}`}>
+                <RotateCw aria-hidden="true" className="size-4" />
+              </Button>
+              <Button asChild type="button" variant="ghost" size="icon-sm">
+                <a href={previewUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${app.name} in new tab`}>
+                  <ExternalLink aria-hidden="true" className="size-4" />
+                </a>
+              </Button>
+            </div>
+          </ShellHeader>
+          {(readiness || access) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-3 py-2 text-xs text-muted-foreground">
+            <span>{previewAccessLabel(access)}</span>
+            <span role="status">{previewReadinessLabel(readiness)}</span>
+            {readiness && "checkedAt" in readiness && <time dateTime={readiness.checkedAt}>Checked {readiness.checkedAt}</time>}
+            {access && "expiresAt" in access && access.expiresAt && <time dateTime={access.expiresAt}>Expires {access.expiresAt}</time>}
+          </div>}
+          <PreviewFrame key={`${previewUrl}:${reloads}`} url={previewUrl} title={app.name} />
+        </div>
       </section>
     )
   }

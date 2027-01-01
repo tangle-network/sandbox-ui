@@ -1,6 +1,6 @@
-## 13.1.0
+## 14.0.0
 
-Panes, hooks and settings that no known app used are gone, and each job has one part left. If your app does import one of the names below, stay on 13.0.x or change it as the table says.
+Panes, hooks and settings are gone that no app we know of used, and each job has one part left. That is the whole break: an app that uses none of the names below updates from 13.0.x without a change. If your app does import one of the names below, stay on 13.0.x or change it as the table says.
 
 What people see: nothing changes in an app that builds. `EmbeddedAppView` draws, guards and reloads an app as before.
 

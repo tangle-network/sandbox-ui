@@ -12,7 +12,6 @@ import { EmptyState } from "@tangle-network/ui/primitives";
 import { ChatContainer, type ChatContainerProps } from "@tangle-network/ui/chat";
 import type { FileTabData } from "@tangle-network/ui/files";
 import type { OpenUIAction, OpenUIComponentNode } from "@tangle-network/ui/openui";
-import { ArtifactPane } from "@tangle-network/ui/primitives";
 import { WorkspaceArtifactView } from "./workspace-artifact-view";
 import { WorkspaceLayout, type WorkspaceLayoutProps } from "./workspace-layout";
 import { ShellHeader } from "./shell-header";

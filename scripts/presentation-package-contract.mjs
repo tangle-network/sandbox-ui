@@ -300,6 +300,7 @@ createRoot(document.getElementById("root")!).render(<PresentationConsumer hostLa
               }));
               assert.notEqual(cardStyle.background, "rgba(0, 0, 0, 0)", "each public style entry carries authored graph surfaces");
               assert(cardStyle.radius > 0, "each public style entry carries graph geometry");
+              assert.deepEqual(errors, [], "packed graph consumer must not throw");
               const motion = lane === "host" ? undefined : await (await import("../tests/integration/record-tools.browser.mjs"))
                 .proveMotionPolicy(page, { lane, width, mode, mediaDir });
               states.push({ lane, width, mode, topology: cardStyle, motion, ...measured });

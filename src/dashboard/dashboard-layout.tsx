@@ -5,7 +5,6 @@ import { Plus, Bell, Users, ExternalLink, Menu, X } from "lucide-react"
 import { focusRing } from "@tangle-network/ui/utils"
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@tangle-network/ui/primitives"
 import { cn } from "../lib/utils"
-import { MOTION_CONTROL } from "../lib/motion"
 import { useBrandThemeSync } from "./use-brand-theme-sync"
 import { Logo } from "../primitives"
 import {

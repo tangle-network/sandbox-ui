@@ -22,7 +22,11 @@ What to change in an app:
 | `topBarLeading` of `DashboardLayout` | `sidebarLeading` |
 | `onLogoClick`, `logoAriaLabel`, `collapseEmptyTopBar` of `DashboardLayout`; `showThemeToggle`, `railCollapseToggle` of `SidebarLayout`; `prompt` of `TerminalView` | remove them; they did nothing |
 
-Their types are gone with them. An app with `@tangle-network/agent-app` needs a release of it that accepts 14.
+Their types are gone with them.
+
+`@types/react` and `@types/react-dom` are named as optional peers, so props keep their types with an installer that links only what a package names.
+
+An app with `@tangle-network/agent-app` needs a release of it that accepts 14.
 
 ## 13.0.11
 

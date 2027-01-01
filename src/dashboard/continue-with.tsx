@@ -31,8 +31,10 @@ export interface ContinueRow {
   state: ContinueRowState;
   /** What the balance holds, in US dollars. Leave it out, or null, when it is not known. */
   usd?: number | null;
-  /** This press pays for this one question only. The next messages go back to what paid before. */
+  /** Shows "Only this question" with the row. */
   once?: boolean;
+  /** Never one of the small buttons beside the main one, which have room for the name only. Set it where the name alone doesn't say who receives the conversation. */
+  listOnly?: boolean;
   /** Files in the computer that stay behind with this row. Names only. Leave it out when none do. */
   leaves?: readonly string[];
 }
@@ -153,6 +155,12 @@ function Leaves({ files }: { files: readonly string[] }) {
 const goesAlong = ({ rows, files, along }: ContinueControl) =>
   along?.length && !files?.length && rows.some(row => row.state.is !== "limit") ? along : undefined;
 
+function Along({ id, labels }: { id: string; labels: readonly string[] }) {
+  return <p id={id} className="ctw-along">Goes along: {labels.map((label, index) => <React.Fragment key={index}>
+    <span><bdi>{label}</bdi>{index < labels.length - 1 && " ·"}</span>{" "}
+  </React.Fragment>)}</p>;
+}
+
 interface PlanListProps {
   trigger: React.ReactElement;
   /** The name of the list, which is also its heading when `icon` is given. */
@@ -161,6 +169,8 @@ interface PlanListProps {
   rows: readonly ContinueRow[];
   onPick: (id: string) => void;
   onConnect?: () => void;
+  /** What a press sends. A sheet covers the line under the button, so it says it again. */
+  along?: readonly string[];
   /** Over the message box the list opens upwards, so the draft stays in view. */
   side?: "top" | "bottom";
   /** Where the keyboard goes after a choice, when the trigger leaves with it. */
@@ -168,8 +178,9 @@ interface PlanListProps {
 }
 
 /** The rows of a plan list: a menu beside the button, or a sheet from the bottom on a phone. */
-function PlanList({ trigger, label, icon, rows, onPick, onConnect, side, after }: PlanListProps) {
+function PlanList({ trigger, label, icon, rows, onPick, onConnect, along, side, after }: PlanListProps) {
   const phone = usePhone();
+  const alongId = React.useId();
   const [open, setOpen] = React.useState(false);
   const picked = React.useRef(false);
   const pick = (id: string) => { picked.current = true; onPick(id); };
@@ -194,8 +205,9 @@ function PlanList({ trigger, label, icon, rows, onPick, onConnect, side, after }
     const close = (then: () => void) => () => { setOpen(false); then(); };
     return <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
-      <SheetContent side="bottom" hideCloseButton aria-describedby={undefined} className="ctw-sheet" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent side="bottom" hideCloseButton aria-describedby={along && alongId} className="ctw-sheet" onCloseAutoFocus={onCloseAutoFocus}>
         <SheetTitle className={icon ? "ctw-head" : "sr-only"}>{icon}{label}</SheetTitle>
+        {along && <Along id={alongId} labels={along} />}
         <ul>
           {rows.map(row => <li key={row.id}>
             <button type="button" className={cn("ctw-row", focusRing)} aria-disabled={row.state.is === "limit" || undefined}
@@ -254,7 +266,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
   const [fewer, setFewer] = React.useState({ shape: "", by: 0 });
   const by = fewer.shape === shape ? fewer.by : 0;
   const tiles = busy || missing || !wide ? [] : rows
-    .filter(row => row !== main && usable(row) && row.pays !== "balance" && !row.once && sameLeft(row, main)).slice(0, 2 - by);
+    .filter(row => row !== main && usable(row) && row.pays !== "balance" && !row.once && !row.listOnly && sameLeft(row, main)).slice(0, 2 - by);
   useBeforePaint(() => {
     const words = mainButton.current?.querySelector("b");
     if (tiles.length && words && words.scrollWidth > words.clientWidth) setFewer({ shape, by: 3 - tiles.length });
@@ -311,12 +323,10 @@ function ContinueBar({ control }: { control: ContinueControl }) {
         Without {missing.length === 1 ? "it" : "them"}
       </button>}
       {!busy && !missing && (rest.length > 0 || (main && onConnect)) && <PlanList label="More ways to continue" rows={rest} onPick={onContinue}
-        onConnect={onConnect} side="top" after={mainButton}
+        onConnect={onConnect} along={goes} side="top" after={mainButton}
         trigger={<button type="button" className={cn("ctw-more", press)} aria-label="More ways to continue"><ChevronDown aria-hidden /></button>} />}
     </div>
-    {goes && <p id={goesId} className="ctw-along">Goes along: {goes.map((label, index) => <React.Fragment key={index}>
-      <span><bdi>{label}</bdi>{index < goes.length - 1 && " ·"}</span>{" "}
-    </React.Fragment>)}</p>}
+    {goes && <Along id={goesId} labels={goes} />}
     {behind && <p id={behindId} className="ctw-leaves"><Leaves files={behind} /></p>}
   </section>;
 }

@@ -30,7 +30,7 @@ interface DemoProps {
   left?: string
   /** Who receives the conversation, where it isn't the plan's own company. */
   through?: Record<string, string>
-  /** The balance pays for one question only. */
+  /** The balance row says "Only this question". */
   once?: boolean
   along?: string[]
   width?: number
@@ -73,7 +73,7 @@ function Demo({ fails = [], files: missing, leaves = {}, left, through = {}, onc
         </div>
       </div>
       <ContinueWith control={answer ? null : {
-        rows: order.map((row) => ({ ...row, company: through[row.id] ?? row.company, once: once && row.pays === 'balance', leaves: leaves[row.id] })),
+        rows: order.map((row) => ({ ...row, company: through[row.id] ?? row.company, listOnly: row.id in through, once: once && row.pays === 'balance', leaves: leaves[row.id] })),
         stopped, files, along, busy,
         onContinue: (id) => { setPresses((count) => count + 1); setBusy(id) },
         onConnect: () => {},
@@ -104,17 +104,17 @@ export const LeavesFilesBehind: Story = {
   args: { leaves: { kimi: ['tide-clock-drawings-second-version-with-measurements.pdf'], mistral: ['tide-clock-drawings-second-version-with-measurements.pdf'], deepseek: ['plan.pdf', 'bell.wav', 'tides.csv'] } },
 }
 export const OnlyTheBalance: Story = { args: { left: 'deepseek' } }
-/** What is sent, to whom, and that the balance pays for one question, with names as long as they get. */
+/** What goes along, and "Only this question" beside the amount, with a long company name. */
 export const OnlyThisQuestion: Story = {
   args: {
     left: 'deepseek', once: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
-    through: { deepseek: 'DeepSeek through OpenRouter', glm: 'Z.ai through OpenRouter' },
+    through: { deepseek: 'DeepSeek through Example Router', glm: 'Z.ai through Example Router' },
   },
 }
 export const SaysWhatGoesAlong: Story = {
   args: {
     once: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
-    through: { kimi: 'Moonshot through OpenRouter', deepseek: 'DeepSeek through OpenRouter' },
+    through: { kimi: 'Moonshot through Example Router', mistral: 'Mistral AI through Example Router', deepseek: 'DeepSeek through Example Router' },
     leaves: { kimi: ['bell.wav'], mistral: ['bell.wav'] },
   },
 }

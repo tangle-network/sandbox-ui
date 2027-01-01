@@ -173,22 +173,35 @@ for (const theme of ['light', 'dark']) {
         }
         await openStory(page, id('only-this-question'), theme, viewport, baseURL)
         const bar = page.getByRole('region', { name: 'Continue' })
-        const main = bar.getByRole('button', { name: 'Continue with DeepSeek DeepSeek through OpenRouter Balance $184 Only this question' })
-        for (const words of ['DeepSeek through OpenRouter', '$184', 'Only this question']) await whole(main.getByText(words, { exact: true }), main.locator('small'))
+        const main = bar.getByRole('button', { name: 'Continue with DeepSeek DeepSeek through Example Router Balance $184 Only this question' })
+        for (const words of ['DeepSeek through Example Router', '$184', 'Only this question']) await whole(main.getByText(words, { exact: true }), main.locator('small'))
         await whole(main.locator('small'), main)
         await expect(main).toHaveAccessibleDescription('Goes along: 4 messages · The stopped answer · 3 steps · 3 results · tides.csv')
-        await expect(page.getByRole('status')).toContainText('DeepSeek through OpenRouter, Balance $184? Only this question. Goes along: 4 messages, The stopped answer')
+        await expect(page.getByRole('status')).toContainText('DeepSeek through Example Router, Balance $184? Only this question. Goes along: 4 messages, The stopped answer')
         for (const words of ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv']) await whole(bar.getByText(words, { exact: true }), bar)
         await page.screenshot({ path: info.outputPath(`once-${theme}-${size}.png`) })
 
         await openStory(page, id('says-what-goes-along'), theme, viewport, baseURL)
-        const plan = bar.getByRole('button', { name: /^Continue with Kimi Code Moonshot through OpenRouter · Plan/ })
-        await whole(plan.getByText('Moonshot through OpenRouter · Plan', { exact: true }), plan.locator('small'))
+        const plan = bar.getByRole('button', { name: /^Continue with Kimi Code Moonshot through Example Router · Plan/ })
+        await whole(plan.getByText('Moonshot through Example Router · Plan', { exact: true }), plan.locator('small'))
         await expect(plan).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
+        // A small button shows the name only, so a plan that goes through somebody else stands in the list.
+        await expect(bar.getByRole('button', { name: 'Continue with Mistral' })).toHaveCount(0)
         await page.screenshot({ path: info.outputPath(`along-${theme}-${size}.png`) })
         await bar.getByRole('button', { name: 'More ways to continue' }).click()
-        const row = (size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')).filter({ hasText: 'DeepSeek' })
-        for (const words of ['DeepSeek through OpenRouter · Balance', '$184', 'Only this question']) await whole(row.getByText(words, { exact: true }), row)
+        const list = page.getByRole(size === 'mobile' ? 'dialog' : 'menu')
+        const rows = list.getByRole(size === 'mobile' ? 'button' : 'menuitem')
+        const row = rows.filter({ hasText: 'DeepSeek' })
+        await expect(rows.filter({ hasText: 'Mistral AI through Example Router · Key' })).toBeVisible()
+        // The sheet covers the line under the button, so it has the line itself. Beside a menu that line stays in view.
+        const line = list.getByText('Goes along:')
+        await expect(line).toHaveCount(size === 'mobile' ? 1 : 0)
+        if (size === 'mobile') {
+          await whole(line, list)
+          expect((await box(line)).bottom).toBeLessThanOrEqual((await box(rows.first())).top + 1)
+          await expect(list).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv$/)
+        }
+        for (const words of ['DeepSeek through Example Router · Balance', '$184', 'Only this question']) await whole(row.getByText(words, { exact: true }), row)
         await page.screenshot({ path: info.outputPath(`along-list-${theme}-${size}.png`) })
       })
 

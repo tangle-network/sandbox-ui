@@ -345,6 +345,9 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   grid-column: -2;
   padding: 0 12px 2px;
 }
+.ctw-sheet > .ctw-along {
+  padding: 8px 10px;
+}
 /* A label stays in one piece and takes its dot with it. Only one longer than the line breaks. */
 .ctw-along {
   min-width: 0;

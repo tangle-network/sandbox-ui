@@ -200,8 +200,11 @@ function SidebarNotifications({ data, showLabels, mobile }: {
       {unread > 0 && data?.onMarkAllRead && <DropdownMenuItem onSelect={(event) => { event.preventDefault(); data.onMarkAllRead?.() }}>Mark all read</DropdownMenuItem>}
       <DropdownMenuSeparator />
       {!data?.items.length ? <p className="px-2.5 py-5 text-sm text-muted-foreground">No notifications yet</p> : data.items.map((item) =>
-        !item.read && data.onMarkRead ? <DropdownMenuItem key={item.id} className="block whitespace-normal px-2.5 py-3" onSelect={(event) => { event.preventDefault(); data.onMarkRead?.(item.id) }}>{content(item)}</DropdownMenuItem>
-          : <div key={item.id} className="px-2.5 py-3">{content(item)}</div>
+        // A read one is an item too: the arrow keys skip anything in a menu that isn't.
+        <DropdownMenuItem key={item.id} textValue={item.title} className="block whitespace-normal px-2.5 py-3" onSelect={(event) => { event.preventDefault(); if (!item.read) data.onMarkRead?.(item.id) }}>
+          {item.read && <span className="sr-only">Read</span>}
+          {content(item)}
+        </DropdownMenuItem>
       )}
     </DropdownMenuContent>
   </DropdownMenu>

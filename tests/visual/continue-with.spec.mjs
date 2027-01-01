@@ -145,11 +145,12 @@ for (const theme of ['light', 'dark']) {
         expect((await box(behind)).right).toBeLessThanOrEqual(edge.right)
         // MiniMax takes everything along, so it may not stand beside a button that says otherwise.
         await expect(bar.getByRole('button', { name: 'Continue with MiniMax' })).toHaveCount(0)
+        await page.screenshot({ path: info.outputPath(`leaves-${theme}-${size}.png`) })
         await bar.getByRole('button', { name: 'More ways to continue' }).click()
         const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
         await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('3 files stay behind')
         await expect(list.filter({ hasText: 'MiniMax' })).not.toContainText('behind')
-        await page.screenshot({ path: info.outputPath(`leaves-${theme}-${size}.png`) })
+        await page.screenshot({ path: info.outputPath(`leaves-list-${theme}-${size}.png`) })
 
         // Money is shown before it is used.
         await openStory(page, id('only-the-balance'), theme, viewport, baseURL)

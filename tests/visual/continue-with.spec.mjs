@@ -128,11 +128,28 @@ for (const theme of ['light', 'dark']) {
         await expect(page.getByText('Continued with DeepSeek')).toBeAttached()
       })
 
-      test('says what to do about a file, or with nothing left', async ({ page, baseURL }) => {
+      test('says what to do about a file, or with nothing left', async ({ page, baseURL }, info) => {
         await openStory(page, id('a-file-stays-behind'), theme, viewport, baseURL)
         await expect(page.getByRole('button', { name: /^Add tides\.csv again/ })).toBeVisible()
         await page.getByRole('button', { name: 'Without it' }).click()
         await expect(page.getByRole('button', { name: /^Continue with Kimi Code/ })).toBeVisible()
+
+        // What a press leaves behind is said before it, for the button and for each row.
+        await openStory(page, id('leaves-files-behind'), theme, viewport, baseURL)
+        const bar = page.getByRole('region', { name: 'Continue' })
+        const behind = bar.getByText('stays behind')
+        await expect(behind).toBeVisible()
+        await expect(bar.getByRole('button', { name: /^Continue with Kimi Code/ })).toHaveAccessibleDescription(/^tide-clock-.*\.pdf stays behind$/)
+        await expect(page.getByRole('status')).toHaveText(/Moonshot, Plan\? tide-clock-.*\.pdf stays behind\.$/)
+        const edge = await box(bar)
+        expect((await box(behind)).right).toBeLessThanOrEqual(edge.right)
+        // MiniMax takes everything along, so it may not stand beside a button that says otherwise.
+        await expect(bar.getByRole('button', { name: 'Continue with MiniMax' })).toHaveCount(0)
+        await bar.getByRole('button', { name: 'More ways to continue' }).click()
+        const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
+        await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('3 files stay behind')
+        await expect(list.filter({ hasText: 'MiniMax' })).not.toContainText('behind')
+        await page.screenshot({ path: info.outputPath(`leaves-${theme}-${size}.png`) })
 
         // Money is shown before it is used.
         await openStory(page, id('only-the-balance'), theme, viewport, baseURL)

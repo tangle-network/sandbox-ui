@@ -24,13 +24,15 @@ interface DemoProps {
   /** These rows reach their limit when they are pressed. */
   fails?: string[]
   files?: string[]
+  /** What stays behind in the computer, by row. */
+  leaves?: Record<string, string[]>
   /** The only row that isn't at its limit, or none. */
   left?: string
   width?: number
 }
 
 /** A chat that goes on by itself once a plan was pressed: about half a second of waiting, then the first words. */
-function Demo({ fails = [], files: missing, left, width = 720 }: DemoProps) {
+function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: DemoProps) {
   const [order, setOrder] = React.useState<ContinueRow[]>(() => left === undefined ? rows
     : [...rows.filter((row) => row.id === left), ...rows.filter((row) => row.id !== left).map((row) => ({ ...row, state: { is: 'limit' as const } }))])
   const [stopped, setStopped] = React.useState<ContinueControl['stopped']>({ mark: 'zai', name: 'GLM', because: 'limit', until: '2026-09-23T16:00:00Z' })
@@ -66,7 +68,7 @@ function Demo({ fails = [], files: missing, left, width = 720 }: DemoProps) {
         </div>
       </div>
       <ContinueWith control={answer ? null : {
-        rows: order, stopped, files, busy,
+        rows: order.map((row) => ({ ...row, leaves: leaves[row.id] })), stopped, files, busy,
         onContinue: (id) => { setPresses((count) => count + 1); setBusy(id) },
         onConnect: () => {},
         onAddFiles: () => setFiles(undefined),
@@ -91,6 +93,10 @@ export const AtItsLimit: Story = {}
 /** The next plan is used up too: the control moves on to the one after it. */
 export const TheNextFailsToo: Story = { args: { fails: ['kimi'] } }
 export const AFileStaysBehind: Story = { args: { files: ['tides.csv'] } }
+/** The next plan works on another computer, and a file that was made there doesn't come along. */
+export const LeavesFilesBehind: Story = {
+  args: { leaves: { kimi: ['tide-clock-drawings-second-version-with-measurements.pdf'], mistral: ['tide-clock-drawings-second-version-with-measurements.pdf'], deepseek: ['plan.pdf', 'bell.wav', 'tides.csv'] } },
+}
 export const OnlyTheBalance: Story = { args: { left: 'deepseek' } }
 export const NothingLeft: Story = { args: { left: 'none' } }
 /** A conversation beside other panes. */

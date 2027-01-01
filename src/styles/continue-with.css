@@ -300,6 +300,39 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   }
 }
 
+.ctw-leaves {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--chat-muted);
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet) .ctw-leaves svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.ctw-leaves > bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctw-leaves > span {
+  flex: none;
+}
+.ctw-bar > .ctw-leaves {
+  grid-column: -2;
+  padding: 0 12px 2px;
+}
+/* A line of its own under the name, as wide as the row. */
+.ctw-row > .ctw-leaves {
+  flex: 0 0 100%;
+  padding-inline-start: 48px;
+}
+
 .ctw-dots {
   display: flex;
   gap: 4px;
@@ -350,8 +383,9 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 }
 .ctw-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;
   width: 100%;
   min-height: 52px;
   padding: 6px 10px 6px 8px;

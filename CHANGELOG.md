@@ -1,6 +1,6 @@
 ## Unreleased
 
-- `ContinueWith` wraps a message box. When a plan is used up or stops, it stands on that box in one outline and continues the conversation with another plan, key or balance. It names the company that receives the conversation and says whether a plan, a key or the balance pays, and does nothing until it is pressed.
+- `ContinueWith` wraps a message box. When a plan is used up or stops, it stands on that box in one outline and continues the conversation with another plan, key or balance. It names the company that receives the conversation and says whether a plan, a key or the balance pays, and does nothing until it is pressed. Files that would stay behind in the computer (`leaves`) are named before the press.
 - `ContinueMenu` forks or continues a conversation from one message. `ContinuedLine` marks where another plan took over, and opens to what came along.
 
 ## 13.0.11

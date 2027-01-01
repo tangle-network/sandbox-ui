@@ -31,6 +31,8 @@ export interface ContinueRow {
   state: ContinueRowState;
   /** What the balance holds, in US dollars. Leave it out, or null, when it is not known. */
   usd?: number | null;
+  /** Files in the computer that stay behind with this row. Names only. Leave it out when none do. */
+  leaves?: readonly string[];
 }
 
 export interface ContinueControl {
@@ -132,6 +134,16 @@ function RowState({ row, bare }: { row: ContinueRow; bare?: boolean }) {
   </span>;
 }
 
+/** What a press would leave behind, or nothing for a row that can't be pressed. A long name is cut, the words after it are not. */
+const left = (row?: ContinueRow) => row && usable(row) && row.leaves?.length ? row.leaves : undefined;
+const leftWords = (files: readonly string[]) => files.length === 1 ? [files[0], "stays behind"] : [`${files.length} files`, "stay behind"];
+const sameLeft = (one: ContinueRow, other?: ContinueRow) => [...left(one) ?? []].sort().join("\n") === [...left(other) ?? []].sort().join("\n");
+
+function Leaves({ files }: { files: readonly string[] }) {
+  const [what, stay] = leftWords(files);
+  return <><FileIcon aria-hidden /><bdi>{what}</bdi>{" "}<span>{stay}</span></>;
+}
+
 interface PlanListProps {
   trigger: React.ReactElement;
   /** The name of the list, which is also its heading when `icon` is given. */
@@ -152,11 +164,15 @@ function PlanList({ trigger, label, icon, rows, onPick, onConnect, side, after }
   const [open, setOpen] = React.useState(false);
   const picked = React.useRef(false);
   const pick = (id: string) => { picked.current = true; onPick(id); };
-  const face = (row: ContinueRow) => <>
-    <Plate mark={row.mark} />
-    <span className="ctw-who"><b>{row.name}</b>{" "}<small>{row.company} · {payNames[row.pays]}</small></span>{" "}
-    <RowState row={row} />
-  </>;
+  const face = (row: ContinueRow) => {
+    const files = left(row);
+    return <>
+      <Plate mark={row.mark} />
+      <span className="ctw-who"><b>{row.name}</b>{" "}<small>{row.company} · {payNames[row.pays]}</small></span>{" "}
+      <RowState row={row} />
+      {files && <>{" "}<small className="ctw-leaves"><Leaves files={files} /></small></>}
+    </>;
+  };
   const connect = <><span className="ctw-plus" aria-hidden><Plus /></span>Connect a plan</>;
   const onCloseAutoFocus = (event: Event) => {
     const target = picked.current ? after?.current : undefined;
@@ -216,13 +232,17 @@ function ContinueBar({ control }: { control: ContinueControl }) {
   const back = useMoment(stopped?.because === "limit" ? stopped.until : undefined);
   const main = rows.find(row => row.id === busy) ?? rows.find(usable);
   const missing = !busy && files?.length ? files : undefined;
+  const behind = missing ? undefined : left(main);
+  const behindId = React.useId();
   // The next plans stand beside the button where there is room: none on a phone or in a narrow column, and one fewer
-  // for as long as the button's own words don't fit. A balance is pressed only where its amount is shown.
+  // for as long as the button's own words don't fit. A balance is pressed only where its amount is shown, and a plan
+  // that leaves other files behind than the button only where the list says so.
   const wide = width >= 600;
   const shape = `${width} ${main?.id} ${stopped?.name} ${back?.text}`;
   const [fewer, setFewer] = React.useState({ shape: "", by: 0 });
   const by = fewer.shape === shape ? fewer.by : 0;
-  const tiles = busy || missing || !wide ? [] : rows.filter(row => row !== main && usable(row) && row.pays !== "balance").slice(0, 2 - by);
+  const tiles = busy || missing || !wide ? [] : rows
+    .filter(row => row !== main && usable(row) && row.pays !== "balance" && sameLeft(row, main)).slice(0, 2 - by);
   useBeforePaint(() => {
     const words = mainButton.current?.querySelector("b");
     if (tiles.length && words && words.scrollWidth > words.clientWidth) setFewer({ shape, by: 3 - tiles.length });
@@ -247,7 +267,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
     </button>;
   } else if (main) {
     // The same button goes on while it waits, so the keyboard keeps its place.
-    first = <button ref={mainButton} type="button" className={cn("ctw-main", press)} aria-disabled={busy ? true : undefined}
+    first = <button ref={mainButton} type="button" className={cn("ctw-main", press)} aria-disabled={busy ? true : undefined} aria-describedby={behind && behindId}
       onClick={busy ? undefined : () => onContinue(main.id)}>
       <Plate mark={main.mark} />
       <span className="ctw-who">
@@ -273,7 +293,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
     </div>}
     <div className="ctw-picks">
       {first}
-      {tiles.map(row => <button key={row.id} type="button" className={cn("ctw-next", press)} aria-label={`Continue with ${row.name}, ${row.company}, ${payNames[row.pays]}`}
+      {tiles.map(row => <button key={row.id} type="button" className={cn("ctw-next", press)} aria-label={`Continue with ${row.name}, ${row.company}, ${payNames[row.pays]}`} aria-describedby={behind && behindId}
         onClick={() => onContinue(row.id)}><Plate mark={row.mark} /><span>{row.name}{row.pays === "key" && <small> · Key</small>}</span></button>)}
       {missing && onWithoutFiles && <button type="button" className={cn("ctw-next ctw-without", press)} onClick={onWithoutFiles}>
         Without {missing.length === 1 ? "it" : "them"}
@@ -282,6 +302,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
         onConnect={onConnect} side="top" after={mainButton}
         trigger={<button type="button" className={cn("ctw-more", press)} aria-label="More ways to continue"><ChevronDown aria-hidden /></button>} />}
     </div>
+    {behind && <p id={behindId} className="ctw-leaves"><Leaves files={behind} /></p>}
   </section>;
 }
 
@@ -290,7 +311,8 @@ function spoken({ rows, stopped, files, busy }: ContinueControl) {
   if (busy && main) return `Continuing with ${main.name}`;
   const why = stopped && `${stopped.name} ${stopped.because === "limit" ? "at its limit" : "stopped"}.`;
   const next = files?.length ? `${files.join(", ")} can’t go along.` : main && `Continue with ${main.name}, ${main.company}, ${payNames[main.pays]}?`;
-  return [why, next].filter(Boolean).join(" ");
+  const behind = files?.length ? undefined : left(main);
+  return [why, next, behind && `${leftWords(behind).join(" ")}.`].filter(Boolean).join(" ");
 }
 
 /**

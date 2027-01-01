@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer main catalog replaces one still waiting. The hosted catalog is the latest main build.
+concurrency:
+  group: component-catalog-main
+  cancel-in-progress: true
+
 jobs:
   build:
     if: github.ref == 'refs/heads/main'

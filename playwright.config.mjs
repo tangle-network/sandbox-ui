@@ -14,9 +14,8 @@ export default defineConfig({
   reporter: process.env.CI ? 'dot' : 'list',
   // Bound concurrency to keep Storybook responsive.
   workers: 4,
-  // One retry absorbs readiness timeouts on a saturated shared host. The report
-  // lists any retried test as flaky.
-  retries: 1,
+  // A retry would hide a real failure. Readiness waits belong in the test, not in a second attempt.
+  retries: 0,
   // Generous ceilings: a shared Linux host under load slows rendering.
   timeout: 60_000,
   expect: { timeout: 30_000, toHaveScreenshot: { animations: 'disabled', caret: 'hide' } },

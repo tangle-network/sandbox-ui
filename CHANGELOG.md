@@ -1,6 +1,6 @@
-## 14.0.0
+## 13.1.0
 
-**Breaking.** Panes, hooks and settings that no app used are gone, and each job has one part left.
+Panes, hooks and settings that no known app used are gone, and each job has one part left. If your app does import one of the names below, stay on 13.0.x or change it as the table says.
 
 What people see: nothing changes in an app that builds. `EmbeddedAppView` draws, guards and reloads an app as before.
 
@@ -25,8 +25,6 @@ What to change in an app:
 Their types are gone with them.
 
 `@types/react` and `@types/react-dom` are named as optional peers, so props keep their types with an installer that links only what a package names.
-
-An app with `@tangle-network/agent-app` needs a release of it that accepts 14.
 
 ## 13.0.11
 

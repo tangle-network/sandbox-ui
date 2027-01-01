@@ -158,12 +158,10 @@ export interface TerminalViewProps {
   token: string;
   /** xterm color theme override. */
   theme?: Partial<TerminalTheme>;
-  /** Title shown in the welcome box. Default: "Terminal". */
+  /** @deprecated Not shown: the terminal draws no welcome box. */
   title?: string;
-  /** Subtitle shown in the welcome box. Default: "Connected to PTY session". */
+  /** @deprecated Not shown: the terminal draws no welcome box. */
   subtitle?: string;
-  /** @deprecated No longer used — the PTY provides its own prompt. */
-  prompt?: string;
   /**
    * Monospace font size in CSS pixels. Default 13. Changing it updates
    * the live terminal and refits so xterm recomputes cols/rows from the

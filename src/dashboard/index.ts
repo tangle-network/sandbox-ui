@@ -34,7 +34,7 @@ export {
   type ThemeMode,
   type AppearanceController,
 } from "./app-sidebar";
-export { type McpServer } from "./mcp-server";
+export type { GitCommitData, GitStatusData, McpServer, ProcessInfo } from "./sandbox-readings";
 export { RailTooltip, type RailTooltipProps } from "./rail-tooltip";
 export {
   SidebarProvider,
@@ -54,39 +54,12 @@ export {
   INSUFFICIENT_BALANCE_CODE,
 } from "./out-of-credits";
 export {
-  ResourceMeter,
-  type ResourceMeterProps,
-} from "./resource-meter";
-export {
-  ResourceSnapshot,
-  type ResourceSnapshotProps,
-  type ResourceSnapshotItem,
-} from "./resource-snapshot";
-export {
-  ActivityFeed,
-  type ActivityFeedProps,
-  type ActivityItem,
-} from "./activity-feed";
-export {
-  SandboxCard,
-  NewSandboxCard,
-  canAdminSandbox,
-  type SandboxCardProps,
-  type SandboxCardData,
-  type SandboxStatus,
-  type TeamRole,
-  type NewSandboxCardProps,
-} from "./sandbox-card";
-export {
   SANDBOX_STATUS,
   sandboxStatus,
   SandboxStatusPill,
+  type SandboxStatus,
   type SandboxStatusPillProps,
 } from "./sandbox-status";
-export {
-  SandboxTable,
-  type SandboxTableProps,
-} from "./sandbox-table";
 export {
   BackendSelector,
   type BackendSelectorProps,
@@ -140,12 +113,6 @@ export {
   type SidebarLayoutFlyoutItem,
 } from "./sidebar-layout";
 export {
-  PricingPage,
-  formatPrice,
-  type PricingPageProps,
-  type PricingTier,
-} from "./pricing-page";
-export {
   MetricAreaChart,
   type MetricAreaChartProps,
   type MetricChartPoint,
@@ -157,44 +124,10 @@ export {
   type UsageDataPoint,
 } from "./usage-chart";
 export {
-  SystemLogsViewer,
-  type SystemLogsViewerProps,
-} from "./system-logs";
-export {
-  UsageSummary,
-  type UsageSummaryProps,
-  type UsageSummaryData,
-} from "./usage-summary";
-export {
-  GitPanel,
-  type GitPanelProps,
-  type GitStatusData,
-  type GitCommitData,
-} from "./git-panel";
-export {
-  PortsList,
-  type PortsListProps,
-  type ExposedPort,
-} from "./ports-list";
-export {
-  TemplateCard,
-  type TemplateCardProps,
-  type TemplateCardData,
-} from "./template-card";
-export {
-  ProcessList,
-  type ProcessListProps,
-  type ProcessInfo,
-} from "./process-list";
-export {
   SnapshotList,
   type SnapshotListProps,
   type SnapshotInfo as DashboardSnapshotInfo,
 } from "./snapshot-list";
-export {
-  PromoBanner,
-  type PromoBannerProps,
-} from "./promo-banner";
 export {
   SandboxPageShell,
   DashboardPageHeader,

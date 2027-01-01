@@ -56,8 +56,7 @@ export function contrast(a, b) {
  * the table is how the current value shipped — but they carry no `--text-dim`
  * text in any shipped component:
  *
- *   `surface-dim`     — 2 usages: a mono system-log view (`text-foreground`)
- *                       and a textarea fill (`placeholder:text-muted-foreground`).
+ *   `surface-dim`     — 2 usages: the recessed backdrop behind inset panes.
  *   `surface-container-lowest` — the terminal/code well; darker than the canvas
  *                       in dark, so it is never the binding constraint there.
  *   `surface-bright`  — 0 usages as a content plane.
@@ -154,7 +153,7 @@ export const DIM_SURFACES = [
     className: "bg-surface-dim",
     token: "--md3-surface-dim",
     gated: false,
-    renders: "system-log view, dock textarea fill — no --text-dim text",
+    renders: "backdrop behind inset panes — no --text-dim text",
   },
   {
     key: "surface-container-lowest",

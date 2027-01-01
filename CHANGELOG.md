@@ -1,3 +1,29 @@
+## 14.0.0
+
+**Breaking.** Panes, hooks and settings that no app used are gone, and each job has one part left.
+
+What people see: nothing changes in an app that builds. `EmbeddedAppView` draws, guards and reloads an app as before.
+
+What to change in an app:
+
+| If you use | Use instead |
+| --- | --- |
+| `PreviewView` | `EmbeddedAppView`. It has no address bar. |
+| `StatusBar` | `StatusBanner` for the connection, `SandboxStatusPill` for the sandbox |
+| `RuntimePane`, and `runtime` or `layout.runtimePlacement` of `SandboxWorkbench` | `TerminalPanel` for lines of output, `TerminalView` for a live terminal. Pass the pane in `artifacts`. |
+| `SandboxCard`, `NewSandboxCard`, `SandboxTable`, `ResourceMeter`, `ResourceSnapshot`, `canAdminSandbox`, `TeamRole` | your own list, with `SandboxStatusPill` for the state |
+| `GitPanel`, `PortsList`, `ProcessList`, `SystemLogsViewer` | your own pane. `GitStatusData`, `GitCommitData`, `ProcessInfo` and `McpServer` are still exported. |
+| `ArtifactAgentDock` | the chat of `@tangle-network/agent-app`, or `ChatContainer` |
+| `BillingPage`, `PricingPage`, `UsageSummary`, `formatPrice` | `BillingDashboard` and `UsageChart` |
+| `ActivityFeed`, `TemplateCard`, `PromoBanner` | your own markup; `Card` from `@tangle-network/ui/primitives` is the surface |
+| `useSandboxMetrics` | your own request. `SystemMetricsSnapshot`, `SandboxMetricsSample`, `SandboxLatencyMetrics` and `LatencyPercentiles` are still exported. |
+| `useSidecarAuth`, `sessionAtom`, `connectSession`, `disconnectSession` | your own sign-in. Pass its token to `TerminalView` and `useSessionStream`. |
+| `ApiKeyConnectModal`, `OAuthConnectionParameterModal`, `WorkspacePaneHeader` | `ApiKeyConnectDialog`, `OAuthConnectionParameterDialog`, `ShellHeader`: the same parts under their first names |
+| `topBarLeading` of `DashboardLayout` | `sidebarLeading` |
+| `onLogoClick`, `logoAriaLabel`, `collapseEmptyTopBar` of `DashboardLayout`; `showThemeToggle`, `railCollapseToggle` of `SidebarLayout`; `prompt` of `TerminalView` | remove them; they did nothing |
+
+Their types are gone with them. An app with `@tangle-network/agent-app` needs a release of it that accepts 14.
+
 ## 13.0.11
 
 - **13.0.10: don't use `earlierSandboxes`, use 13.0.11.** In 13.0.10 a tick for one name could also give another name's value to earlier sandboxes, and a secret could be saved before the page knew who had used its name.

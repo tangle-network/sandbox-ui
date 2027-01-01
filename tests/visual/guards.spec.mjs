@@ -19,20 +19,8 @@ async function expectReadable(theme, label, locator) {
   expect(contrast(rgb(colors.foreground), rgb(colors.background)), `${theme} ${label} on its rendered surface`).toBeGreaterThanOrEqual(AA_NORMAL)
 }
 
-test('keeps mobile context removal named and usable', async ({ page, baseURL }) => {
-  await openStory(page, 'workspace-statusbar--with-removable-badges', 'dark', viewport, baseURL)
-  const remove = page.getByRole('button', { name: 'Remove sandbox-ui from context', exact: true })
-  await page.keyboard.press('Tab')
-  await expect(remove).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(remove).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Remove README.md from context', exact: true })).toBeVisible()
-  await expect(page.getByText('31,000')).toBeVisible()
-  await assertStoryHealthy(page)
-})
-
 test('blocks an unexpected WebSocket after a flow opens', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxcard--running', 'dark', viewport, baseURL)
+  await openStory(page, 'workspace-statusbanner--error', 'dark', viewport, baseURL)
   await page.evaluate(() => new Promise((resolve) => {
     const socket = new WebSocket('wss://visual-guard.invalid/capture')
     socket.addEventListener('close', resolve, { once: true })
@@ -47,7 +35,7 @@ test('blocks an unexpected request after a flow opens', async ({ page, baseURL }
     externalCompleted = true
     await route.fulfill({ body: 'unexpected service' })
   })
-  await openStory(page, 'dashboard-sandboxcard--running', 'dark', viewport, baseURL)
+  await openStory(page, 'workspace-statusbanner--error', 'dark', viewport, baseURL)
   await page.evaluate(() => fetch('https://visual-guard.invalid/capture').catch(() => undefined))
   await page.screenshot()
   expect(externalCompleted).toBe(false)
@@ -55,7 +43,7 @@ test('blocks an unexpected request after a flow opens', async ({ page, baseURL }
 })
 
 test('rejects document overflow introduced after a flow opens', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxcard--running', 'dark', viewport, baseURL)
+  await openStory(page, 'workspace-statusbanner--error', 'dark', viewport, baseURL)
   await page.evaluate(() => {
     const element = document.createElement('div')
     element.style.cssText = 'position:absolute;left:0;top:0;width:900px;height:1px'
@@ -65,84 +53,21 @@ test('rejects document overflow introduced after a flow opens', async ({ page, b
   await expect(assertStoryHealthy(page)).rejects.toThrow('Horizontal scrolling belongs inside the component')
 })
 
-test('keeps desktop sandbox scope and actions within their cells', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxtable--long-names-with-scope', 'light', { width: 1440, height: 900 }, baseURL)
-  const row = page.getByRole('region', { name: 'Sandbox list' }).locator('tbody tr').first()
-  const scopeCell = row.locator('td').nth(2)
-  const scopeBadge = scopeCell.locator('[title]').first()
-  const resourcesCell = row.locator('td').nth(3)
-  await expect(scopeBadge).toBeVisible()
-  await expect(resourcesCell.getByText('34%', { exact: true }).first()).toBeVisible()
-  const scopeBounds = await scopeCell.boundingBox()
-  const badgeBounds = await scopeBadge.boundingBox()
-  const resourcesBounds = await resourcesCell.boundingBox()
-  expect(badgeBounds.x + badgeBounds.width).toBeLessThanOrEqual(scopeBounds.x + scopeBounds.width)
-  expect(badgeBounds.x + badgeBounds.width).toBeLessThanOrEqual(resourcesBounds.x)
-
-  // A running row keeps Open and the overflow menu on one line.
-  const actionTops = await row.locator('td').last().getByRole('button').evaluateAll((buttons) =>
-    buttons.map((button) => button.getBoundingClientRect().top),
-  )
-  expect(actionTops).toHaveLength(2)
-  expect(Math.max(...actionTops) - Math.min(...actionTops)).toBeLessThan(2)
-  await assertStoryHealthy(page)
-})
-
-test('keeps the desktop provisioning status clear of the sandbox name', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxtable--long-names-with-scope', 'light', { width: 1440, height: 900 }, baseURL)
-  const row = page.getByRole('region', { name: 'Sandbox list' }).locator('tbody tr').nth(2)
-  const statusCell = row.locator('td').first()
-  const statusLabel = statusCell.getByText('Provisioning', { exact: true })
-  const sandboxName = row.locator('td').nth(1).locator('span[title]').first()
-  await expect(statusLabel).toBeVisible()
-  await expect(sandboxName).toBeVisible()
-
-  const cellBounds = await statusCell.boundingBox()
-  const labelBounds = await statusLabel.boundingBox()
-  const nameBounds = await sandboxName.boundingBox()
-  expect(labelBounds.x + labelBounds.width).toBeLessThanOrEqual(cellBounds.x + cellBounds.width)
-  expect(labelBounds.x + labelBounds.width + 12).toBeLessThanOrEqual(nameBounds.x)
-  await assertStoryHealthy(page)
-})
-
 for (const theme of ['light', 'dark']) {
-  test(`keeps sandbox table accent text readable in ${theme} mode`, async ({ page, baseURL }) => {
-    await openStory(page, 'dashboard-sandboxtable--long-names-with-scope', theme, { width: 1440, height: 900 }, baseURL)
-    const rows = page.getByRole('region', { name: 'Sandbox list' }).locator('tbody tr')
-    const text = {
-      provisioning: rows.nth(2).locator('td').first().getByText('Provisioning', { exact: true }),
-      percentage: rows.first().getByText('34%', { exact: true }).first(),
-      resume: rows.nth(1).getByRole('button', { name: 'Resume' }),
-    }
-
-    for (const [label, locator] of Object.entries(text)) await expectReadable(theme, label, locator)
-    const name = rows.first().locator('td').nth(1).locator('span[title]').first()
-    await name.hover()
-    await name.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
-    await expectReadable(theme, 'hovered name', name)
-    await assertStoryHealthy(page)
-  })
-
   test(`keeps every sandbox status readable in ${theme} mode`, async ({ page, baseURL }) => {
-    await openStory(page, 'dashboard-sandboxtable--status-contrast', theme, { width: 1440, height: 900 }, baseURL)
-    const rows = page.getByRole('region', { name: 'Sandbox list' }).locator('tbody tr')
-    const statuses = ['Running', 'Failed', 'Provisioning', 'Creating', 'Stopped', 'Hibernating', 'Archived']
-    for (const [index, status] of statuses.entries()) {
-      const row = rows.nth(index)
-      const label = row.locator('td').first().getByText(status, { exact: true })
+    await openStory(page, 'dashboard-sandboxstatuspill--every-status', theme, { width: 1440, height: 900 }, baseURL)
+    const statuses = ['Running', 'Failed', 'Provisioning', 'Creating', 'Stopped', 'Hibernating', 'Archived', 'Expired']
+    for (const status of statuses) {
+      const label = page.getByText(status, { exact: true })
       await expect(label).toBeVisible()
-      await label.scrollIntoViewIfNeeded()
-      await expectReadable(theme, `${status} resting`, label)
-      await row.hover()
-      await row.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
-      await expectReadable(theme, `${status} hovered`, label)
+      await expectReadable(theme, status, label)
     }
     await assertStoryHealthy(page)
   })
 }
 
 test('rejects runtime errors recorded after a screenshot', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxcard--running', 'dark', viewport, baseURL)
+  await openStory(page, 'workspace-statusbanner--error', 'dark', viewport, baseURL)
   await page.screenshot()
   await Promise.all([
     page.waitForEvent('console', (message) => message.type() === 'error' && message.text().includes('capture-time failure')),
@@ -152,7 +77,7 @@ test('rejects runtime errors recorded after a screenshot', async ({ page, baseUR
 })
 
 test('rejects external requests reached through a same-origin redirect', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxcard--running', 'dark', viewport, baseURL)
+  await openStory(page, 'workspace-statusbanner--error', 'dark', viewport, baseURL)
   const target = new URL('/index.json', baseURL)
   target.hostname = 'localhost'
   await page.context().route('**/guard-redirect', (route) => route.fulfill({
@@ -166,7 +91,7 @@ test('rejects external requests reached through a same-origin redirect', async (
 })
 
 test('rejects external requests made by a service worker', async ({ page, baseURL }) => {
-  await openStory(page, 'dashboard-sandboxcard--running', 'dark', viewport, baseURL)
+  await openStory(page, 'workspace-statusbanner--error', 'dark', viewport, baseURL)
   const target = new URL('/index.json', baseURL)
   target.hostname = 'localhost'
   await page.context().route('**/guard-sw.js', (route) => route.fulfill({

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { previewAccessLabel, previewReadinessLabel, safePreviewUrl } from "./preview-policy"
 
-describe("preview navigation", () => {
-  it("allows a relative path on the authorized preview origin", () => {
-    expect(safePreviewUrl("/settings", "https://preview.example.test/start", ["https://preview.example.test"])).toBe("https://preview.example.test/settings")
+describe("preview address", () => {
+  it("allows an address on an approved origin", () => {
+    expect(safePreviewUrl("https://preview.example.test/settings", ["https://preview.example.test"])).toBe("https://preview.example.test/settings")
   })
   it.each(["javascript:alert(1)", "data:text/html,hello", "file:///tmp/private", "http://public.example.test/", "https://user:secret@preview.example.test/"])("rejects %s", (url) => {
     expect(() => safePreviewUrl(url)).toThrow()
@@ -13,10 +13,9 @@ describe("preview navigation", () => {
     expect(safePreviewUrl("http://localhost:3000/")).toBe("http://localhost:3000/")
     expect(() => safePreviewUrl("http://localhost.attacker.test/")).toThrow()
   })
-  it("does not permit an arbitrary origin or protocol-relative escape", () => {
-    for (const url of ["https://outside.example.test/", "//outside.example.test/"]) {
-      expect(() => safePreviewUrl(url, "https://preview.example.test/", ["https://preview.example.test"])).toThrow(/not approved/)
-    }
+  it("does not permit an origin nobody approved", () => {
+    expect(() => safePreviewUrl("https://outside.example.test/", ["https://preview.example.test"])).toThrow(/not approved/)
+    expect(() => safePreviewUrl("//preview.example.test/", ["https://preview.example.test"])).toThrow()
   })
 })
 

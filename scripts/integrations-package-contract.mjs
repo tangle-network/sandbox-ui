@@ -7,17 +7,14 @@ export function writeIntegrationsContract({ root, consumerDir }) {
   appendFileSync(join(consumerDir, 'src/main.js'), `
 import {
   IntegrationsCatalog, IntegrationConnectionDetail, ApiKeyConnectDialog,
-  OAuthConnectionParameterDialog, ApiKeyConnectModal, OAuthConnectionParameterModal,
+  OAuthConnectionParameterDialog,
   IntegrationsPanel, useIntegrations, catalogRowActive,
 } from '@tangle-network/sandbox-ui/integrations';
 document.documentElement.dataset.integrationExports = Object.keys({
   IntegrationsCatalog, IntegrationConnectionDetail, ApiKeyConnectDialog,
-  OAuthConnectionParameterDialog, ApiKeyConnectModal, OAuthConnectionParameterModal,
+  OAuthConnectionParameterDialog,
   IntegrationsPanel, useIntegrations, catalogRowActive,
 }).join(',');
-if (ApiKeyConnectDialog !== ApiKeyConnectModal || OAuthConnectionParameterDialog !== OAuthConnectionParameterModal) {
-  throw new Error('Integration modal aliases must share their dialog bindings');
-}
 `);
   const contract = join(consumerDir, 'src/integrations-contract.ts');
   writeFileSync(contract, `

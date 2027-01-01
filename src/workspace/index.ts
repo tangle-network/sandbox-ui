@@ -12,12 +12,9 @@ export {
   ShellHeader,
   SHELL_HEADER_HEIGHT,
   SHELL_INSET_GUTTER,
-  WorkspacePaneHeader,
   type ShellHeaderProps,
-  type WorkspacePaneHeaderProps,
 } from "./shell-header";
 export { ArtifactPane, type ArtifactPaneProps } from "@tangle-network/ui/primitives";
-export { RuntimePane, type RuntimePaneProps } from "./runtime-pane";
 export {
   SessionSidebar,
   type SessionSidebarProps,
@@ -54,7 +51,6 @@ export {
   type SandboxWorkbenchOpenUIArtifact,
   type SandboxWorkbenchCustomArtifact,
 } from "./sandbox-workbench";
-export { StatusBar, type StatusBarProps, type ContextBadge } from "./status-bar";
 export { StatusBanner, type StatusBannerProps, type BannerType } from "./status-banner";
 export { TerminalPanel, type TerminalProps, type TerminalLine } from "./terminal-panel";
 export {

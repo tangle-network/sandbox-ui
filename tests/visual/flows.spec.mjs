@@ -64,14 +64,6 @@ const flows = [
     },
   },
   {
-    name: 'dashboard-action-menu',
-    story: 'dashboard-sandboxcard--running',
-    act: async (page) => {
-      await page.getByRole('button', { name: 'Sandbox options' }).click()
-      await expect(page.getByRole('menuitem', { name: 'Stop Sandbox' })).toBeVisible()
-    },
-  },
-  {
     name: 'session-selection',
     story: 'workspace-sessionsidebar--interactive',
     act: async (page) => {

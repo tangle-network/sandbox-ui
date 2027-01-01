@@ -85,7 +85,7 @@ Brand defaults live in `theme.brand`, so host refinements in `theme` can overrid
 
 For apps whose pages already provide their own gutters, pass `contentClassName="px-0 pb-0 lg:px-0"` to `DashboardLayout`. New Sandbox is at the top of the sidebar; notifications sit above the account menu. Set `notificationsEnabled={false}` when the app has no notification feed. The desktop has no top bar; the mobile menu opens a focus-managed drawer.
 
-Use `sidebarLeading={({ collapsed }) => <WorkspaceSwitcher compact={collapsed} />}` for workspace controls; the mobile drawer supplies `collapsed: false`. A static node opens in a Workspace menu on the collapsed rail. `topBarLeading` remains a relocated legacy alias, and `topNavLinks` render as sidebar links. `collapseEmptyTopBar` is retained as a no-op. `DashboardPageHeader` keeps title, description and actions aligned without adding a card.
+Use `sidebarLeading={({ collapsed }) => <WorkspaceSwitcher compact={collapsed} />}` for workspace controls; the mobile drawer supplies `collapsed: false`. A static node opens in a Workspace menu on the collapsed rail. `topNavLinks` render as sidebar links. `DashboardPageHeader` keeps title, description and actions aligned without adding a card.
 
 ### Workspace integration access
 
@@ -131,7 +131,7 @@ Supply a resolved, credential-free HTTPS URL, or HTTP loopback for local develop
 Pass `allowedOrigins` from product policy or the enforcing service, independent of the URL.
 The host must authorize access before it returns the URL.
 The component shows starting and unavailable states without mounting a frame.
-Its ready view uses the same URL validation and iframe isolation as `PreviewView`.
+Its ready view refuses an address outside the approved origins and runs the app in a sandboxed frame.
 The compact header uses the shared 56px workspace pane row and provides Reload and Open in new tab.
 Place product actions in `toolbarActions` to share that header without a second toolbar.
 Pass service-observed `readiness` and enforced `access` to show their status inside the pane.
@@ -257,9 +257,6 @@ const partMap: Record<string, SessionPart[]> = {};
     isStreaming: false,
     presentation: "timeline",
     onSend: console.log,
-  }}
-  runtime={{
-    title: "Runtime",
   }}
 />;
 ```
@@ -433,7 +430,7 @@ For that, compose directly from:
 | `/primitives` | Deprecated compatibility re-export of `@tangle-network/ui/primitives` (Button, Card, Dialog, Select, Table, Tabs, Toast, ...), plus Sandbox's own `Logo`, `TangleKnot` and `SectionTitle`. New code imports `@tangle-network/ui/primitives`. |
 | `/chat` | ChatContainer, ChatInput, ChatMessage, AgentTimeline, ThinkingIndicator |
 | `/run` | ToolCallFeed, RunGroup, InlineToolItem, ExpandedToolDetail |
-| `/workspace` | SandboxWorkbench, WorkspaceLayout, RuntimePane, StatusBar |
+| `/workspace` | SandboxWorkbench, WorkspaceLayout, TerminalPanel, StatusBanner |
 | `/workbench` | DiffView, ChangesPane, CodeView, NetworkWall and preview components |
 | `/workflows` | WorkflowTable, WorkflowRunList, WorkflowNeedLine, WorkflowGraphLazy, and the words for a schedule, a run and a failure |
 | `/openui` | OpenUIArtifactRenderer and schema types for structured artifact rendering |
@@ -444,10 +441,10 @@ For that, compose directly from:
 | `/terminal` | xterm.js terminal view with optional read-only mirroring (requires optional peers) |
 | `/markdown` | Markdown renderer with GFM, code blocks, copy button |
 | `/auth` | AuthHeader, GitHubLoginButton, UserMenu |
-| `/pages` | Pre-built billing, pricing, profiles pages |
+| `/pages` | Sign-in, secrets and startup scripts pages |
 | `/hooks` | useSSEStream, useAuth, usePtySession, useRunGroups, etc. |
 | `/sdk-hooks` | Lightweight session/stream hooks without the React Query CRUD hook bundle |
-| `/stores` | Session and chat nanostores |
+| `/stores` | Chat nanostores |
 | `/types` | TypeScript types for messages, parts, runs, sessions |
 | `/utils` | cn, formatDuration, timeAgo, tool display helpers |
 | `/styles` | Compiled CSS bundle |

@@ -46,7 +46,7 @@ const SKELETON_ROWS = [0, 1, 2, 3]
  *
  * The list is capped at 40% of the pane and scrolls, so the diff keeps its
  * room however many files changed. The row's own chrome is compact: the
- * workspace shell already gives its right pane the 56px `WorkspacePaneHeader`,
+ * workspace shell already gives its right pane the 56px `ShellHeader`,
  * so this header nests beneath it at `PanelHeader` rhythm rather than adding a
  * second tall bar.
  */

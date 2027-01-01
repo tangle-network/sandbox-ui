@@ -24,13 +24,3 @@ export {
   modelProvider,
   snapHarnessToModel,
 } from "./harness-model-compat";
-
-export {
-  ArtifactAgentDock,
-  type ArtifactAgentDockProps,
-  type ArtifactAgentDockTransport,
-  type ArtifactDockMessage,
-  type ArtifactDockStreamEvent,
-  type ArtifactKind,
-  type ArtifactScope,
-} from "./artifact-agent-dock";

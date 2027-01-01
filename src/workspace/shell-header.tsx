@@ -54,8 +54,3 @@ export function ShellHeader({
     />
   );
 }
-
-/** @deprecated Use `ShellHeader`; kept so existing imports keep the shared row. */
-export const WorkspacePaneHeader = ShellHeader;
-/** @deprecated Use `ShellHeaderProps`. */
-export type WorkspacePaneHeaderProps = ShellHeaderProps;

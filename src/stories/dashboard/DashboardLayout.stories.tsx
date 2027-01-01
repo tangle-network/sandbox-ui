@@ -28,7 +28,6 @@ export const CompactPage: Story = {
   args: {
     onNewSandbox: undefined,
     notificationsEnabled: false,
-    collapseEmptyTopBar: true,
     defaultPanelOpen: false,
     contentClassName: "px-0 pb-0 lg:px-0",
   },

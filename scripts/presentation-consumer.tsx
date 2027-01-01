@@ -1,6 +1,5 @@
 import { MotionConsumer } from "./motion-consumer";
 import { VirtualListConsumer, RecordTopologyConsumer } from "./record-consumers";
-import { ArtifactDockFixture } from "./artifact-dock-fixture";
 import { VirtualList, VirtualCommand, collectionTarget } from "@tangle-network/sandbox-ui/run/record";
 import React, { createRef, useLayoutEffect, useState, type ReactNode } from "react";
 import {
@@ -126,7 +125,6 @@ export function PresentationConsumer({ hostLayout = false }: { hostLayout?: bool
     </main>
     <VirtualListConsumer />
     <RecordTopologyConsumer />
-    <ArtifactDockFixture initiallyOpen={false} />
     <MotionConsumer />
     </>
   );

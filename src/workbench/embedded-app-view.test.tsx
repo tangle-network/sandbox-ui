@@ -26,9 +26,9 @@ describe("EmbeddedAppView", () => {
 
   it("keeps the app at full height whatever display the caller sets", () => {
     render(view("one"))
-    const frame = screen.getByTitle("App one", { selector: "iframe" })
-    const column = frame.parentElement!.parentElement!
+    const region = screen.getByRole("region", { name: "App one app" })
+    const column = region.querySelector("iframe")!.parentElement!.parentElement!
     expect(column.className).toContain("flex-col")
-    expect(column.parentElement).toBe(screen.getByRole("region", { name: "App one app" }))
+    expect(column.parentElement).toBe(region)
   })
 })

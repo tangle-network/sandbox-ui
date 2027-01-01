@@ -14,7 +14,7 @@ What to change in an app:
 | `SandboxCard`, `NewSandboxCard`, `SandboxTable`, `ResourceMeter`, `ResourceSnapshot`, `canAdminSandbox`, `TeamRole` | your own list, with `SandboxStatusPill` for the state |
 | `GitPanel`, `PortsList`, `ProcessList`, `SystemLogsViewer` | your own pane. `GitStatusData`, `GitCommitData`, `ProcessInfo` and `McpServer` are still exported. |
 | `ArtifactAgentDock` | the chat of `@tangle-network/agent-app`, or `ChatContainer` |
-| `BillingPage`, `UsageSummary` | `BillingDashboard` and `UsageChart` |
+| `BillingPage`, `UsageSummary` | `BillingDashboard` and `UsageChart`. They take your data as props; neither fetches it or lists plans. |
 | `PricingPage`, `formatPrice` | your own plan list |
 | `ProductVariant` from `./pages` | the same type from `./dashboard` |
 | the CSS class `sandbox-table` | your own table styles |

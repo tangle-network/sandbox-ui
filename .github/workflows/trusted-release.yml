@@ -55,25 +55,26 @@ jobs:
           TARBALL_PATH=$(./scripts/pack-package.sh "$PACK_DIR")
           echo "path=$TARBALL_PATH" >> "$GITHUB_OUTPUT"
 
-      # Its fonts draw text a little differently, so stories open and behave here, and pictures are compared where they are taken.
-      - name: Install Chromium and check every story
-        run: pnpm exec playwright install chromium && bwrap --dev-bind / / --unshare-net pnpm test:visual --ignore-snapshots
-
-      - name: Test packed artifact
+      # Stories and packed consumers share the built tree and the packed archive, and write to separate output dirs.
+      # Run them together so the slower of the two sets the wall clock. Both still have to pass.
+      - name: Check stories and packed consumers
         env:
           SANDBOX_UI_TARBALL: ${{ steps.package.outputs.path }}
-        run: pnpm test:package
-
-      - name: Test embedded app consumer without terminal peers
-        env:
-          SANDBOX_UI_TARBALL: ${{ steps.package.outputs.path }}
-        run: pnpm test:embedded-app-package
-
-      - name: Test oldest supported agent interface
-        env:
-          SANDBOX_UI_TARBALL: ${{ steps.package.outputs.path }}
-          SANDBOX_UI_AGENT_INTERFACE_VERSION: 1.0.0
-        run: pnpm test:package
+        run: |
+          set -euo pipefail
+          pnpm exec playwright install chromium
+          status=0
+          bwrap --dev-bind / / --unshare-net pnpm test:visual --ignore-snapshots &
+          visual=$!
+          (
+            pnpm test:package
+            pnpm test:embedded-app-package
+            SANDBOX_UI_AGENT_INTERFACE_VERSION=1.0.0 pnpm test:package
+          ) &
+          packed=$!
+          wait "$visual" || status=1
+          wait "$packed" || status=1
+          exit "$status"
 
       - name: Check whether npm needs publication
         id: npm

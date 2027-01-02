@@ -14,12 +14,16 @@ import { useSessionStream } from '@tangle-network/sandbox-ui/hooks';
 function App() {
   const [sessionId, select] = useState('first');
   const [admitted, onAdmission] = useState(false);
+  const [delivery, setDelivery] = useState(null);
   const { messages, partMap, send, connected, reconnecting, error, errorCode, isStreaming } = useSessionStream({ apiUrl: location.origin, token: 'example', sessionId });
   const staleHistory = messages.some(m => m.id === 'first-history');
   const text = messages.flatMap(m => partMap[m.id] ?? []).map(p => p.type === 'tool' ? p.tool + ' ' + p.state.status : p.text).join(' | ');
-  const state = { sessionId, connected, reconnecting, errorCode, error, isStreaming, admitted, staleHistory, text };
+  const state = { sessionId, connected, reconnecting, errorCode, error, isStreaming, admitted, delivery, staleHistory, text };
   return <>
     <button onClick={() => send('Test').then(() => onAdmission(true))}>Send</button>
+    <button onClick={() => send('Check links', { turnId: 'check-links-1' }).then(
+      () => setDelivery('accepted'), err => setDelivery(err.code ?? 'failed')
+    )}>Check links</button>
     <button onClick={() => select('second')}>Switch chat</button>
     <button onClick={() => select('running')}>Open the running chat</button>
     <output>{JSON.stringify(state)}</output>
@@ -35,6 +39,7 @@ createRoot(document.getElementById('root')).render(tabs
   : <App/>);`)
   let peer
   const attempts = new Map()
+  const posted = []
   let accept = true
   let resolveSend
   let resolveHistory
@@ -68,6 +73,19 @@ createRoot(document.getElementById('root')).render(tabs
         if (req.method === 'POST' && url.pathname === '/sessions/first/messages') {
           req.resume()
           resolveSend(() => res.end(JSON.stringify({ info: { id: 'first-turn' } })))
+          return
+        }
+        if (req.method === 'POST' && url.pathname === '/sessions/second/messages') {
+          let body = ''
+          req.setEncoding('utf8')
+          req.on('data', chunk => { body += chunk })
+          req.on('end', () => {
+            posted.push(JSON.parse(body))
+            res.end(JSON.stringify(posted.length === 1 ? {} : {
+              processing: true, userMessageId: 'second-user', parts: [],
+              info: { id: 'second-turn', role: 'assistant', timestamp: new Date().toISOString() },
+            }))
+          })
           return
         }
         if (url.pathname === '/sessions/running') {
@@ -135,6 +153,16 @@ createRoot(document.getElementById('root')).render(tabs
     assert.equal(cursor.get('executionId'), null, 'another chat’s admission must not select this reconnect cursor')
     assert.equal(cursor.get('replayExecutionIds'), null)
     await wait({ connected: true, staleHistory: false })
+
+    // Ask twice under the same key. The first 200 lost its receipt.
+    const check = page.getByRole('button', { name: 'Check links' })
+    await check.click()
+    await wait({ delivery: 'ADMISSION_UNCONFIRMED', isStreaming: false, text: '' })
+    assert.equal(posted.length, 1)
+    assert.equal(posted[0].turnId, 'check-links-1')
+    await check.click()
+    await wait({ delivery: 'accepted', error: null, text: 'Check links' })
+    assert.deepEqual(posted, [posted[0], posted[0]])
 
     await page.getByRole('button', { name: 'Open the running chat' }).click()
     await wait({ isStreaming: true, text: 'Audit the links | Read the sitemap | bash completed' })

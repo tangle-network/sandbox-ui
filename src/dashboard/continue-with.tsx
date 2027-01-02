@@ -55,6 +55,8 @@ export interface ContinueControl {
   /** Set `busy` in the same turn, so that a second press does nothing. */
   onContinue: (id: string) => void;
   onConnect?: () => void;
+  /** Opens the connection of a plan at its limit, from its row in the list. Without it such a row only tells its state. */
+  onOpen?: (id: string) => void;
   onAddFiles?: () => void;
   onWithoutFiles?: () => void;
 }
@@ -145,13 +147,20 @@ function RowState({ row, bare }: { row: ContinueRow; bare?: boolean }) {
 }
 
 /** What a press would leave behind, or nothing for a row that can't be pressed. A long name is cut, the words after it are not. */
-const left = (row?: ContinueRow) => row && usable(row) && row.leaves?.length ? row.leaves : undefined;
+const left = (row?: ContinueRow) => row && row.state.is !== "limit" && row.leaves?.length ? row.leaves : undefined;
 const leftWords = (files: readonly string[]) => files.length === 1 ? [files[0], "stays behind"] : [`${files.length} files`, "stay behind"];
 const sameLeft = (one: ContinueRow, other?: ContinueRow) => [...left(one) ?? []].sort().join("\n") === [...left(other) ?? []].sort().join("\n");
 
 function Leaves({ files }: { files: readonly string[] }) {
   const [what, stay] = leftWords(files);
   return <><FileIcon aria-hidden /><bdi>{what}</bdi>{" "}<span>{stay}</span></>;
+}
+
+/** What stays behind is said once, under the button. A row says it only where that differs. */
+function RowLeaves({ row, main }: { row: ContinueRow; main?: ContinueRow }) {
+  const files = left(row);
+  if (row.state.is === "limit" || (main && sameLeft(row, main)) || (!files && !left(main))) return null;
+  return <small className="ctw-leaves">{files ? <Leaves files={files} /> : <><FileIcon aria-hidden /><span>No file stays behind</span></>}</small>;
 }
 
 /** What a press sends, or nothing while there is nothing to press. */
@@ -172,8 +181,13 @@ interface PlanListProps {
   rows: readonly ContinueRow[];
   onPick: (id: string) => void;
   onConnect?: () => void;
-  /** What a press sends. A sheet covers the line under the button, so it says it again. */
+  onOpen?: (id: string) => void;
+  /** What a press sends. A sheet covers the lines under the button, so it says them again. */
   along?: readonly string[];
+  /** The row on the button. */
+  main?: ContinueRow;
+  /** The lines under the button. They stay in view beside a menu, and describe it. */
+  about?: string;
   /** Over the message box the list opens upwards, so the draft stays in view. */
   side?: "top" | "bottom";
   /** Where the keyboard goes after a choice, when the trigger leaves with it. */
@@ -181,21 +195,23 @@ interface PlanListProps {
 }
 
 /** The rows of a plan list: a menu beside the button, or a sheet from the bottom on a phone. */
-function PlanList({ trigger, label, icon, rows, onPick, onConnect, along, side, after }: PlanListProps) {
+function PlanList({ trigger, label, icon, rows, onPick, onConnect, onOpen, along, main, about, side, after }: PlanListProps) {
   const phone = usePhone();
   const alongId = React.useId();
+  const behind = left(main);
+  const behindId = React.useId();
   const [open, setOpen] = React.useState(false);
   const picked = React.useRef(false);
   const pick = (id: string) => { picked.current = true; onPick(id); };
-  const face = (row: ContinueRow) => {
-    const files = left(row);
-    return <>
-      <Plate mark={row.mark} />
-      <span className="ctw-who"><b>{row.name}</b>{" "}<small>{row.company} · {payNames[row.pays]}</small>{paysFor(row) && <>{" "}<small className="ctw-for">{paysFor(row)}</small></>}</span>{" "}
-      <RowState row={row} />
-      {files && <>{" "}<small className="ctw-leaves"><Leaves files={files} /></small></>}
-    </>;
-  };
+  const used = (row: ContinueRow) => row.state.is === "limit";
+  /** A row that is used up opens its connection, where there is a way to, and never continues. */
+  const act = (row: ContinueRow) => used(row) ? onOpen && (() => onOpen(row.id)) : () => pick(row.id);
+  const face = (row: ContinueRow) => <>
+    <Plate mark={row.mark} />
+    <span className="ctw-who"><b>{row.name}</b>{" "}<small>{row.company} · {payNames[row.pays]}</small>{paysFor(row) && <>{" "}<small className="ctw-for">{paysFor(row)}</small></>}</span>{" "}
+    {used(row) && onOpen ? <span className="ctw-used"><RowState row={row} />{" "}<span>Open<span className="sr-only"> connection</span></span></span> : <RowState row={row} />}{" "}
+    <RowLeaves row={row} main={main} />
+  </>;
   const connect = <><span className="ctw-plus" aria-hidden><Plus /></span>Connect a plan</>;
   const onCloseAutoFocus = (event: Event) => {
     const target = picked.current ? after?.current : undefined;
@@ -208,13 +224,14 @@ function PlanList({ trigger, label, icon, rows, onPick, onConnect, along, side, 
     const close = (then: () => void) => () => { setOpen(false); then(); };
     return <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
-      <SheetContent side="bottom" hideCloseButton aria-describedby={along && alongId} className="ctw-sheet" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent side="bottom" hideCloseButton aria-describedby={[along && alongId, behind && behindId].filter(Boolean).join(" ") || undefined} className="ctw-sheet" onCloseAutoFocus={onCloseAutoFocus}>
         <SheetTitle className={icon ? "ctw-head" : "sr-only"}>{icon}{label}</SheetTitle>
         {along && <Along id={alongId} labels={along} />}
+        {behind && <p id={behindId} className="ctw-leaves"><Leaves files={behind} /></p>}
         <ul>
           {rows.map(row => <li key={row.id}>
-            <button type="button" className={cn("ctw-row", focusRing)} aria-disabled={row.state.is === "limit" || undefined}
-              onClick={row.state.is === "limit" ? undefined : close(() => pick(row.id))}>{face(row)}</button>
+            <button type="button" className={cn("ctw-row", focusRing)} data-used={used(row) || undefined} aria-disabled={!act(row) || undefined}
+              onClick={act(row) && close(act(row)!)}>{face(row)}</button>
           </li>)}
           {onConnect && <li><button type="button" className={cn("ctw-row ctw-connect", focusRing)} onClick={close(onConnect)}>{connect}</button></li>}
         </ul>
@@ -223,11 +240,11 @@ function PlanList({ trigger, label, icon, rows, onPick, onConnect, along, side, 
   }
   return <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
     <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-    <DropdownMenuContent loop aria-label={label} side={side} align={icon ? "start" : "end"} sideOffset={8} collisionPadding={12} className="ctw-menu" onCloseAutoFocus={onCloseAutoFocus}>
+    <DropdownMenuContent loop aria-label={label} aria-describedby={about} side={side} align={icon ? "start" : "end"} sideOffset={8} collisionPadding={12} className="ctw-menu" onCloseAutoFocus={onCloseAutoFocus}>
       {icon && <div className="ctw-head" aria-hidden>{icon}{label}</div>}
       {/* The keyboard still reaches a row that is used up, to read when it is back. */}
-      {rows.map(row => <DropdownMenuItem key={row.id} className="ctw-row" textValue={row.name} aria-disabled={row.state.is === "limit" || undefined}
-        onSelect={event => { if (row.state.is === "limit") event.preventDefault(); else pick(row.id); }}>{face(row)}</DropdownMenuItem>)}
+      {rows.map(row => <DropdownMenuItem key={row.id} className="ctw-row" textValue={row.name} data-used={used(row) || undefined} aria-disabled={!act(row) || undefined}
+        onSelect={event => { const go = act(row); if (go) go(); else event.preventDefault(); }}>{face(row)}</DropdownMenuItem>)}
       {onConnect && <DropdownMenuItem className="ctw-row ctw-connect" onSelect={onConnect}>{connect}</DropdownMenuItem>}
     </DropdownMenuContent>
   </DropdownMenu>;
@@ -249,7 +266,7 @@ function useWidth(bar: React.RefObject<HTMLElement | null>) {
 }
 
 function ContinueBar({ control }: { control: ContinueControl }) {
-  const { rows, stopped, files, busy, onContinue, onConnect, onAddFiles, onWithoutFiles } = control;
+  const { rows, stopped, files, busy, onContinue, onConnect, onOpen, onAddFiles, onWithoutFiles } = control;
   const bar = React.useRef<HTMLElement>(null);
   const width = useWidth(bar);
   const mainButton = React.useRef<HTMLButtonElement>(null);
@@ -326,7 +343,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
         Without {missing.length === 1 ? "it" : "them"}
       </button>}
       {!busy && !missing && (rest.length > 0 || (main && onConnect)) && <PlanList label="More ways to continue" rows={rest} onPick={onContinue}
-        onConnect={onConnect} along={goes} side="top" after={mainButton}
+        onConnect={onConnect} onOpen={onOpen} along={goes} main={main} about={about} side="top" after={mainButton}
         trigger={<button type="button" className={cn("ctw-more", press)} aria-label="More ways to continue"><ChevronDown aria-hidden /></button>} />}
     </div>
     {goes && <Along id={goesId} labels={goes} />}

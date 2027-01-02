@@ -1,6 +1,6 @@
 ## Unreleased
 
-- `ContinueWith` wraps a message box. When a plan is used up or stops, it stands on that box in one outline and continues the conversation with another plan, key or balance. It names the company that receives the conversation and says whether a plan, a key or the balance pays, and does nothing until it is pressed. Before the press it also names files that would stay behind in the computer (`leaves`), what goes to the company (`along`), and "Only this question" or "Also later messages" on a row with `once` or `stays`. A row with `listOnly` never becomes a small button beside the main one.
+- `ContinueWith` wraps a message box. When a plan is used up or stops, it stands on that box in one outline and continues the conversation with another plan, key or balance. It names the company that receives the conversation and says whether a plan, a key or the balance pays, and does nothing until it is pressed. Before the press it also names files that would stay behind in the computer (`leaves`), what goes to the company (`along`), and "Only this question" or "Also later messages" on a row with `once` or `stays`. A row with `listOnly` never becomes a small button beside the main one. With `onOpen`, a plan at its limit opens its connection from the list.
 - `ContinueMenu` forks or continues a conversation from one message. `ContinuedLine` marks where another plan took over, and opens to what came along.
 
 ## 13.0.11

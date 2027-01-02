@@ -149,7 +149,10 @@ for (const theme of ['light', 'dark']) {
         await bar.getByRole('button', { name: 'More ways to continue' }).click()
         const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
         await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('3 files stay behind')
-        await expect(list.filter({ hasText: 'MiniMax' })).not.toContainText('behind')
+        // A row says it only where it differs from the button, whose line a phone's list has at its head.
+        await expect(list.filter({ hasText: 'MiniMax' })).toContainText('No file stays behind')
+        await expect(list.filter({ hasText: 'Mistral' })).not.toContainText('behind')
+        if (size === 'mobile') await expect(page.getByRole('dialog')).toHaveAccessibleDescription(/^tide-clock-.*\.pdf stays behind$/)
         await page.screenshot({ path: info.outputPath(`leaves-list-${theme}-${size}.png`) })
 
         // Money is shown before it is used.
@@ -207,10 +210,17 @@ for (const theme of ['light', 'dark']) {
         if (size === 'mobile') {
           await whole(line, list)
           expect((await box(line)).bottom).toBeLessThanOrEqual((await box(rows.first())).top + 1)
-          await expect(list).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv$/)
         }
+        await expect(list).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
         for (const words of ['DeepSeek through Example Router · Balance', '$184', 'Only this question']) await whole(row.getByText(words, { exact: true }), row)
         await page.screenshot({ path: info.outputPath(`along-list-${theme}-${size}.png`) })
+        // A plan at its limit opens its connection, and continues nothing.
+        const used = rows.filter({ hasText: 'GLM' })
+        await expect(used).toContainText('Open connection')
+        await used.click()
+        await expect(list).toHaveCount(0)
+        await expect(page.locator('[data-presses]')).toHaveAttribute('data-opened', 'glm')
+        await expect(page.locator('[data-presses]')).toHaveAttribute('data-presses', '0')
       })
 
       test('forks from a message, and fits a narrow column and a card', async ({ page, baseURL }) => {

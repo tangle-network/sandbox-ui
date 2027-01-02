@@ -3,7 +3,7 @@
  * outline and the focus glow with the composer's own tokens, and the composer inside gives up its own.
  */
 .ctw {
-  --ctw-bar: color-mix(in srgb, var(--chat-control-hover) 62%, var(--chat-field));
+  --ctw-bar: var(--chat-field);
   width: 100%;
   max-width: var(--composer-max-width, 760px);
   min-width: 0;
@@ -28,6 +28,10 @@
   max-width: none;
   border-color: transparent;
   box-shadow: none;
+}
+/* One surface, with a thin line where the message box begins. */
+.ctw[data-open] > .ctw-box {
+  border-top: 1px solid hsl(var(--border));
 }
 
 :is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-verb, .ctw-line, .ctw-receipt) {
@@ -345,8 +349,11 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   grid-column: -2;
   padding: 0 12px 2px;
 }
-.ctw-sheet > .ctw-along {
+.ctw-sheet > :is(.ctw-along, .ctw-leaves) {
   padding: 8px 10px;
+}
+.ctw-sheet > .ctw-along + .ctw-leaves {
+  padding-top: 0;
 }
 /* A label stays in one piece and takes its dot with it. Only one longer than the line breaks. */
 .ctw-along {
@@ -440,11 +447,21 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 .ctw-row[aria-disabled="true"] {
   cursor: default;
 }
-.ctw-row[aria-disabled="true"] .ctw-plate {
+.ctw-row[data-used] .ctw-plate {
   opacity: 0.55;
 }
-.ctw-row[aria-disabled="true"] .ctw-who > b {
+.ctw-row[data-used] .ctw-who > b {
   color: var(--chat-muted);
+}
+.ctw-used {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  margin-inline-start: auto;
+  font-weight: 500;
+}
+.ctw-used > .ctw-state {
+  font-weight: 400;
 }
 .ctw-connect {
   position: relative;

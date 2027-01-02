@@ -158,7 +158,7 @@ function ContinueBar({ control }: { control: ContinueControl }) {
 
   return <section className="ctw-bar" aria-label="Continue" aria-busy={busy ? true : undefined}>
     {missing ? <p className="ctw-why"><span className="ctw-mark" aria-hidden><FileIcon /></span><span>{missing.length === 1 ? missing[0] : `${missing.length} files`} can’t go along</span></p>
-      : stopped && <p className="ctw-why"><Mark mark={stopped.mark} /><span>{why(stopped)}</span></p>}
+      : stopped && <p className="ctw-why" data-stopped><Mark mark={stopped.mark} /><span>{why(stopped)}</span></p>}
     <div className="ctw-do" data-split={more || undefined}>
       {missing ? <>
         {onAddFiles && <button ref={mainButton} type="button" className={cn("ctw-main ctw-press", focusRing)} onClick={onAddFiles}><b>Add {them} again</b></button>}

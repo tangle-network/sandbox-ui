@@ -62,15 +62,16 @@
   transform: scale(0.985);
 }
 
-/* One line: what stopped at the left, the one thing to press at the right. Where both don't fit, the button takes the
-   width and the words stand over it: the words take all free space only while they share the line. */
+/* One line: what stopped at the left, the one thing to press at the right, as wide as its words. Where it gets narrow,
+   the words at the left give way to the logo, and only then the line. */
 .ctw-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 8px;
   min-width: 0;
   padding: 8px 8px 0;
+  container-type: inline-size;
   animation: ctw-in var(--motion-surface);
 }
 .ctw[data-alone] > .ctw-bar {
@@ -84,18 +85,37 @@
 }
 /* As far in as the words in the message box. */
 .ctw-bar > .ctw-why {
-  flex: 9999 1 auto;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0 6px;
   min-width: 0;
-  padding-inline: 12px;
+  padding-inline-start: 12px;
   color: var(--chat-muted);
   font-size: 14px;
 }
 .ctw-why > span:last-child {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* As wide as the logo at least. Words without room beside it wrap out of sight, and are still read out. */
+.ctw-bar > .ctw-why[data-stopped] {
+  flex-basis: 32px;
+  position: relative;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ctw-why[data-stopped] > .ctw-mark {
+  height: 20px;
+}
+/* In a narrow place every plan looks the same: the logo beside the button, and the words only with a line of their own. */
+@container (max-width: 480px) {
+  .ctw-why[data-stopped] > span:last-child {
+    flex: 0 0 220px;
+  }
 }
 .ctw-mark {
   display: grid;
@@ -104,7 +124,9 @@
   width: 20px;
 }
 .ctw-do {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -115,10 +137,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   min-height: 36px;
-  padding: 6px 14px 6px 8px;
+  padding: 6px 12px 6px 8px;
   border-radius: 18px;
   background: var(--chat-ink);
   color: var(--chat-field);

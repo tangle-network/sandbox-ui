@@ -43,9 +43,14 @@ for (const theme of ['light', 'dark']) {
         expect(Math.abs(left.right - right.left)).toBeLessThanOrEqual(0.5)
         expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(0.5)
         for (const one of [left, right]) for (const side of [one.width, one.height]) expect(side).toBeGreaterThanOrEqual(phone ? 44 : 36)
-        // One line high where there is room. On a phone the button takes the width.
-        if (phone) expect(right.right - left.left).toBeGreaterThan(bar.width - 20)
-        else expect(bar.height).toBeLessThanOrEqual(46)
+        // One line high, on a phone too, with the button at the right and what stopped beside it.
+        expect(bar.height).toBeLessThanOrEqual(phone ? 54 : 46)
+        expect(Math.abs(bar.right - right.right)).toBeLessThanOrEqual(9)
+        // There only its logo is seen, the words are still read out.
+        const [why, said] = await Promise.all([control.locator('.ctw-why'), control.getByText('GLM is at its limit', { exact: true })].map(box))
+        if (phone) expect(said.top).toBeGreaterThanOrEqual(why.bottom)
+        else expect(said.top).toBeLessThan(why.bottom - 10)
+        expect(why.right).toBeLessThanOrEqual(left.left - 7)
 
         // What stopped begins where the words in the message box begin.
         const words = await message.evaluate((node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft))
@@ -165,13 +170,20 @@ for (const theme of ['light', 'dark']) {
           await openStory(page, id(name), theme, viewport, baseURL)
           expect(await whole(parts(page).control.locator('.ctw-main'))).toBe(true)
         }
-        // The widest button on a small phone: one line, whole, with its arrow.
+        // The widest button: one line, whole, with its arrow. On a small phone what stopped goes over it, with a gap.
         await openStory(page, id('the-longest-name'), theme, { width: 360, height: 740 }, baseURL)
         const { control, more } = parts(page)
         const main = control.getByRole('button', { name: 'Continue with ChatGPT · $3', exact: true })
         expect(await whole(main)).toBe(true)
         expect((await box(main)).height).toBeLessThanOrEqual(46)
         expect((await box(more)).right).toBeLessThanOrEqual((await box(control)).right)
+        expect((await box(main)).top - (await box(control.locator('.ctw-why'))).bottom).toBeGreaterThanOrEqual(7)
+        expect((await box(control.getByText('GLM is at its limit', { exact: true }))).top).toBeLessThan((await box(main)).top - 20)
+        // From 390 px on its logo is beside it.
+        await page.setViewportSize({ width: 390, height: 740 })
+        const mark = await box(control.locator('.ctw-mark').first())
+        expect(mark.right).toBeLessThan((await box(main)).left)
+        expect(mark.bottom).toBeGreaterThan((await box(main)).top)
       })
     })
   }

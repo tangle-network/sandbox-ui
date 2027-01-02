@@ -149,7 +149,10 @@ for (const theme of ['light', 'dark']) {
         await bar.getByRole('button', { name: 'More ways to continue' }).click()
         const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
         await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('3 files stay behind')
-        await expect(list.filter({ hasText: 'MiniMax' })).not.toContainText('behind')
+        // A row says it only where it differs from the button, whose line a phone's list has at its head.
+        await expect(list.filter({ hasText: 'MiniMax' })).toContainText('No file stays behind')
+        await expect(list.filter({ hasText: 'Mistral' })).not.toContainText('behind')
+        if (size === 'mobile') await expect(page.getByRole('dialog')).toHaveAccessibleDescription(/^tide-clock-.*\.pdf stays behind$/)
         await page.screenshot({ path: info.outputPath(`leaves-list-${theme}-${size}.png`) })
 
         // Money is shown before it is used.
@@ -160,6 +163,64 @@ for (const theme of ['light', 'dark']) {
         const control = page.getByRole('region', { name: 'Continue' })
         await expect(control.getByRole('button', { name: 'Connect a plan' })).toBeVisible()
         await expect(control.getByRole('button', { name: /^Continue with/ })).toHaveCount(0)
+      })
+
+      test('says what goes along, to whom, and what a press pays for', async ({ page, baseURL }, info) => {
+        // Every word is inside the page, its own line and the button around it. `hidden` cuts without a scrollbar.
+        const whole = async (words, around) => {
+          const [inner, outer] = [await box(words), await box(around)]
+          expect(inner.left).toBeGreaterThanOrEqual(outer.left - 1)
+          expect(inner.right).toBeLessThanOrEqual(outer.right + 1)
+          expect(inner.bottom).toBeLessThanOrEqual(outer.bottom + 1)
+          expect(await words.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 || getComputedStyle(node).display === 'inline')).toBe(true)
+        }
+        await openStory(page, id('only-this-question'), theme, viewport, baseURL)
+        const bar = page.getByRole('region', { name: 'Continue' })
+        const main = bar.getByRole('button', { name: 'Continue with DeepSeek DeepSeek through Example Router Balance $184 Only this question' })
+        for (const words of ['DeepSeek through Example Router', '$184', 'Only this question']) await whole(main.getByText(words, { exact: true }), main.locator('small'))
+        await whole(main.locator('small'), main)
+        await expect(main).toHaveAccessibleDescription('Goes along: 4 messages · The stopped answer · 3 steps · 3 results · tides.csv')
+        await expect(page.getByRole('status')).toContainText('DeepSeek through Example Router, Balance $184? Only this question. Goes along: 4 messages, The stopped answer')
+        for (const words of ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv']) await whole(bar.getByText(words, { exact: true }), bar)
+        await page.screenshot({ path: info.outputPath(`once-${theme}-${size}.png`) })
+
+        await openStory(page, id('also-later-messages'), theme, viewport, baseURL)
+        const key = bar.getByRole('button', { name: /^Continue with Mistral Mistral AI through Example Router · Key .*Also later messages$/ })
+        for (const words of ['Mistral AI through Example Router · Key', 'Also later messages']) await whole(key.getByText(words, { exact: true }), key.locator('small'))
+        await whole(key.locator('small'), key)
+        await expect(page.getByRole('status')).toContainText('Mistral AI through Example Router, Key? Also later messages. Goes along:')
+        await page.screenshot({ path: info.outputPath(`stays-${theme}-${size}.png`) })
+
+        await openStory(page, id('says-what-goes-along'), theme, viewport, baseURL)
+        const plan = bar.getByRole('button', { name: /^Continue with Kimi Code Moonshot through Example Router · Plan/ })
+        await whole(plan.getByText('Moonshot through Example Router · Plan', { exact: true }), plan.locator('small'))
+        await expect(plan).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
+        // A small button shows the name only, so a plan that goes through somebody else stands in the list.
+        await expect(bar.getByRole('button', { name: 'Continue with Mistral' })).toHaveCount(0)
+        await page.screenshot({ path: info.outputPath(`along-${theme}-${size}.png`) })
+        await bar.getByRole('button', { name: 'More ways to continue' }).click()
+        const list = page.getByRole(size === 'mobile' ? 'dialog' : 'menu')
+        const rows = list.getByRole(size === 'mobile' ? 'button' : 'menuitem')
+        const row = rows.filter({ hasText: 'DeepSeek' })
+        const keyRow = rows.filter({ hasText: 'Mistral' })
+        for (const words of ['Mistral AI through Example Router · Key', 'Also later messages']) await whole(keyRow.getByText(words, { exact: true }), keyRow)
+        // The sheet covers the line under the button, so it has the line itself. Beside a menu that line stays in view.
+        const line = list.getByText('Goes along:')
+        await expect(line).toHaveCount(size === 'mobile' ? 1 : 0)
+        if (size === 'mobile') {
+          await whole(line, list)
+          expect((await box(line)).bottom).toBeLessThanOrEqual((await box(rows.first())).top + 1)
+        }
+        await expect(list).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
+        for (const words of ['DeepSeek through Example Router · Balance', '$184', 'Only this question']) await whole(row.getByText(words, { exact: true }), row)
+        await page.screenshot({ path: info.outputPath(`along-list-${theme}-${size}.png`) })
+        // A plan at its limit opens its connection, and continues nothing.
+        const used = rows.filter({ hasText: 'GLM' })
+        await expect(used).toContainText('Open connection')
+        await used.click()
+        await expect(list).toHaveCount(0)
+        await expect(page.locator('[data-presses]')).toHaveAttribute('data-opened', 'glm')
+        await expect(page.locator('[data-presses]')).toHaveAttribute('data-presses', '0')
       })
 
       test('forks from a message, and fits a narrow column and a card', async ({ page, baseURL }) => {

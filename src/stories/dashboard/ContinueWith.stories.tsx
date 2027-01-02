@@ -28,11 +28,20 @@ interface DemoProps {
   leaves?: Record<string, string[]>
   /** The only row that isn't at its limit, or none. */
   left?: string
+  /** Who receives the conversation, where it isn't the plan's own company. */
+  through?: Record<string, string>
+  /** The balance row says "Only this question". */
+  once?: boolean
+  /** The key's row says "Also later messages". */
+  stays?: boolean
+  along?: string[]
+  /** A plan at its limit opens its connection. */
+  opens?: boolean
   width?: number
 }
 
 /** A chat that goes on by itself once a plan was pressed: about half a second of waiting, then the first words. */
-function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: DemoProps) {
+function Demo({ fails = [], files: missing, leaves = {}, left, through = {}, once, stays, along, opens, width = 720 }: DemoProps) {
   const [order, setOrder] = React.useState<ContinueRow[]>(() => left === undefined ? rows
     : [...rows.filter((row) => row.id === left), ...rows.filter((row) => row.id !== left).map((row) => ({ ...row, state: { is: 'limit' as const } }))])
   const [stopped, setStopped] = React.useState<ContinueControl['stopped']>({ mark: 'zai', name: 'GLM', because: 'limit', until: '2026-09-23T16:00:00Z' })
@@ -40,6 +49,7 @@ function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: De
   const [busy, setBusy] = React.useState<string>()
   const [answer, setAnswer] = React.useState<ContinueRow>()
   const [presses, setPresses] = React.useState(0)
+  const [opened, setOpened] = React.useState<string>()
   const [draft, setDraft] = React.useState('')
   const conversation = React.useRef<HTMLDivElement>(null)
 
@@ -58,7 +68,7 @@ function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: De
   }, [busy])
 
   return (
-    <div className="mx-auto flex h-[560px] flex-col font-sans text-[16px] leading-6 text-foreground" style={{ maxWidth: width }} data-presses={presses}>
+    <div className="mx-auto flex h-[560px] flex-col font-sans text-[16px] leading-6 text-foreground" style={{ maxWidth: width }} data-presses={presses} data-opened={opened}>
       <div ref={conversation} data-testid="conversation" className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
         <div className="grid min-h-[900px] content-end gap-6">
           <p className="ml-auto max-w-[80%] rounded-2xl bg-secondary px-4 py-2">Make the tide clock stop at low water.</p>
@@ -68,9 +78,11 @@ function Demo({ fails = [], files: missing, leaves = {}, left, width = 720 }: De
         </div>
       </div>
       <ContinueWith control={answer ? null : {
-        rows: order.map((row) => ({ ...row, leaves: leaves[row.id] })), stopped, files, busy,
+        rows: order.map((row) => ({ ...row, company: through[row.id] ?? row.company, listOnly: row.id in through, once: once && row.pays === 'balance', stays: stays && row.pays === 'key', leaves: leaves[row.id] })),
+        stopped, files, along, busy,
         onContinue: (id) => { setPresses((count) => count + 1); setBusy(id) },
         onConnect: () => {},
+        onOpen: opens ? setOpened : undefined,
         onAddFiles: () => setFiles(undefined),
         onWithoutFiles: () => setFiles(undefined),
       }}>
@@ -98,6 +110,26 @@ export const LeavesFilesBehind: Story = {
   args: { leaves: { kimi: ['tide-clock-drawings-second-version-with-measurements.pdf'], mistral: ['tide-clock-drawings-second-version-with-measurements.pdf'], deepseek: ['plan.pdf', 'bell.wav', 'tides.csv'] } },
 }
 export const OnlyTheBalance: Story = { args: { left: 'deepseek' } }
+/** What goes along, and "Only this question" beside the amount, with a long company name. */
+export const OnlyThisQuestion: Story = {
+  args: {
+    left: 'deepseek', once: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    through: { deepseek: 'DeepSeek through Example Router', glm: 'Z.ai through Example Router' },
+  },
+}
+export const AlsoLaterMessages: Story = {
+  args: {
+    left: 'mistral', stays: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    through: { mistral: 'Mistral AI through Example Router' },
+  },
+}
+export const SaysWhatGoesAlong: Story = {
+  args: {
+    once: true, stays: true, opens: true, along: ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv'],
+    through: { kimi: 'Moonshot through Example Router', mistral: 'Mistral AI through Example Router', deepseek: 'DeepSeek through Example Router' },
+    leaves: { kimi: ['bell.wav'], mistral: ['bell.wav'] },
+  },
+}
 export const NothingLeft: Story = { args: { left: 'none' } }
 /** A conversation beside other panes. */
 export const NarrowColumn: Story = { args: { width: 340 } }

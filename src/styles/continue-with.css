@@ -3,7 +3,7 @@
  * outline and the focus glow with the composer's own tokens, and the composer inside gives up its own.
  */
 .ctw {
-  --ctw-bar: color-mix(in srgb, var(--chat-control-hover) 62%, var(--chat-field));
+  --ctw-bar: var(--chat-field);
   width: 100%;
   max-width: var(--composer-max-width, 760px);
   min-width: 0;
@@ -28,6 +28,10 @@
   max-width: none;
   border-color: transparent;
   box-shadow: none;
+}
+/* One surface, with a thin line where the message box begins. */
+.ctw[data-open] > .ctw-box {
+  border-top: 1px solid hsl(var(--border));
 }
 
 :is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-verb, .ctw-line, .ctw-receipt) {
@@ -158,21 +162,39 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
   color: var(--chat-muted);
   font-size: 15px;
 }
+/* Who receives the conversation and who pays is never cut. A long company takes a second line. */
+.ctw-row .ctw-who > small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ctw-row .ctw-who > .ctw-for {
+  color: inherit;
+}
 .ctw-main .ctw-who > b {
   font-weight: 600;
 }
-/* A state that doesn't fit beside the company leaves as a whole, not cut in two. */
+/* A time that doesn't fit beside the company leaves as a whole: it gives its own line no height. Money takes a line. */
 .ctw-main:not(.ctw-still) .ctw-who > small {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0 8px;
-  height: 20px;
   color: color-mix(in srgb, var(--chat-page) 74%, var(--chat-ink));
 }
 .ctw-main .ctw-who > small > span:first-child:not(.ctw-state) {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ctw-main .ctw-who > small:not(:has(.ctw-for)) > .ctw-state:not([data-is="money"]) {
+  height: 20px;
+  margin-bottom: -20px;
+}
+.ctw-for {
+  white-space: nowrap;
+}
+.ctw-main .ctw-for {
+  color: var(--chat-page);
 }
 .ctw-state {
   display: inline-flex;
@@ -188,7 +210,7 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 .ctw-row .ctw-state {
   margin-inline-start: auto;
 }
-.ctw-row .ctw-state:not([data-is]) {
+.ctw-row .ctw-state:is(:not([data-is]), [data-is="money"]) {
   color: var(--chat-muted);
 }
 .ctw-row .ctw-state b {
@@ -323,9 +345,25 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 .ctw-leaves > span {
   flex: none;
 }
-.ctw-bar > .ctw-leaves {
+.ctw-bar > :is(.ctw-leaves, .ctw-along) {
   grid-column: -2;
   padding: 0 12px 2px;
+}
+.ctw-sheet > :is(.ctw-along, .ctw-leaves) {
+  padding: 8px 10px;
+}
+.ctw-sheet > .ctw-along + .ctw-leaves {
+  padding-top: 0;
+}
+/* A label stays in one piece and takes its dot with it. Only one longer than the line breaks. */
+.ctw-along {
+  min-width: 0;
+  color: var(--chat-muted);
+}
+.ctw-along > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 /* A line of its own under the name, as wide as the row. */
 .ctw-row > .ctw-leaves {
@@ -409,11 +447,21 @@ button.ctw-main:hover:not([aria-disabled="true"]) {
 .ctw-row[aria-disabled="true"] {
   cursor: default;
 }
-.ctw-row[aria-disabled="true"] .ctw-plate {
+.ctw-row[data-used] .ctw-plate {
   opacity: 0.55;
 }
-.ctw-row[aria-disabled="true"] .ctw-who > b {
+.ctw-row[data-used] .ctw-who > b {
   color: var(--chat-muted);
+}
+.ctw-used {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  margin-inline-start: auto;
+  font-weight: 500;
+}
+.ctw-used > .ctw-state {
+  font-weight: 400;
 }
 .ctw-connect {
   position: relative;

@@ -55,6 +55,10 @@ export interface SendMessageOptions {
   /** The id of the question this message answers, once the turn that asked it is over. The sidecar takes one
    *  answer to a question and refuses a later one. */
   answers?: string;
+  /** Reuse this ID in the same chat only for the same request. A lost reply leaves delivery uncertain. */
+  turnId?: string;
+  /** Stop waiting for the HTTP reply. The server may already have accepted the turn. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -989,10 +993,13 @@ export function useSessionStream({
     try {
       const url = `${apiUrl}/agents/sessions/${encodeURIComponent(sessionId)}/messages`;
       const response = await fetchJson<{
-        info?: { id?: string };
+        info?: { id?: string; role?: string; timestamp?: string };
         userMessageId?: string;
+        processing?: boolean;
+        parts?: unknown[];
       }>(url, token, {
         method: 'POST',
+        ...(options?.signal ? { signal: options.signal } : {}),
         body: JSON.stringify({
           // The sidecar base64-decodes every text part at the route boundary;
           // a raw-UTF-8 part is rejected 400 (or mis-decoded). See wire-encoding.ts.
@@ -1006,8 +1013,21 @@ export function useSessionStream({
           ...(options?.harnessMode ? { harnessMode: options.harnessMode } : {}),
           ...(options?.interactions ? { interactions: options.interactions } : {}),
           ...(options?.answers ? { answers: options.answers } : {}),
+          ...(options?.turnId !== undefined ? { turnId: options.turnId } : {}),
         }),
       });
+      // The sender needs an admission even after changing chats. A successful
+      // HTTP status alone cannot tell a caller whether to retire its draft.
+      if (options?.turnId !== undefined && (
+        response?.processing !== true
+        || response.info?.role !== 'assistant'
+        || typeof response.info.id !== 'string' || !response.info.id
+        || typeof response.info.timestamp !== 'string'
+        || typeof response.userMessageId !== 'string' || !response.userMessageId
+        || !Array.isArray(response.parts) || response.parts.length !== 0
+      )) {
+        throw new SessionStreamError('ADMISSION_UNCONFIRMED', 'The sandbox did not confirm delivery.');
+      }
       if (epoch !== sessionEpoch.current) return;
       if (response.userMessageId) {
         const pending = pendingEchoesRef.current.get(echoId);
@@ -1023,8 +1043,8 @@ export function useSessionStream({
       }
     } catch (err) {
       if (epoch !== sessionEpoch.current) throw err;
-      // The turn was never admitted, so no backend copy will arrive to replace
-      // the echo: drop it instead of leaving a message the session never saw.
+      // Retire the local echo. If the server accepted the turn before the
+      // reply was lost, the stream or history can still supply its copy.
       pendingEchoesRef.current.delete(echoId);
       setMessages((prev) => prev.filter((message) => message.id !== echoId));
       setPartsState((prev) => {

@@ -68,7 +68,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 6px 12px;
   min-width: 0;
   padding: 8px 8px 0;
   animation: ctw-in var(--motion-surface);
@@ -82,7 +82,8 @@
     transform: translateY(6px);
   }
 }
-.ctw-why {
+/* As far in as the words in the message box. */
+.ctw-bar > .ctw-why {
   flex: 9999 1 auto;
   display: flex;
   align-items: center;
@@ -198,7 +199,7 @@
 :is(.ctw-without, .ctw-verb, .ctw-chip):active {
   background: var(--state-pressed);
 }
-.ctw-behind {
+.ctw-bar > .ctw-behind {
   flex: 0 0 100%;
   display: flex;
   gap: 4px;

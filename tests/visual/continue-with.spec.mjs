@@ -47,6 +47,10 @@ for (const theme of ['light', 'dark']) {
         if (phone) expect(right.right - left.left).toBeGreaterThan(bar.width - 20)
         else expect(bar.height).toBeLessThanOrEqual(46)
 
+        // What stopped begins where the words in the message box begin.
+        const words = await message.evaluate((node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft))
+        expect(Math.abs((await box(control.locator('.ctw-mark').first())).left - words)).toBeLessThanOrEqual(4)
+
         // It stays when somebody reads back.
         await page.getByTestId('conversation').evaluate((node) => { node.scrollTop = 0 })
         expect((await box(control)).top).toBe(bar.top)

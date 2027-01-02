@@ -84,9 +84,9 @@ const staying = (files: readonly string[]) => files.length === 1 ? [files[0], "s
 /** A layout effect, without React 18's warning on a server. */
 const useBeforePaint = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 
-/** Gemini answers here as a model, so it has its star and not the mark of its command line tool. */
+/** A row names who answers, not a tool: Gemini has its star here, and Kimi its globe without the dark tile. */
 const Mark = ({ mark }: { mark: string }) => <span className="ctw-mark" aria-hidden>
-  {mark === "gemini" && SharedProductMark ? <SharedProductMark name="gemini" size={18} decorative /> : <HarnessLogo type={mark} size={18} />}
+  {mark === "gemini" && SharedProductMark ? <SharedProductMark name="gemini" size={18} decorative /> : <HarnessLogo type={mark === "kimi-code" ? "kimi" : mark} size={18} />}
 </span>;
 const Words = ({ row }: { row: ContinueRow }) => <>{row.name}{row.detail && <small> · {row.detail}</small>}</>;
 

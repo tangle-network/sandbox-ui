@@ -1,0 +1,536 @@
+/*
+ * ContinueWith, ContinueMenu and ContinuedLine. The control and the message box are one shape: the wrapper draws the
+ * outline and the focus glow with the composer's own tokens, and the composer inside gives up its own.
+ */
+.ctw {
+  --ctw-bar: color-mix(in srgb, var(--chat-control-hover) 62%, var(--chat-field));
+  width: 100%;
+  max-width: var(--composer-max-width, 760px);
+  min-width: 0;
+  margin-inline: auto;
+}
+.ctw[data-open]:not([data-alone]) {
+  border: 1.5px solid transparent;
+  border-radius: calc(var(--radius-composer, 26px) + 1.5px);
+  background:
+    linear-gradient(var(--ctw-bar), var(--ctw-bar)) padding-box,
+    var(--composer-rest-ring) border-box;
+}
+.ctw[data-open]:not([data-alone]):has(.ctw-box :is(textarea, [contenteditable]):focus) {
+  background:
+    linear-gradient(var(--ctw-bar), var(--ctw-bar)) padding-box,
+    var(--composer-ring) border-box;
+  box-shadow: var(--composer-focus-shadow);
+}
+.ctw[data-open] > .ctw-box .tc-composer {
+  --composer-rest-ring: linear-gradient(transparent, transparent);
+  --composer-ring: var(--composer-rest-ring);
+  max-width: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-verb, .ctw-line, .ctw-receipt) {
+  color: var(--chat-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-verb, .ctw-line) svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+:is(.ctw-bar, .ctw-line, .ctw-sheet) :is(p, ul, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-line, .ctw-receipt) :is(b, strong, em) {
+  font-style: normal;
+  font-weight: 500;
+}
+.ctw-press {
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--motion-control), transform var(--motion-control);
+}
+.ctw-press:active:not([aria-disabled="true"]) {
+  transform: scale(0.985);
+}
+
+.ctw-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  animation: ctw-in var(--motion-surface);
+}
+@keyframes ctw-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.ctw-bar[data-wide]:has(> .ctw-stopped) {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.ctw-stopped {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 8px 0;
+}
+.ctw-stopped > span {
+  display: grid;
+  flex: none;
+}
+.ctw-stopped p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ctw-bar[data-wide] .ctw-stopped {
+  padding: 0 0 0 8px;
+}
+.ctw-bar[data-wide] .ctw-stopped p {
+  display: grid;
+  max-width: 220px;
+}
+.ctw-stopped em,
+.ctw-state[data-is="limit"] {
+  /* A dark theme's danger text is close to white, and a limit has to read as red. */
+  color: oklch(from hsl(var(--destructive)) clamp(0, l, 0.76) max(c, 0.12) h);
+}
+.ctw-stopped time {
+  color: var(--chat-muted);
+}
+
+.ctw-picks {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.ctw-main {
+  container: ctw-main / inline-size;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 20px;
+  background: var(--chat-ink);
+  color: var(--chat-page);
+  text-align: start;
+}
+button.ctw-main:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--chat-ink) 88%, var(--composer-ring-b));
+}
+.ctw-main[aria-disabled="true"] {
+  cursor: default;
+}
+.ctw-main.ctw-still {
+  background: none;
+  color: inherit;
+}
+.ctw-who {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+:is(.ctw-who > b, .ctw-who > small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctw-who > small {
+  color: var(--chat-muted);
+  font-size: 15px;
+}
+.ctw-main .ctw-who > b {
+  font-weight: 600;
+}
+/* A state that doesn't fit beside the company leaves as a whole, not cut in two. */
+.ctw-main:not(.ctw-still) .ctw-who > small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  height: 20px;
+  color: color-mix(in srgb, var(--chat-page) 74%, var(--chat-ink));
+}
+.ctw-main .ctw-who > small > span:first-child:not(.ctw-state) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctw-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet) .ctw-state svg {
+  width: 16px;
+  height: 16px;
+}
+.ctw-row .ctw-state {
+  margin-inline-start: auto;
+}
+.ctw-row .ctw-state:not([data-is]) {
+  color: var(--chat-muted);
+}
+.ctw-row .ctw-state b {
+  color: var(--chat-ink);
+}
+.ctw-row .ctw-state[data-is="answered"] svg {
+  color: var(--chat-complete);
+}
+/* On the inverse button the theme's green alone is too close to the fill. */
+.ctw-main .ctw-state[data-is="answered"] svg {
+  color: color-mix(in srgb, var(--chat-complete) 55%, currentColor);
+}
+
+/* The plate stays light in both themes, and the logo on it takes its light form. */
+.ctw-plate {
+  color-scheme: light;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: #fff;
+  color: #15161a;
+  box-shadow: 0 0 0 1px rgb(20 20 50 / 0.08);
+  overflow: hidden;
+}
+.ctw-plate > span {
+  display: grid;
+}
+/* An app icon brings its own plate and fills this one. */
+.ctw-plate > span:has(img[style*="border-radius"]) {
+  scale: 1.68;
+}
+.ctw-row .ctw-plate {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.ctw-next .ctw-plate {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.ctw-row .ctw-plate > span:has(img[style*="border-radius"]) {
+  scale: 1.52;
+}
+.ctw-next .ctw-plate > span {
+  scale: 0.75;
+}
+.ctw-next .ctw-plate > span:has(img[style*="border-radius"]) {
+  scale: 1.18;
+}
+
+.ctw-next,
+.ctw-more {
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  min-height: 56px;
+  border-radius: 18px;
+  background: transparent;
+  color: inherit;
+}
+.ctw-next {
+  gap: 3px;
+  min-width: 64px;
+  max-width: 120px;
+  padding: 0 9px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.ctw-next > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctw-next small {
+  color: var(--chat-muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+.ctw-without {
+  padding: 0 14px;
+}
+.ctw-more {
+  width: 44px;
+  color: var(--chat-muted);
+}
+.ctw-more svg {
+  transition: transform var(--motion-control);
+}
+.ctw-more[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+:is(.ctw-next, .ctw-more, .ctw-verb, .ctw-chip):hover,
+:is(.ctw-more, .ctw-verb, .ctw-chip)[data-state="open"] {
+  background: var(--state-hover);
+}
+:is(.ctw-next, .ctw-more, .ctw-verb, .ctw-chip):active {
+  background: var(--state-pressed);
+}
+/* The arrow leaves before the words do. */
+@container ctw-main (max-width: 310px) {
+  .ctw-go {
+    display: none;
+  }
+}
+
+.ctw-leaves {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--chat-muted);
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet) .ctw-leaves svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.ctw-leaves > bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctw-leaves > span {
+  flex: none;
+}
+.ctw-bar > .ctw-leaves {
+  grid-column: -2;
+  padding: 0 12px 2px;
+}
+/* A line of its own under the name, as wide as the row. */
+.ctw-row > .ctw-leaves {
+  flex: 0 0 100%;
+  padding-inline-start: 48px;
+}
+
+.ctw-dots {
+  display: flex;
+  gap: 4px;
+  padding-inline-end: 4px;
+}
+.ctw-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: ctw-dot 1.1s infinite ease-in-out;
+}
+.ctw-dots i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.ctw-dots i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@keyframes ctw-dot {
+  0%,
+  70%,
+  100% {
+    opacity: 0.25;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+.ctw-menu {
+  width: 320px;
+}
+.ctw-sheet {
+  gap: 0;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--chat-popover);
+}
+.ctw-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--chat-muted);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.ctw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+.ctw-sheet .ctw-row {
+  min-height: 56px;
+}
+.ctw-menu .ctw-row:is(:hover, [data-highlighted]) {
+  background: var(--chat-menu-hover);
+}
+.ctw-sheet .ctw-row:not([aria-disabled="true"]):active {
+  background: var(--state-pressed);
+}
+.ctw-row[aria-disabled="true"] {
+  cursor: default;
+}
+.ctw-row[aria-disabled="true"] .ctw-plate {
+  opacity: 0.55;
+}
+.ctw-row[aria-disabled="true"] .ctw-who > b {
+  color: var(--chat-muted);
+}
+.ctw-connect {
+  position: relative;
+  margin-top: 9px;
+  color: var(--chat-muted);
+}
+.ctw-connect::before {
+  content: "";
+  position: absolute;
+  inset: -5px 12px auto;
+  height: 1px;
+  background: hsl(var(--border));
+}
+:is(.ctw-menu .ctw-connect:first-child, .ctw-sheet li:first-child > .ctw-connect)::before {
+  display: none;
+}
+.ctw-plus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+}
+
+.ctw-verb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 500;
+}
+.ctw-verb:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.ctw-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ctw-line::before,
+.ctw-line::after {
+  content: "";
+  flex: 1;
+  min-width: 14px;
+  height: 1px;
+  background: hsl(var(--border));
+}
+.ctw-sides {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.ctw-sides > span:not(.sr-only) {
+  display: grid;
+}
+:is(.ctw-sides, .ctw-chip) > svg {
+  color: var(--chat-muted);
+}
+.ctw-line svg {
+  width: 16px;
+  height: 16px;
+}
+.ctw-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: transparent;
+  text-align: start;
+}
+.ctw-receipt {
+  width: 280px;
+  padding: 8px 16px;
+}
+.ctw-receipt dl {
+  display: grid;
+  margin: 0;
+}
+.ctw-receipt dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 7px 0;
+}
+.ctw-receipt dd {
+  margin: 0;
+}
+.ctw-receipt dd[data-short] {
+  font-weight: 600;
+}
+.ctw-receipt .ctw-why {
+  flex-basis: 100%;
+  color: var(--chat-muted);
+}
+
+@media (pointer: coarse) {
+  .ctw-verb,
+  .ctw-chip {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctw-bar,
+  .ctw-dots i {
+    animation: none;
+  }
+  .ctw-press,
+  .ctw-more svg {
+    transition: none;
+  }
+}

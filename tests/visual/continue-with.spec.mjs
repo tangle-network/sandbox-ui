@@ -2,60 +2,65 @@ import { test, expect } from 'playwright/test'
 import { assertStoryHealthy, openStory } from './story-ready.mjs'
 
 const id = (name) => `dashboard-continuewith--${name}`
-const views = {
-  mobile: { viewport: { width: 390, height: 844 }, beside: [], listed: ['MiniMax', 'Mistral', 'DeepSeek', 'GLM'] },
-  desktop: { viewport: { width: 1365, height: 900 }, beside: ['MiniMax', 'Mistral'], listed: ['DeepSeek', 'GLM'] },
-}
+const views = { mobile: { width: 390, height: 844 }, desktop: { width: 1365, height: 900 } }
 const box = (locator) => locator.evaluate((node) => {
-  const { left, right, top, bottom, height } = node.getBoundingClientRect()
-  return { left, right, top, bottom, height }
+  const { left, right, top, bottom, width, height } = node.getBoundingClientRect()
+  return { left, right, top, bottom, width, height }
 })
+/** Nothing is cut: every word is inside what it stands on. */
+const whole = (locator) => locator.evaluate((node) => [node, ...node.querySelectorAll('*')].every((item) => item.scrollWidth <= item.clientWidth + 1 || getComputedStyle(item).display === 'inline'))
 
 for (const theme of ['light', 'dark']) {
-  for (const [size, { viewport, beside, listed }] of Object.entries(views)) {
+  for (const [size, viewport] of Object.entries(views)) {
     test.describe(`continue control in ${theme} ${size}`, () => {
+      const phone = size === 'mobile'
+      const parts = (page) => {
+        const control = page.getByRole('region', { name: 'Continue' })
+        return {
+          control, message: page.getByPlaceholder('Message'),
+          more: control.getByRole('button', { name: 'More ways to continue' }),
+          list: page.getByRole(phone ? 'dialog' : 'menu'),
+          rows: page.getByRole(phone ? 'dialog' : 'menu').getByRole(phone ? 'button' : 'menuitem'),
+        }
+      }
       test.afterEach(({ page }) => assertStoryHealthy(page))
 
-      test('stands on the message box and continues after one press', async ({ page, baseURL }, info) => {
+      test('is one row with one button, and continues after one press', async ({ page, baseURL }, info) => {
         await openStory(page, id('at-its-limit'), theme, viewport, baseURL)
-        const control = page.getByRole('region', { name: 'Continue' })
-        const main = control.getByRole('button', { name: 'Continue with Kimi Code Moonshot · Plan Answered' })
-        const message = page.getByPlaceholder('Message')
-        await expect(control).toContainText('GLM at its limit')
-        await expect(control.locator('time').first()).toContainText(/^Back at /)
-        await expect(page.getByRole('status')).toHaveText('GLM at its limit. Continue with Kimi Code, Moonshot, Plan?')
-        for (const name of ['MiniMax', 'Mistral']) {
-          await expect(control.getByRole('button', { name: `Continue with ${name}` })).toHaveCount(beside.includes(name) ? 1 : 0)
-        }
+        const { control, message, more } = parts(page)
+        const main = control.getByRole('button', { name: 'Continue with Kimi', exact: true })
+        // These words and no others.
+        await expect(control).toHaveText('GLM is at its limitContinue with Kimi')
+        await expect(page.getByRole('status')).toHaveText('GLM is at its limit. Continue with Kimi?')
+        await expect(control.getByRole('button')).toHaveCount(2)
 
-        // Who pays is said before every press.
-        if (size === 'desktop') await expect(control.getByRole('button', { name: 'Continue with Mistral' })).toContainText('Key')
-
-        // One outline, the message box directly under the control and as wide as it.
-        const shape = await box(page.locator('.ctw'))
-        const top = await box(control)
-        const composer = await box(page.locator('.tc-composer'))
-        expect(Math.abs(top.left - composer.left)).toBeLessThanOrEqual(1)
-        expect(Math.abs(top.right - composer.right)).toBeLessThanOrEqual(1)
-        expect(Math.abs(top.bottom - composer.top)).toBeLessThanOrEqual(1)
+        // One outline with the message box. The button and its arrow are one pill, as high as each other and with nothing between.
+        const [shape, bar, composer, left, right] = await Promise.all([page.locator('.ctw'), control, page.locator('.tc-composer'), main, more].map(box))
+        expect(Math.abs(bar.left - composer.left)).toBeLessThanOrEqual(1)
+        expect(Math.abs(bar.right - composer.right)).toBeLessThanOrEqual(1)
+        expect(Math.abs(bar.bottom - composer.top)).toBeLessThanOrEqual(1)
         expect(shape.bottom - composer.bottom).toBeLessThanOrEqual(2)
-        expect(await page.locator('.tc-composer').evaluate((node) => getComputedStyle(node).borderTopColor)).toMatch(/, 0\)$|transparent/)
+        expect(Math.abs(left.right - right.left)).toBeLessThanOrEqual(0.5)
+        expect(Math.abs(left.height - right.height)).toBeLessThanOrEqual(0.5)
+        for (const one of [left, right]) for (const side of [one.width, one.height]) expect(side).toBeGreaterThanOrEqual(phone ? 44 : 36)
+        // One line high where there is room. On a phone the button takes the width.
+        if (phone) expect(right.right - left.left).toBeGreaterThan(bar.width - 20)
+        else expect(bar.height).toBeLessThanOrEqual(46)
 
-        // It stays when somebody reads back, and everything to press and read is large enough.
+        // What stopped begins where the words in the message box begin.
+        const words = await message.evaluate((node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft))
+        expect(Math.abs((await box(control.locator('.ctw-mark').first())).left - words)).toBeLessThanOrEqual(4)
+
+        // It stays when somebody reads back.
         await page.getByTestId('conversation').evaluate((node) => { node.scrollTop = 0 })
-        expect((await box(control)).top).toBe(top.top)
-        for (const button of await control.getByRole('button').all()) expect((await box(button)).height).toBeGreaterThanOrEqual(44)
-        const small = await control.evaluate((node) => [...node.querySelectorAll('*')]
-          .filter((item) => [...item.childNodes].some((child) => child.nodeType === 3 && child.data.trim()) && parseFloat(getComputedStyle(item).fontSize) < 15)
-          .map((item) => item.textContent))
-        expect(small).toEqual([])
+        expect((await box(control)).top).toBe(bar.top)
         await page.screenshot({ path: info.outputPath(`continue-${theme}-${size}.png`) })
 
-        // The draft and the message box itself survive, two presses count once, and the company's answer ends the control.
+        // The draft and the message box itself survive, two presses count once, and the first words end the control.
         await message.fill('Ring it twice.')
         const field = await message.elementHandle()
         await main.dblclick()
-        await expect(control.getByRole('button', { name: /^Continuing with Kimi Code/ })).toBeVisible()
+        await expect(control).toContainText('Continuing with Kimi')
         await expect(control).toHaveCount(0)
         await expect(page.locator('[data-presses]')).toHaveAttribute('data-presses', '1')
         await expect(message).toHaveValue('Ring it twice.')
@@ -67,176 +72,106 @@ for (const theme of ['light', 'dark']) {
         await expect(receipt).toContainText('FilesSame computer')
       })
 
-      test('moves on when the next plan is used up too', async ({ page, baseURL }) => {
+      test('says who pays where it is not the plan, in the list and on the button', async ({ page, baseURL }, info) => {
+        await openStory(page, id('at-its-limit'), theme, viewport, baseURL)
+        const { more, rows, list } = parts(page)
+        await more.click()
+        await expect(rows).toHaveText(['ChatGPT', 'ClaudeKey', 'Gemini$3', 'Connect a plan'])
+        // No row looks chosen before somebody is on it.
+        const grounds = () => rows.evaluateAll((all) => all.map((row) => getComputedStyle(row).backgroundColor))
+        await expect.poll(async () => new Set(await grounds()).size).toBe(1)
+        for (const row of await rows.all()) {
+          const { height } = await box(row)
+          expect(height).toBeGreaterThanOrEqual(phone ? 44 : 36)
+          expect(height).toBeLessThanOrEqual(52)
+        }
+        await page.screenshot({ path: info.outputPath(`list-${theme}-${size}.png`) })
+        await list.getByText('Claude', { exact: true }).click()
+        await expect(page.getByText('Continued with Claude, before that GLM')).toHaveCount(1)
+
+        await openStory(page, id('the-balance-pays'), theme, viewport, baseURL)
+        await expect(parts(page).control.getByRole('button', { name: 'Continue with Gemini · $3', exact: true })).toBeVisible()
+        await expect(page.getByRole('status')).toHaveText('GLM is at its limit. Continue with Gemini, $3?')
+        await page.screenshot({ path: info.outputPath(`balance-${theme}-${size}.png`) })
+
+        await openStory(page, id('the-balance-is-not-known'), theme, viewport, baseURL)
+        await expect(parts(page).control.getByRole('button', { name: 'Continue with Gemini · Balance', exact: true })).toBeVisible()
+
+        await openStory(page, id('two-of-the-same'), theme, viewport, baseURL)
+        await expect(parts(page).control.getByRole('button', { name: 'Continue with Claude · Work · Key', exact: true })).toBeVisible()
+        await parts(page).more.click()
+        await expect(rows.first()).toHaveText('Claude · The one I share at home')
+      })
+
+      test('works from the keyboard, also when the next one is used up too', async ({ page, baseURL }) => {
         await openStory(page, id('the-next-fails-too'), theme, viewport, baseURL)
-        const control = page.getByRole('region', { name: 'Continue' })
-        await control.getByRole('button', { name: /^Continue with Kimi Code/ }).focus()
+        const { control, message, more, rows, list } = parts(page)
+        await control.getByRole('button', { name: 'Continue with Kimi', exact: true }).focus()
         await page.keyboard.press('Enter')
-        const next = control.getByRole('button', { name: /^Continue with MiniMax MiniMax · Plan Not used yet/ })
-        await expect(control).toContainText('Kimi Code at its limit')
+        const next = control.getByRole('button', { name: 'Continue with ChatGPT', exact: true })
+        await expect(control).toContainText('Kimi is at its limit')
         await expect(next).toBeFocused()
         await expect(page.getByText('Continued with')).toHaveCount(0)
-        // A balance is not one press away without its amount.
-        await expect(control.getByRole('button', { name: 'Continue with DeepSeek' })).toHaveCount(0)
-        await control.getByRole('button', { name: 'More ways to continue' }).click()
-        const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
-        await expect(list.nth(-2)).toContainText('Kimi Code')
-        await expect(list.nth(-2)).toHaveAttribute('aria-disabled', 'true')
-        await expect(list.last()).toHaveText('Connect a plan')
+        // The arrow has a name and a ring of its own, apart from the button's.
+        const ring = (node) => node.evaluate((item) => getComputedStyle(item).outlineStyle !== 'none' && getComputedStyle(item).boxShadow !== 'none')
+        expect(await ring(next)).toBe(true)
+        await page.keyboard.press('Tab')
+        await expect(more).toBeFocused()
+        expect(await ring(more)).toBe(true)
+        expect(await ring(next)).toBe(false)
+        await page.keyboard.press('Enter')
+        // What is used up is not in the list.
+        await expect(rows).toHaveText(['ClaudeKey', 'Gemini$3', 'Connect a plan'])
         // The closed list gives the keyboard back to its button. Until then it hides the control from this test.
         await page.keyboard.press('Escape')
         await expect(list).toHaveCount(0)
-        await expect(control.getByRole('button', { name: 'More ways to continue' })).toBeFocused()
+        await expect(more).toBeFocused()
         await next.focus()
         await page.keyboard.press('Enter')
         // A keyboard that was on the control goes on in the message box.
         await expect(page.getByText('Continued with')).toHaveCount(1)
         await expect(control).toHaveCount(0)
-        await expect(page.getByPlaceholder('Message')).toBeFocused()
-      })
-
-      test('opens the rest from the keyboard', async ({ page, baseURL }) => {
-        await openStory(page, id('at-its-limit'), theme, viewport, baseURL)
-        const more = page.getByRole('button', { name: 'More ways to continue' })
-        await more.focus()
-        await page.keyboard.press('Enter')
-        const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
-        await expect(list).toHaveCount(listed.length + 1)
-        for (const [index, name] of listed.entries()) await expect(list.nth(index)).toContainText(name)
-        await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('$184')
-        await expect(list.first()).toBeFocused()
-        // The row the keyboard is on looks different from the others.
-        if (size === 'desktop') {
-          const fill = (row) => row.evaluate((node) => getComputedStyle(node).backgroundColor)
-          expect(await fill(list.first())).not.toBe(await fill(list.last()))
-        }
-
-        // A used-up row can be read, not chosen.
-        const used = list.filter({ hasText: 'GLM' })
-        await used.focus()
-        await page.keyboard.press('Enter')
-        await expect(used).toBeVisible()
-        await expect(page.locator('[data-presses]')).toHaveAttribute('data-presses', '0')
-        await page.keyboard.press('Escape')
-        await expect(list).toHaveCount(0)
-        await expect(more).toBeFocused()
-
-        await page.keyboard.press('Enter')
-        await list.filter({ hasText: 'DeepSeek' }).focus()
-        await page.keyboard.press('Enter')
-        await expect(page.getByRole('button', { name: /^Continuing with DeepSeek/ })).toBeFocused()
-        await expect(page.getByText('Continued with DeepSeek')).toBeAttached()
+        await expect(message).toBeFocused()
       })
 
       test('says what to do about a file, or with nothing left', async ({ page, baseURL }, info) => {
-        await openStory(page, id('a-file-stays-behind'), theme, viewport, baseURL)
-        await expect(page.getByRole('button', { name: /^Add tides\.csv again/ })).toBeVisible()
-        await page.getByRole('button', { name: 'Without it' }).click()
-        await expect(page.getByRole('button', { name: /^Continue with Kimi Code/ })).toBeVisible()
-
-        // What a press leaves behind is said before it, for the button and for each row.
         await openStory(page, id('leaves-files-behind'), theme, viewport, baseURL)
-        const bar = page.getByRole('region', { name: 'Continue' })
-        const behind = bar.getByText('stays behind')
-        await expect(behind).toBeVisible()
-        await expect(bar.getByRole('button', { name: /^Continue with Kimi Code/ })).toHaveAccessibleDescription(/^tide-clock-.*\.pdf stays behind$/)
-        await expect(page.getByRole('status')).toHaveText(/Moonshot, Plan\? tide-clock-.*\.pdf stays behind\.$/)
-        const edge = await box(bar)
-        expect((await box(behind)).right).toBeLessThanOrEqual(edge.right)
-        // MiniMax takes everything along, so it may not stand beside a button that says otherwise.
-        await expect(bar.getByRole('button', { name: 'Continue with MiniMax' })).toHaveCount(0)
+        const { control } = parts(page)
+        await expect(control.getByRole('button', { name: 'Continue with Kimi', exact: true })).toHaveAccessibleDescription(/^tide-clock-.*\.pdf stays here$/)
+        await expect(page.getByRole('status')).toHaveText(/Continue with Kimi\? tide-clock-.*\.pdf stays here\.$/)
+        // A long file name gives way, the words after it do not.
+        expect((await box(control.getByText('stays here', { exact: true }))).right).toBeLessThanOrEqual((await box(control)).right)
         await page.screenshot({ path: info.outputPath(`leaves-${theme}-${size}.png`) })
-        await bar.getByRole('button', { name: 'More ways to continue' }).click()
-        const list = size === 'mobile' ? page.getByRole('dialog').getByRole('button') : page.getByRole('menuitem')
-        await expect(list.filter({ hasText: 'DeepSeek' })).toContainText('3 files stay behind')
-        // A row says it only where it differs from the button, whose line a phone's list has at its head.
-        await expect(list.filter({ hasText: 'MiniMax' })).toContainText('No file stays behind')
-        await expect(list.filter({ hasText: 'Mistral' })).not.toContainText('behind')
-        if (size === 'mobile') await expect(page.getByRole('dialog')).toHaveAccessibleDescription(/^tide-clock-.*\.pdf stays behind$/)
-        await page.screenshot({ path: info.outputPath(`leaves-list-${theme}-${size}.png`) })
 
-        // Money is shown before it is used.
-        await openStory(page, id('only-the-balance'), theme, viewport, baseURL)
-        await expect(page.getByRole('button', { name: 'Continue with DeepSeek DeepSeek Balance $184' })).toBeVisible()
+        await openStory(page, id('a-file-stays-behind'), theme, viewport, baseURL)
+        await expect(control).toContainText('tides.csv can’t go along')
+        await expect(control.getByRole('button', { name: 'Add it again' })).toBeVisible()
+        await control.getByRole('button', { name: 'Without it' }).click()
+        await expect(control.getByRole('button', { name: 'Continue with Kimi', exact: true })).toBeVisible()
 
         await openStory(page, id('nothing-left'), theme, viewport, baseURL)
-        const control = page.getByRole('region', { name: 'Continue' })
-        await expect(control.getByRole('button', { name: 'Connect a plan' })).toBeVisible()
-        await expect(control.getByRole('button', { name: /^Continue with/ })).toHaveCount(0)
+        await expect(control).toHaveText('GLM is at its limitConnect a plan')
       })
 
-      test('says what goes along, to whom, and what a press pays for', async ({ page, baseURL }, info) => {
-        // Every word is inside the page, its own line and the button around it. `hidden` cuts without a scrollbar.
-        const whole = async (words, around) => {
-          const [inner, outer] = [await box(words), await box(around)]
-          expect(inner.left).toBeGreaterThanOrEqual(outer.left - 1)
-          expect(inner.right).toBeLessThanOrEqual(outer.right + 1)
-          expect(inner.bottom).toBeLessThanOrEqual(outer.bottom + 1)
-          expect(await words.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 || getComputedStyle(node).display === 'inline')).toBe(true)
-        }
-        await openStory(page, id('only-this-question'), theme, viewport, baseURL)
-        const bar = page.getByRole('region', { name: 'Continue' })
-        const main = bar.getByRole('button', { name: 'Continue with DeepSeek DeepSeek through Example Router Balance $184 Only this question' })
-        for (const words of ['DeepSeek through Example Router', '$184', 'Only this question']) await whole(main.getByText(words, { exact: true }), main.locator('small'))
-        await whole(main.locator('small'), main)
-        await expect(main).toHaveAccessibleDescription('Goes along: 4 messages · The stopped answer · 3 steps · 3 results · tides.csv')
-        await expect(page.getByRole('status')).toContainText('DeepSeek through Example Router, Balance $184? Only this question. Goes along: 4 messages, The stopped answer')
-        for (const words of ['4 messages', 'The stopped answer', '3 steps', '3 results', 'tides.csv']) await whole(bar.getByText(words, { exact: true }), bar)
-        await page.screenshot({ path: info.outputPath(`once-${theme}-${size}.png`) })
-
-        await openStory(page, id('also-later-messages'), theme, viewport, baseURL)
-        const key = bar.getByRole('button', { name: /^Continue with Mistral Mistral AI through Example Router · Key .*Also later messages$/ })
-        for (const words of ['Mistral AI through Example Router · Key', 'Also later messages']) await whole(key.getByText(words, { exact: true }), key.locator('small'))
-        await whole(key.locator('small'), key)
-        await expect(page.getByRole('status')).toContainText('Mistral AI through Example Router, Key? Also later messages. Goes along:')
-        await page.screenshot({ path: info.outputPath(`stays-${theme}-${size}.png`) })
-
-        await openStory(page, id('says-what-goes-along'), theme, viewport, baseURL)
-        const plan = bar.getByRole('button', { name: /^Continue with Kimi Code Moonshot through Example Router · Plan/ })
-        await whole(plan.getByText('Moonshot through Example Router · Plan', { exact: true }), plan.locator('small'))
-        await expect(plan).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
-        // A small button shows the name only, so a plan that goes through somebody else stands in the list.
-        await expect(bar.getByRole('button', { name: 'Continue with Mistral' })).toHaveCount(0)
-        await page.screenshot({ path: info.outputPath(`along-${theme}-${size}.png`) })
-        await bar.getByRole('button', { name: 'More ways to continue' }).click()
-        const list = page.getByRole(size === 'mobile' ? 'dialog' : 'menu')
-        const rows = list.getByRole(size === 'mobile' ? 'button' : 'menuitem')
-        const row = rows.filter({ hasText: 'DeepSeek' })
-        const keyRow = rows.filter({ hasText: 'Mistral' })
-        for (const words of ['Mistral AI through Example Router · Key', 'Also later messages']) await whole(keyRow.getByText(words, { exact: true }), keyRow)
-        // The sheet covers the line under the button, so it has the line itself. Beside a menu that line stays in view.
-        const line = list.getByText('Goes along:')
-        await expect(line).toHaveCount(size === 'mobile' ? 1 : 0)
-        if (size === 'mobile') {
-          await whole(line, list)
-          expect((await box(line)).bottom).toBeLessThanOrEqual((await box(rows.first())).top + 1)
-        }
-        await expect(list).toHaveAccessibleDescription(/^Goes along: 4 messages .* tides\.csv bell\.wav stays behind$/)
-        for (const words of ['DeepSeek through Example Router · Balance', '$184', 'Only this question']) await whole(row.getByText(words, { exact: true }), row)
-        await page.screenshot({ path: info.outputPath(`along-list-${theme}-${size}.png`) })
-        // A plan at its limit opens its connection, and continues nothing.
-        const used = rows.filter({ hasText: 'GLM' })
-        await expect(used).toContainText('Open connection')
-        await used.click()
-        await expect(list).toHaveCount(0)
-        await expect(page.locator('[data-presses]')).toHaveAttribute('data-opened', 'glm')
-        await expect(page.locator('[data-presses]')).toHaveAttribute('data-presses', '0')
-      })
-
-      test('forks from a message, and fits a narrow column and a card', async ({ page, baseURL }) => {
+      test('forks from a message, and never cuts a name', async ({ page, baseURL }) => {
         await openStory(page, id('under-a-message'), theme, viewport, baseURL)
         await page.getByRole('button', { name: 'Fork', exact: true }).click()
-        const list = size === 'mobile' ? page.getByRole('dialog', { name: 'Fork with' }) : page.getByRole('menu', { name: 'Fork with' })
-        await list.getByText('Mistral', { exact: true }).click()
-        await expect(page.locator('output')).toHaveText('fork mistral')
+        const list = phone ? page.getByRole('dialog', { name: 'Fork with' }) : page.getByRole('menu', { name: 'Fork with' })
+        await list.getByText('Claude', { exact: true }).click()
+        await expect(page.locator('output')).toHaveText('fork claude')
         await expect(list).toHaveCount(0)
 
-        for (const name of ['at-its-limit', 'narrow-column', 'in-a-card']) {
+        for (const name of ['at-its-limit', 'narrow-column', 'in-a-card', 'two-of-the-same', 'the-longest-name']) {
           await openStory(page, id(name), theme, viewport, baseURL)
-          const title = page.getByRole('region', { name: 'Continue' }).locator('.ctw-main .ctw-who > b')
-          await expect(title).toBeVisible()
-          expect(await title.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+          expect(await whole(parts(page).control.locator('.ctw-main'))).toBe(true)
         }
+        // The widest button on a small phone: one line, whole, with its arrow.
+        await openStory(page, id('the-longest-name'), theme, { width: 360, height: 740 }, baseURL)
+        const { control, more } = parts(page)
+        const main = control.getByRole('button', { name: 'Continue with ChatGPT · $3', exact: true })
+        expect(await whole(main)).toBe(true)
+        expect((await box(main)).height).toBeLessThanOrEqual(46)
+        expect((await box(more)).right).toBeLessThanOrEqual((await box(control)).right)
       })
     })
   }

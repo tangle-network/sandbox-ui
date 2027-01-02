@@ -59,6 +59,18 @@ describe("ProviderIcon", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toBe(providerLogoCandidates({ id: "attio" })[0]);
   });
 
+  it("puts every picture on the same light plate, whoever supplied it", () => {
+    const plate = (iconUrl?: string) => {
+      const { container, unmount } = render(<ProviderIcon id="attio" iconUrl={iconUrl} size={48} />);
+      const { backgroundColor, padding, boxSizing } = container.querySelector("img")!.style;
+      unmount();
+      return { backgroundColor, padding, boxSizing };
+    };
+    const catalog = plate();
+    expect(catalog).toEqual({ backgroundColor: "rgb(255, 255, 255)", padding: "4px", boxSizing: "border-box" });
+    expect(plate("https://example.test/dark-ink.png")).toEqual(catalog);
+  });
+
   it("draws the shared placeholder when no logo can resolve", () => {
     const { container } = render(
       <ProviderIcon id="" displayName="Zephyr" size={16} />,

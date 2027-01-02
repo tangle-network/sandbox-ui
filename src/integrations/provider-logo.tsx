@@ -62,7 +62,7 @@ export function monogramColor(seed: string): string {
 export interface ProviderIconProps {
   /** Provider/connector slug, e.g. "github". */
   id: string;
-  /** Explicit icon URL, tried before the shared list. */
+  /** Explicit icon URL, tried before the shared list. It is drawn on a white plate, so supply the logo for a light page. */
   iconUrl?: string | null;
   /** Name for the monogram fallback initial; defaults to the id. */
   displayName?: string;
@@ -141,8 +141,8 @@ export function ProviderIcon({
       height={size}
       loading="lazy"
       className={`shrink-0 object-contain ${className ?? ""}`}
-      // Many catalog pictures are dark ink on nothing, so they need a light plate on a dark page.
-      style={{ width: size, height: size, ...(src !== iconUrl && { boxSizing: "border-box", padding: size / 12, backgroundColor: "#fff" }) }}
+      // Many logos are dark ink on nothing, and a page cannot tell which. Every picture gets the same light plate.
+      style={{ width: size, height: size, boxSizing: "border-box", padding: size / 12, backgroundColor: "#fff" }}
       onError={() => setIndex((i) => i + 1)}
     />
   );

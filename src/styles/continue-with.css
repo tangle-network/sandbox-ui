@@ -1,0 +1,409 @@
+/*
+ * ContinueWith, ContinueMenu and ContinuedLine. The control and the message box are one shape: the wrapper draws the
+ * outline and the focus glow with the composer's own tokens, and the composer inside gives up its own.
+ */
+.ctw {
+  --ctw-bar: var(--chat-field);
+  width: 100%;
+  max-width: var(--composer-max-width, 760px);
+  min-width: 0;
+  margin-inline: auto;
+}
+.ctw[data-open]:not([data-alone]) {
+  border: 1.5px solid transparent;
+  border-radius: calc(var(--radius-composer, 26px) + 1.5px);
+  background:
+    linear-gradient(var(--ctw-bar), var(--ctw-bar)) padding-box,
+    var(--composer-rest-ring) border-box;
+}
+.ctw[data-open]:not([data-alone]):has(.ctw-box :is(textarea, [contenteditable]):focus) {
+  background:
+    linear-gradient(var(--ctw-bar), var(--ctw-bar)) padding-box,
+    var(--composer-ring) border-box;
+  box-shadow: var(--composer-focus-shadow);
+}
+.ctw[data-open] > .ctw-box .tc-composer {
+  --composer-rest-ring: linear-gradient(transparent, transparent);
+  --composer-ring: var(--composer-rest-ring);
+  max-width: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-verb, .ctw-line, .ctw-receipt) {
+  color: var(--chat-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-verb, .ctw-line) svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+:is(.ctw-bar, .ctw-line, .ctw-sheet) :is(p, ul, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(.ctw-bar, .ctw-menu, .ctw-sheet, .ctw-line, .ctw-receipt) :is(b, strong, em) {
+  font-style: normal;
+  font-weight: 500;
+}
+.ctw-press {
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--motion-control), transform var(--motion-control);
+}
+.ctw-press:active:not([aria-disabled="true"]) {
+  transform: scale(0.985);
+}
+
+/* One line: what stopped at the left, the one thing to press at the right, as wide as its words. Where it gets narrow,
+   the words at the left give way to the logo, and only then the line. */
+.ctw-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 8px 0;
+  container-type: inline-size;
+  animation: ctw-in var(--motion-surface);
+}
+.ctw[data-alone] > .ctw-bar {
+  padding: 0;
+}
+@keyframes ctw-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* As far in as the words in the message box. */
+.ctw-bar > .ctw-why {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0 6px;
+  min-width: 0;
+  padding-inline-start: 12px;
+  color: var(--chat-muted);
+  font-size: 14px;
+}
+.ctw-why > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* As wide as the logo at least. Words without room beside it wrap out of sight, and are still read out. */
+.ctw-bar > .ctw-why[data-stopped] {
+  flex-basis: 32px;
+  position: relative;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ctw-why[data-stopped] > .ctw-mark {
+  height: 20px;
+}
+/* In a narrow place every plan looks the same: the logo beside the button, and the words only with a line of their own. */
+@container (max-width: 480px) {
+  .ctw-why[data-stopped] > span:last-child {
+    flex: 0 0 220px;
+  }
+}
+.ctw-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+}
+.ctw-do {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.ctw-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 18px;
+  background: var(--chat-ink);
+  color: var(--chat-field);
+  text-align: start;
+}
+.ctw-main > span:not(.ctw-mark) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.ctw-main, .ctw-row) small {
+  font-size: inherit;
+  opacity: 0.7;
+}
+.ctw-main:hover:not([aria-disabled="true"]),
+.ctw-do[data-split] > .ctw-more:is(:hover, [data-state="open"]) {
+  background: color-mix(in srgb, var(--chat-ink) 86%, var(--chat-field));
+}
+.ctw-main[aria-disabled="true"] {
+  cursor: default;
+}
+:is(.ctw-more, .ctw-without) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--chat-muted);
+}
+/* The button and its arrow are one pill with two places to press. */
+.ctw-do[data-split] {
+  gap: 0;
+  align-items: stretch;
+}
+.ctw-do[data-split] > * {
+  position: relative;
+}
+.ctw-do[data-split] > :focus-visible {
+  z-index: 1;
+}
+.ctw-do[data-split] > .ctw-main {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.ctw-do[data-split] > .ctw-more {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  background: var(--chat-ink);
+  color: var(--chat-field);
+}
+.ctw-do[data-split] > .ctw-more::before {
+  content: "";
+  position: absolute;
+  inset-block: 9px;
+  inset-inline-start: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--chat-field) 26%, transparent);
+}
+.ctw-do[data-split] > .ctw-press:active {
+  transform: none;
+}
+.ctw-without {
+  padding: 0 12px;
+}
+.ctw-more svg {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--motion-control);
+}
+.ctw-more[data-state="open"] svg {
+  transform: rotate(180deg);
+}
+:is(.ctw-without, .ctw-verb, .ctw-chip):hover,
+:is(.ctw-verb, .ctw-chip)[data-state="open"] {
+  background: var(--state-hover);
+}
+:is(.ctw-without, .ctw-verb, .ctw-chip):active {
+  background: var(--state-pressed);
+}
+.ctw-bar > .ctw-behind {
+  flex: 0 0 100%;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding-inline: 12px;
+  color: var(--chat-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* A long file name is cut, the words after it are not. */
+.ctw-behind > bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctw-menu {
+  width: 232px;
+}
+.ctw-sheet {
+  gap: 0;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--chat-popover);
+}
+.ctw-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--chat-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.ctw-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+.ctw-row > span:not(.ctw-mark) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ctw-row > em {
+  color: var(--chat-muted);
+  font-weight: 400;
+}
+.ctw-sheet .ctw-row {
+  min-height: 48px;
+}
+.ctw-menu .ctw-row:is(:hover, [data-highlighted]) {
+  background: var(--chat-menu-hover);
+}
+.ctw-sheet .ctw-row:active {
+  background: var(--state-pressed);
+}
+.ctw-connect {
+  position: relative;
+  margin-top: 9px;
+  color: var(--chat-muted);
+}
+.ctw-connect::before {
+  content: "";
+  position: absolute;
+  inset: -5px 10px auto;
+  height: 1px;
+  background: hsl(var(--border));
+}
+:is(.ctw-menu .ctw-connect:first-child, .ctw-sheet li:first-child > .ctw-connect)::before {
+  display: none;
+}
+
+.ctw-verb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 500;
+}
+.ctw-verb:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.ctw-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ctw-line::before,
+.ctw-line::after {
+  content: "";
+  flex: 1;
+  min-width: 14px;
+  height: 1px;
+  background: hsl(var(--border));
+}
+.ctw-sides {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.ctw-sides > span:not(.sr-only) {
+  display: grid;
+}
+:is(.ctw-sides, .ctw-chip) > svg {
+  color: var(--chat-muted);
+}
+.ctw-line svg {
+  width: 16px;
+  height: 16px;
+}
+.ctw-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: transparent;
+  text-align: start;
+}
+.ctw-receipt {
+  width: 280px;
+  padding: 8px 16px;
+}
+.ctw-receipt dl {
+  display: grid;
+  margin: 0;
+}
+.ctw-receipt dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 7px 0;
+}
+.ctw-receipt dd {
+  margin: 0;
+}
+.ctw-receipt dd[data-short] {
+  font-weight: 600;
+}
+.ctw-receipt .ctw-reason {
+  flex-basis: 100%;
+  color: var(--chat-muted);
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  :is(.ctw-main, .ctw-more, .ctw-without, .ctw-verb, .ctw-chip) {
+    min-height: 44px;
+  }
+  .ctw-more {
+    min-width: 44px;
+  }
+  :is(.ctw-main, .ctw-more, .ctw-without) {
+    border-radius: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctw-bar {
+    animation: none;
+  }
+  .ctw-press,
+  .ctw-more svg {
+    transition: none;
+  }
+}

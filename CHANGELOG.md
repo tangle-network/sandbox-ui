@@ -1,3 +1,10 @@
+## 13.0.13
+
+- `ContinueWith` wraps a message box. When a plan is used up or stops, one row stands on that box in one outline: what stopped, and a button that continues the conversation with the next plan, key or balance. The arrow in the button opens the others. A plan shows its name, a key also "Key" and a balance its dollars, and nothing is sent before a press. A file that stays behind in the computer (`leaves`) is named under the row.
+- `ContinueMenu` forks or continues a conversation from one message. `ContinuedLine` marks where another plan took over, and opens to what came along.
+- `ProviderIcon` and `IntegrationsCatalog` draw a logo you supply as `iconUrl` on the same white plate as the catalog's own pictures. GitHub, Mailchimp, Zendesk and Intercom were almost invisible on a dark page. The logo is one sixth smaller to leave a margin.
+  - **When you upgrade:** supply the logo made for a light page. A white logo with no ground of its own no longer shows.
+
 ## 13.0.12
 
 - `@types/react` and `@types/react-dom` are optional peers. A consumer that does not install those type packages can still install `@tangle-network/sandbox-ui`.

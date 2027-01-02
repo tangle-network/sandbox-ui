@@ -107,6 +107,17 @@ export {
 } from "./harness-logo";
 export { SeatMark, type SeatMarkProps } from "./seat-mark";
 export {
+  ContinuedLine,
+  ContinueMenu,
+  ContinueWith,
+  type ContinueControl,
+  type ContinueCount,
+  type ContinuedLineProps,
+  type ContinueMenuProps,
+  type ContinueRow,
+  type ContinueWithProps,
+} from "./continue-with";
+export {
   canonicalModelId,
   type ModelInfo,
   // The model's brand mark, so any surface that knows a model id — a workflow

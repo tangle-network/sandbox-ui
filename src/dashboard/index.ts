@@ -115,7 +115,6 @@ export {
   type ContinuedLineProps,
   type ContinueMenuProps,
   type ContinueRow,
-  type ContinueRowState,
   type ContinueWithProps,
 } from "./continue-with";
 export {

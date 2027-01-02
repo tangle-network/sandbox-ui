@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Keep the commit-time ratchets in the global hook owner, including when this
+# repo overrides hooksPath; older hosts have only loc-ratchet.
+g="$(git config --global core.hooksPath || true)"
+r="$g/ratchets"; [ -x "$r" ] || r="$g/loc-ratchet"
+if [ -x "$r" ]; then
+  "$r" || exit $?
+fi
+
+# Format staged files. A file with edits left out of this commit stays as it is staged.
+# Filenames stay NUL-delimited so a space cannot split one path into several.
+if [ -x ./node_modules/.bin/biome ]; then
+  staged=$(mktemp)
+  partial=$(mktemp)
+  trap 'rm -f "$staged" "$partial"' EXIT
+  git diff --cached --name-only -z --diff-filter=ACMR > "$staged"
+  git diff --name-only -z > "$partial"
+  while IFS= read -r -d '' file; do
+    case $file in
+      *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.json|*.jsonc|*.css) ;;
+      *) continue ;;
+    esac
+    if grep -zFxq -- "$file" "$partial"; then
+      printf 'pre-commit: not fixed, because it also has edits you did not stage:\n%s\n' "$file" >&2
+      continue
+    fi
+    ./node_modules/.bin/biome check --write --no-errors-on-unmatched -- "$file" < /dev/null
+    git add -- "$file" < /dev/null
+  done < "$staged"
+fi

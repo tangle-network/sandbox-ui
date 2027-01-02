@@ -47,7 +47,11 @@ try {
   ].join("\n"))
 
   execFileSync("npm", [
-    "install", "--ignore-scripts", "--no-audit", "--no-fund", tarball, ...dependencies,
+    "install", "--ignore-scripts", "--no-audit", "--no-fund",
+    // The release runner's shared npm cache can name a packument whose file cleanup removed.
+    // npm 10.9.9 then reports the optional @xyflow/react peer as version undefined.
+    "--cache", join(workdir, "npm-cache"),
+    tarball, ...dependencies,
   ], { cwd: consumer, stdio: "inherit" })
 
   const terminalPackages = readdirSync(join(consumer, "node_modules"), { recursive: true, withFileTypes: true })

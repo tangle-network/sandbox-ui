@@ -21,6 +21,7 @@ import { writeIntegrationsContract } from "./integrations-package-contract.mjs";
 import { validateInterfaceContract } from "./interface-package-contract.mjs";
 import { verifySessionReconnect } from './session-reconnect-contract.mjs';
 import { verifyDocumentRefresh } from './document-refresh-contract.mjs';
+import { checkStrictTypes } from "./strict-types.mjs";
 import { presentationConsumerSpecs, validatePresentationConsumer } from "./presentation-package-contract.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -403,6 +404,15 @@ createRoot(document.getElementById("root")).render(
   // The omitted-peer pass retains all its existing coverage. Reuse the full
   // install once for the presentation browser/type/CSS contract.
   if (omittedOptionalPeers.length === 0) {
+    checkStrictTypes({
+      consumerDirectory: consumerDir,
+      manifest,
+      source: `import type { HeadingProps } from "@tangle-network/sandbox-ui/primitives";
+export const heading: HeadingProps = { role: "section", children: "Files", onClick: (event) => event.currentTarget.focus() };
+`,
+      tsc: join(root, "node_modules/.bin/tsc"),
+      workDirectory: workdir,
+    });
     const { assertScopedHasSelectors } = await import(pathToFileURL(consumerRequire.resolve(`${manifest.name}/css-validation`)).href);
     const cssFile = consumerRequire.resolve(`${manifest.name}/styles`);
     assertScopedHasSelectors(postcss.parse(readFileSync(cssFile, "utf8"), { from: cssFile }));

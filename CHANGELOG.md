@@ -1,7 +1,7 @@
 ## 13.0.12
 
-- `ProviderIcon` and `IntegrationsCatalog` draw a logo you supply as `iconUrl` on the same white plate as the catalog's own pictures. GitHub, Mailchimp, Zendesk and Intercom were almost invisible on a dark page. The logo is one sixth smaller to leave a margin.
-  - **When you upgrade:** supply the logo made for a light page. A white logo with no ground of its own no longer shows.
+- `@types/react` and `@types/react-dom` are optional peers. A consumer that does not install those type packages can still install `@tangle-network/sandbox-ui`.
+- Release qualification installs the embedded-app consumer with its own npm cache, so a damaged runner cache no longer fails the optional `@xyflow/react` peer check.
 
 ## 13.0.11
 

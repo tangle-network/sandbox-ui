@@ -49,8 +49,6 @@ export function presentationConsumerSpecs(manifest) {
     `@tangle-network/ui@${manifest.devDependencies["@tangle-network/ui"]}`,
     `@tangle-network/brand@${peerFloor(manifest.peerDependencies["@tangle-network/brand"])}`,
     `tailwindcss@${peerFloor(manifest.devDependencies.tailwindcss)}`,
-    `@types/react@${manifest.devDependencies["@types/react"]}`,
-    `@types/react-dom@${manifest.devDependencies["@types/react-dom"]}`,
   ];
 }
 
@@ -329,7 +327,7 @@ createRoot(document.getElementById("root")!).render(<PresentationConsumer hostLa
                 if (!passed) {
                   const name = basename(mediaDir);
                   assert.match(name, /^[A-Za-z0-9][A-Za-z0-9._-]*$/, "consumer media directory must have a safe basename");
-                  const retained = join(root, "test-results", "consumer-media");
+                  const retained = join(process.env.SANDBOX_UI_TEST_RESULTS_DIR || join(root, "test-results"), "consumer-media");
                   mkdirSync(retained, { recursive: true });
                   cpSync(mediaDir, join(retained, name), { recursive: true });
                 }
